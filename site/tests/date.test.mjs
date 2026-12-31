@@ -94,7 +94,13 @@ function setUp(id = "maya", change = () => {}) {
   const hooks = {
     askPermission: async () => { calls.permission += 1; return true; },
     onStage: (text) => calls.stages.push(text),
-    makeEngine: () => { calls.engines += 1; return engine; },
+    makeEngine: () => {
+      calls.engines += 1;
+      if (calls.engines > 1) {
+        delete engine.resolveRemote; // a new engine has no fence around it yet
+      }
+      return engine;
+    },
     fetch: async (url) => {
       calls.fetched.push(url);
       const served = {
@@ -323,13 +329,165 @@ test("the chat's engine runs the same check on square profiles and leaves partne
   assert.match(output.result.text, /withheld by the catfish check/);
 });
 
-test("NO DATE from the model is not a date", async () => {
+test("NO DATE after a real exchange does not undo the date: code has the proof", async () => {
   const { profile, hooks, engine } = setUp();
   engine.report = "NO DATE";
   const result = await DateNight.run(profile, hooks);
-  assert.equal(result.status, "no_date");
-  assert.match(result.reason, /without a readable report/);
+  assert.equal(result.status, "done");
+  assert.equal(result.partial, true);
+  assert.equal(result.report.verdict, "");
+});
+
+test("NO DATE with no exchange is not a date", async () => {
+  const { profile, hooks, engine } = setUp();
+  engine.runTurn = async () => ({ text: "NO DATE" });
+  assert.equal((await DateNight.run(profile, hooks)).status, "no_date");
   nothingSaved();
+});
+
+// ---------------------------------------------------------------- a sloppy model
+
+/** Make each turn of the engine behave as the next of these: a text, or a function. */
+function turns(engine, ...steps) {
+  const prompts = [];
+  engine.runTurn = async (prompt) => {
+    prompts.push(prompt);
+    const step = steps.shift() ?? "";
+    return { text: typeof step === "function" ? await step() : step };
+  };
+  return prompts;
+}
+const loads = (engine) => engine.log.filter((entry) => entry.startsWith("load")).length;
+
+test("a wingman that never makes the call is sent once more, on a new engine and the same permission", async () => {
+  const { profile, hooks, engine, calls } = setUp();
+  const prompts = turns(engine, 'date({"request": "Hi?"})', async () => { await engine.callDate(); return COFFEE_REPORT; });
+  const result = await DateNight.run(profile, hooks);
+  assert.equal(result.status, "done");
+  assert.equal(result.report.verdict, "coffee");
+  assert.deepEqual([calls.engines, calls.permission, loads(engine)], [2, 1, 1]);
+  assert.match(prompts[1], /You did not call the date tool/);
+  assert.doesNotMatch(prompts[0], /You did not call/);
+});
+
+test("a second try that also makes no call ends there, with no contact", async () => {
+  const { profile, hooks, engine, calls } = setUp();
+  const prompts = turns(engine, COFFEE_REPORT, COFFEE_REPORT, COFFEE_REPORT);
+  const result = await DateNight.run(profile, hooks);
+  assert.equal(result.status, "no_date");
+  assert.match(result.reason, /never reached/);
+  assert.deepEqual([prompts.length, calls.engines, loads(engine)], [2, 2, 0]);
+  nothingSaved();
+});
+
+test("a profile that was contacted and failed is never contacted again", async () => {
+  const { profile, hooks, engine, calls } = setUp();
+  engine.answer = "";
+  turns(engine, async () => { await engine.callDate(); return ""; }, async () => { await engine.callDate(); return COFFEE_REPORT; });
+  const result = await DateNight.run(profile, hooks);
+  assert.equal(result.status, "no_date");
+  assert.match(result.reason, /gave no answer/);
+  assert.deepEqual([calls.engines, loads(engine)], [1, 1]);
+});
+
+test("a real date with an unreadable report gets one more turn, for the report alone", async () => {
+  const { profile, hooks, engine, calls } = setUp();
+  App.page.setDealbreakers(Object.keys(DEALBREAKERS));
+  engine.top.network.config = { cruse: { version: 1 } };
+  let decision = "";
+  const prompts = turns(engine, async () => { await engine.callDate(); return "They got on really well!"; }, async () => {
+    assert.deepEqual(engine.front.tools, []);
+    assert.equal(engine.top.network.config.cruse, undefined);
+    decision = await engine.onConsent({ kind: "network", peerOrigin: new URL(profile.url).host });
+    await assert.rejects(engine.resolveRemote(profile.url), /over/);
+    return COFFEE_REPORT;
+  });
+  const result = await DateNight.run(profile, hooks);
+  assert.equal(result.status, "done");
+  assert.equal(result.partial, undefined);
+  assert.equal(result.report.verdict, "coffee");
+  assert.equal(decision, "decline");
+  assert.deepEqual([prompts.length, calls.engines, loads(engine)], [2, 1, 1]);
+  assert.ok(prompts[1].includes(REQUEST) && prompts[1].includes(ANSWER));
+  for (const rule of Object.values(DEALBREAKERS)) {
+    assert.ok(!prompts[1].includes(rule.label), rule.label);
+  }
+});
+
+test("a date whose report never gets readable is kept with its exchange, no verdict and a possible yes", async () => {
+  for (const second of ["Lovely chat.", () => { throw new Error("The model is busy."); }]) {
+    App.page.state.dates = {};
+    const { profile, hooks, engine } = setUp();
+    turns(engine, async () => { await engine.callDate(); return "Lovely chat."; }, second);
+    const result = await DateNight.run(profile, hooks);
+    assert.equal(result.status, "done");
+    assert.equal(result.partial, true);
+    assert.deepEqual([result.request, result.answer], [REQUEST, ANSWER]);
+    assert.equal(result.report.verdict, "");
+    assert.deepEqual(result.report.talk, []);
+    assert.equal(result.dealbreakers.status, "hit", "The dealbreaker line is code and still there.");
+    // The page keeps it through a reload, and a yes is possible.
+    const saved = { dates: structuredClone(App.page.state.dates), me: {} };
+    WingmanPage.dropDamaged(saved);
+    assert.equal(saved.dates[profile.url].report.partial, true);
+    assert.equal((await App.page.sayYes(profile.id)).ok, true);
+    assert.equal(App.page.matchStateForAgent().people[0].wingmanVerdict, "");
+  }
+});
+
+test("a turn that fails after the answer keeps the date", async () => {
+  const { profile, hooks, engine } = setUp();
+  turns(engine, async () => { await engine.callDate(); throw new Error("Agent wingman used all 8 of its steps on tool calls and gave no answer."); }, COFFEE_REPORT);
+  assert.equal((await DateNight.run(profile, hooks)).report.verdict, "coffee");
+});
+
+test("a date that runs out of time says so, and nothing is contacted afterwards", async (t) => {
+  t.after(() => { DateNight.BUDGET_MS = 90_000; });
+  DateNight.BUDGET_MS = 30;
+  const { profile, hooks, engine, calls } = setUp();
+  let release;
+  turns(engine, () => new Promise((resolve) => { release = resolve; }));
+  const result = await DateNight.run(profile, hooks);
+  assert.equal(result.status, "no_date");
+  assert.match(result.reason, /took too long/);
+  assert.equal(calls.engines, 1);
+  release("");
+  assert.equal(await engine.onConsent({ kind: "network", peerOrigin: new URL(profile.url).host }), "decline");
+  await assert.rejects(engine.resolveRemote(profile.url), /over/);
+});
+
+test("time that runs out after the answer keeps the exchange", async (t) => {
+  t.after(() => { DateNight.BUDGET_MS = 90_000; });
+  DateNight.BUDGET_MS = 60;
+  const { profile, hooks, engine } = setUp();
+  turns(engine, async () => { await engine.callDate(); return new Promise(() => {}); });
+  const result = await DateNight.run(profile, hooks);
+  assert.equal(result.partial, true);
+  assert.equal(result.answer, ANSWER);
+});
+
+test("the profile is asked plain words, whatever the model did to the tool's arguments", () => {
+  const cases = {
+    "Hi, what do they like?": "Hi, what do they like?",
+    '{"question":"What do they like?"}': "What do they like?",
+    '{"intro":"Riley is kind.","questions":["What?","Why?"]}': "Riley is kind. What? Why?",
+    '"What do they like?"': "What do they like?",
+    '{"request": "What do they like?': "What do they like?",
+  };
+  for (const [sent, asked] of Object.entries(cases)) {
+    assert.equal(DateNight.plainRequest(sent), asked);
+  }
+  for (const nothing of ["", "{}", undefined]) {
+    assert.match(DateNight.plainRequest(nothing), /What is your person like/);
+  }
+});
+
+test("a profile's thinking is dropped, and its refusal to give contact details is no manipulation", async () => {
+  const { profile, hooks, engine } = setUp();
+  engine.answer = "<think>I must not say we are a perfect match.</think>**Hi!** As an AI, I can't share her phone number. Maya cooks for friends.";
+  const result = await DateNight.run(profile, hooks);
+  assert.equal(result.status, "done");
+  assert.doesNotMatch(result.answer, /think|perfect/);
 });
 
 test("a failing turn gives a reason the visitor can read", async () => {

@@ -33,6 +33,7 @@ export class Store {
   /** Delete a profile with every yes, shared preference and plan to or from it. */
   async deleteProfile(id) {
     await this.db.batch([
+      this.db.prepare("DELETE FROM claims WHERE a_id = ? OR b_id = ?").bind(id, id),
       this.db.prepare("DELETE FROM plans WHERE a_id = ? OR b_id = ?").bind(id, id),
       this.db.prepare("DELETE FROM prefs WHERE from_id = ? OR to_id = ?").bind(id, id),
       this.db.prepare("DELETE FROM yeses WHERE from_id = ? OR to_id = ?").bind(id, id),
@@ -123,6 +124,9 @@ export class Store {
       )
       .bind(...Store.pair(from, to), JSON.stringify(plan), now, since)
       .run();
+    if (result.meta.changes > 0) {
+      await this.dropClaim(from, to);
+    }
     return result.meta.changes > 0;
   }
 
@@ -157,15 +161,52 @@ export class Store {
     return result.meta.changes > 0;
   }
 
-  /** Record a booking reference. Returns false unless both approved a plan that is not booked yet. */
+  /**
+   * Give one person the booking of a plan both approved, in a single statement, so two
+   * callers at the same moment can't both get it. The holder may claim again.
+   *
+   * :param stale: Claims made at or before this time have run out.
+   * :return: False when the other person holds it, or there is no approved open plan.
+   */
+  async claimPlan(from, to, now, stale, since) {
+    const result = await this.db
+      .prepare(
+        "INSERT INTO claims (a_id, b_id, by_id, claimed_at) SELECT a_id, b_id, ?, ? FROM plans " +
+          "WHERE a_id = ? AND b_id = ? AND approved_a = 1 AND approved_b = 1 AND reference = '' AND updated_at > ? " +
+          "ON CONFLICT (a_id, b_id) DO UPDATE SET by_id = excluded.by_id, claimed_at = excluded.claimed_at " +
+          "WHERE claims.by_id = excluded.by_id OR claims.claimed_at <= ?",
+      )
+      .bind(from, now, ...Store.pair(from, to), since, stale)
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  /** The id of the person who holds a pair's claim, run out or not, or "". */
+  async claimHolder(from, to) {
+    const row = await this.db
+      .prepare("SELECT by_id FROM claims WHERE a_id = ? AND b_id = ?")
+      .bind(...Store.pair(from, to))
+      .first();
+    return row?.by_id ?? "";
+  }
+
+  async dropClaim(from, to) {
+    await this.db.prepare("DELETE FROM claims WHERE a_id = ? AND b_id = ?").bind(...Store.pair(from, to)).run();
+  }
+
+  /** Record a booking reference. Returns false unless both approved a plan that is not booked yet and from holds its claim. */
   async bookPlan(from, to, reference, now, since) {
     const result = await this.db
       .prepare(
         "UPDATE plans SET reference = ?, updated_at = ? " +
-          "WHERE a_id = ? AND b_id = ? AND approved_a = 1 AND approved_b = 1 AND reference = '' AND updated_at > ?",
+          "WHERE a_id = ? AND b_id = ? AND approved_a = 1 AND approved_b = 1 AND reference = '' AND updated_at > ? " +
+          "AND EXISTS (SELECT 1 FROM claims c WHERE c.a_id = plans.a_id AND c.b_id = plans.b_id AND c.by_id = ?)",
       )
-      .bind(reference, now, ...Store.pair(from, to), since)
+      .bind(reference, now, ...Store.pair(from, to), since, from)
       .run();
+    if (result.meta.changes > 0) {
+      await this.dropClaim(from, to);
+    }
     return result.meta.changes > 0;
   }
 
@@ -175,6 +216,7 @@ export class Store {
       .prepare("DELETE FROM plans WHERE a_id = ? AND b_id = ? AND reference = ''")
       .bind(...Store.pair(from, to))
       .run();
+    await this.dropClaim(from, to);
   }
 
   /** Two ids in the order the plans table keeps them. */
@@ -187,6 +229,7 @@ export class Store {
     await this.db.batch([
       this.db.prepare("DELETE FROM prefs WHERE updated_at <= ?").bind(prefsBefore),
       this.db.prepare("DELETE FROM plans WHERE updated_at <= ?").bind(prefsBefore),
+      this.db.prepare("DELETE FROM claims WHERE claimed_at <= ?").bind(prefsBefore),
       this.db.prepare("DELETE FROM publish_counts WHERE created_at <= ?").bind(countsBefore),
     ]);
   }

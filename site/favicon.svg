@@ -1,12 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="16" fill="#bfe4f5"/>
-  <path d="M2 57h60" stroke="#17233f" stroke-width="3"/>
-  <g transform="translate(5 5) scale(.86)">
-    <path d="M17 42 3 50l3-10 9-6z" fill="#b93a22"/>
-    <path d="M14 40C10 22 22 10 36 10c12 0 18 9 17 20-1 16-11 24-23 24-9 0-15-5-16-14z" fill="#f2573f"/>
-    <path d="M18 34c8-6 18-4 20 2-2 10-14 12-21 5z" fill="#b93a22"/>
-    <path d="m52 22 10 4-10 3z" fill="#f9b233"/>
-    <circle cx="42" cy="22" r="3.4" fill="#17233f"/>
-    <path d="M30 53v8M36 53v8" stroke="#17233f" stroke-width="2.5"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs><linearGradient id="a" x2=".6" y2="1"><stop stop-color="#e8644f"/><stop offset="1" stop-color="#7d1730"/></linearGradient></defs>
+  <rect width="32" height="32" rx="8" fill="url(#a)"/>
+  <path d="M5.5 9h5.2l2.9 10.4L16.2 11h1.9l2.8 8.4L23.700 9h2.800l-4.700 15h-2.100l-3.200-9.200L13.400 24h-2.100z" fill="#fff6ee"/>
 </svg>

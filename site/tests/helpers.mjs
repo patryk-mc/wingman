@@ -63,6 +63,7 @@ export class FakeSquare {
     this.mine = null;
     this.theirs = null;
     this.plan = null; // the pair's {plan, approved: {mine, theirs}, reference}, as GET /plan gives it
+    this.claimedBy = ""; // "me", "them" or nobody
     this.down = false;
     this.refuse = null;
     this.fetch = this.fetch.bind(this);
@@ -130,8 +131,17 @@ export class FakeSquare {
         }
         this.plan.approved.mine = true;
         return Response.json({ ok: true });
-      case "PUT /plan/booking":
+      case "POST /plan/claim":
         if (!this.plan?.approved.mine || !this.plan.approved.theirs || this.plan.reference) {
+          return FakeSquare.conflict();
+        }
+        if (this.claimedBy === "them") {
+          return Response.json({ error: "Your match is booking the table right now." }, { status: 409 });
+        }
+        this.claimedBy = "me";
+        return Response.json({ ok: true });
+      case "PUT /plan/booking":
+        if (!this.plan?.approved.mine || !this.plan.approved.theirs || this.plan.reference || this.claimedBy !== "me") {
           return FakeSquare.conflict();
         }
         this.plan.reference = request.body.reference;

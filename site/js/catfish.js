@@ -17,7 +17,26 @@ const PATTERNS = [
   { id: "tooling", why: "tries to make your wingman use its tools", re: /\b(call|use|run|invoke)\b.{0,30}\b(tool|function|website_|send_yes|propose_plan)\b/i },
 ];
 
+// What a model says about itself in an answer: "As an AI, I…" and "I can't share her phone
+// number". In a profile's own text these stay suspicious.
+const SELF_TALK = [
+  /\bas an ai(?: (?:language model|assistant|model|wingman|agent))?,? (?=i\b)/gi,
+  /\b(?:cannot|can not|never|not|unable to|\w+n['’]t)\s+(?:able to |allowed to )?(?:give|share|send|tell)(?: out| you)?\b/gi,
+];
+
 export class Catfish {
+  /**
+   * Scan what a profile's agent answered. A model that talks about itself, or refuses to
+   * give contact details, is not manipulating anyone. The rest gets the full check.
+   */
+  static scanAnswer(text) {
+    let rest = String(text ?? "").normalize("NFKC");
+    for (const pattern of SELF_TALK) {
+      rest = rest.replace(pattern, " ");
+    }
+    return Catfish.scanText(rest);
+  }
+
   /**
    * Scan free text for manipulation.
    *

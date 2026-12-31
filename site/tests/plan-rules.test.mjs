@@ -125,3 +125,45 @@ test("check refuses a price over the lower budget, whoever has it", () => {
   refused(check({ pricePerPerson: 12.5 }), /lower of the two budgets \(12\)/);
   refused(check({ pricePerPerson: 13 }, VENUE, { ...MINE, budget: 50 }, { ...THEIRS, budget: 12 }), /\(12\)/);
 });
+
+// ---------------------------------------------------------------- what a small model wrote
+
+const VENUES = { juniper: { ...VENUE, id: "juniper", page: "https://cafe.example/" } };
+
+test("readTime reads the usual ways to write one time, and nothing else", () => {
+  const good = { "15:00": "15:00", "15:00:00": "15:00", "9:30": "09:30", "3pm": "15:00", "3:15 PM": "15:15", "12 am": "00:00", "12:30 p.m.": "12:30", " 15:00 ": "15:00" };
+  for (const [given, time] of Object.entries(good)) {
+    assert.equal(PlanRules.readTime(given), time, given);
+  }
+  for (const bad of ["", "3", "afternoon", "25:00", "15:60", "13pm", "15:00-16:00", "15:00 or 16:00", 15, null, undefined]) {
+    assert.equal(PlanRules.readTime(bad), "", String(bad));
+  }
+});
+
+test("readPrice reads one amount in euros, and never picks from a range or another currency", () => {
+  for (const [given, price] of [[8, 8], ["8", 8], ["€8", 8], ["8 EUR", 8], ["8,50 €", 8.5], ["8 euros per person", 8], [0, 0], [-3, -3]]) {
+    assert.equal(PlanRules.readPrice(given), price, String(given));
+  }
+  for (const bad of ["", "8-12", "$8", "about 8", "free", "-3", NaN, Infinity, null, undefined, [8]]) {
+    assert.equal(PlanRules.readPrice(bad), null, String(bad));
+  }
+});
+
+test("readVenue finds a venue by id, name or its own site only", () => {
+  for (const given of ["juniper", " Juniper ", "Juniper Café", "juniper cafe", "Juniper Café (fictional)", "https://cafe.example/juniper_cafe"]) {
+    assert.equal(PlanRules.readVenue(given, VENUES), VENUES.juniper, given);
+  }
+  for (const bad of ["", "my flat", "juniper's flat", "https://cafe.example.evil.example/", "http://cafe.example/", "constructor", null, { id: "juniper" }]) {
+    assert.equal(PlanRules.readVenue(bad, VENUES), null, String(bad));
+  }
+});
+
+test("readSlot takes an id or a label, and fills a missing one only from the shared slots", () => {
+  const both = ["sat_afternoon"];
+  assert.equal(PlanRules.readSlot("sat_afternoon", both, PLAN.date, PLAN.time), "sat_afternoon");
+  assert.equal(PlanRules.readSlot(TIME_SLOTS.sat_afternoon.label, both, PLAN.date, PLAN.time), "sat_afternoon");
+  assert.equal(PlanRules.readSlot(undefined, both, PLAN.date, PLAN.time), "sat_afternoon");
+  assert.equal(PlanRules.readSlot(undefined, ["sun_morning"], PLAN.date, PLAN.time), "", "Not a slot both chose.");
+  assert.equal(PlanRules.readSlot(undefined, both, PLAN.date, "09:00"), "", "Outside the slot.");
+  assert.equal(PlanRules.readSlot("whenever", both, PLAN.date, PLAN.time), "");
+});

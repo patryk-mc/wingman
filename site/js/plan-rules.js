@@ -79,6 +79,65 @@ export class PlanRules {
     return !!parsed && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
   }
 
+  // Reading what a small model wrote. Each gives null or "" unless there is one meaning.
+
+  /** A clock time such as "15:00:00", "9:30" or "3pm" as "HH:MM", or "". */
+  static readTime(value) {
+    const text = typeof value === "string" ? value.trim().toLowerCase() : "";
+    const clock = text.match(/^(\d{1,2}):(\d\d)(?::00)?$/);
+    const half = text.match(/^(1[0-2]|0?[1-9])(?::(\d\d))?\s*([ap])\.?m\.?$/);
+    if (!clock && !half) {
+      return "";
+    }
+    const hour = clock ? Number(clock[1]) : (Number(half[1]) % 12) + (half[3] === "p" ? 12 : 0);
+    const minutes = (clock ? clock[2] : half[2]) ?? "00";
+    return hour < 24 && Number(minutes) < 60 ? `${String(hour).padStart(2, "0")}:${minutes}` : "";
+  }
+
+  /** A price in euros such as 8, "8", "€8" or "8 EUR per person" as a number, or null. */
+  static readPrice(value) {
+    if (typeof value === "number") {
+      return Number.isFinite(value) ? value : null;
+    }
+    const text = typeof value === "string" ? value.trim() : "";
+    const found = text.match(/^(?:€|eur(?:os?)?)?\s*(\d+(?:[.,]\d{1,2})?)\s*(?:€|eur(?:os?)?)?(?:\s*(?:per person|each|pp))?$/i);
+    return found ? Number(found[1].replace(",", ".")) : null;
+  }
+
+  /**
+   * The venue meant by an id, a name, or an address on the venue's own site.
+   *
+   * :param value: Such as "juniper", "Juniper Café" or "https://…/juniper_cafe".
+   * :param venues: The public venues by id.
+   * :return: The venue, or null.
+   */
+  static readVenue(value, venues) {
+    const text = typeof value === "string" ? value.trim() : "";
+    if (URL.canParse(text) && /^https?:/i.test(text)) {
+      return Object.values(venues).find((venue) => new URL(venue.page).origin === new URL(text).origin) ?? null;
+    }
+    const plain = (name) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\(fictional\)/, "").replace(/[^a-z0-9]+/g, " ").trim();
+    return Object.values(venues).find((venue) => plain(text) === plain(venue.id) || plain(text) === plain(venue.name)) ?? null;
+  }
+
+  /**
+   * The slot meant by an id or a label. With none given, the one shared slot that holds
+   * the date and time.
+   *
+   * :param value: Such as "sat_afternoon" or "Saturday afternoon", or nothing.
+   * :param both: The slots both people are free.
+   * :return: A TIME_SLOTS id, or "".
+   */
+  static readSlot(value, both, date, time) {
+    if (value !== undefined && value !== null && value !== "") {
+      const text = String(value).trim().toLowerCase();
+      return Object.keys(TIME_SLOTS).find((id) => id === text || TIME_SLOTS[id].label.toLowerCase() === text) ?? "";
+    }
+    const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+    const fits = both.filter((id) => TIME_SLOTS[id].day === day && PlanRules.timeWithin(time, TIME_SLOTS[id].from, TIME_SLOTS[id].to));
+    return fits.length === 1 ? fits[0] : "";
+  }
+
   /** Whole days from today's calendar date to "YYYY-MM-DD", negative when it has passed. */
   static daysAhead(date, today) {
     return (Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000;

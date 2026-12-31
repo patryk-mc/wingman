@@ -811,3 +811,278 @@ test("no agent-facing read and no site action's result contains the dealbreakers
   }
   assert.equal(page.now().getTime(), NOW().getTime());
 });
+
+// ---------------------------------------------------------------- what a small model gets wrong
+
+const SLOPPY_PLAN = { profileId: "Maya", date: "2026-11-14", time: "3pm", venue: "Juniper Café", pricePerPerson: "€9" };
+
+test("a proposal with slips of one meaning becomes the exact plan", async () => {
+  const { page } = makePage();
+  await matchWithMaya(page);
+  const result = await page.proposePlan(SLOPPY_PLAN);
+  assert.equal(result.ok, true);
+  const { slot, date, time, venue, pricePerPerson } = result.plan;
+  assert.deepEqual({ profileId: "maya", slot, date, time, venue, pricePerPerson }, GOOD_PLAN);
+});
+
+test("a proposal that can't be read says exactly what to give", async () => {
+  const { page } = makePage();
+  const maya = await matchWithMaya(page);
+  const cases = [
+    [{ profileId: "nobody" }, /Use the profileId/],
+    [{ venue: "her flat" }, /Unknown venue\. Public venues: juniper/],
+    [{ date: "Saturday" }, /YYYY-MM-DD/],
+    [{ time: "afternoon" }, /HH:MM/],
+    [{ pricePerPerson: "8-12" }, /one number in euros/],
+    [{ slot: "whenever" }, /both people are free: sat_afternoon/],
+  ];
+  for (const [change, reason] of cases) {
+    refused(await page.proposePlan({ ...SLOPPY_PLAN, ...change }), reason);
+  }
+  assert.equal(page.planWith(maya), null);
+});
+
+test("reading a proposal loosens no rule", async () => {
+  const { page } = makePage();
+  await matchWithMaya(page);
+  refused(await page.proposePlan({ ...SLOPPY_PLAN, pricePerPerson: "€13" }), /lower of the two budgets/);
+  refused(await page.proposePlan({ ...SLOPPY_PLAN, slot: "sun_morning" }), /doesn't suit both/);
+  refused(await page.proposePlan({ ...SLOPPY_PLAN, slot: "sat_afternoon", time: "9am" }), /must be between/);
+  refused(await page.proposePlan({ ...SLOPPY_PLAN, slot: "sat_afternoon", date: "2026-11-15" }), /must be a Saturday/);
+});
+
+test("a model's booking reference may have words around it, but must be the café's and the only one", async () => {
+  const { page } = makePage();
+  const maya = await matchWithMaya(page);
+  await page.proposePlan(GOOD_PLAN);
+  await page.approvePlan("maya");
+  await page.approvePlan("maya", "match");
+  const record = (reference) => page.recordBooking({ profileId: "maya", reference: reference }, true);
+  page.hearVenue("Booked. Reference JUN-7KQ2.");
+  refused(await record("JUN-ZZ99"), /did not give that reference/);
+  refused(await record("JUN-7KQ"), /missing/);
+  refused(await record("JUN-7KQ2 or JUN-ZZ99"), /missing/);
+  assert.equal(page.planWith(maya).status, "proposed");
+  assert.equal((await record("Reference: jun-7kq2.")).ok, true);
+  assert.equal(page.planWith(maya).reference, "JUN-7KQ2");
+});
+
+// ---------------------------------------------------------------- one of the two books
+
+/** A live plan both approved, as this page knows it. */
+async function approvedLivePlan() {
+  const live = await livePlan();
+  live.square.plan.approved.theirs = true;
+  await live.page.approvePlan(LIVE.id);
+  return live;
+}
+
+test("claimBooking takes the booking on the square, and a made-up match needs none", async () => {
+  const { page, square } = await approvedLivePlan();
+  assert.deepEqual(await page.claimBooking(LIVE.id), { ok: true });
+  assert.deepEqual(square.made("POST", "/plan/claim")[0].body, { from: "riley_0001", to: LIVE.id });
+  square.requests = [];
+  assert.deepEqual(await page.claimBooking("maya"), { ok: true });
+  assert.equal(square.requests.length, 0);
+});
+
+test("the second person is told their match is booking, and can't record a booking", async () => {
+  const { page, square, profile } = await approvedLivePlan();
+  square.claimedBy = "them";
+  refused(await page.claimBooking(LIVE.id), /^Your match is booking the table right now\.$/);
+  refused(await page.recordBooking({ profileId: LIVE.id, reference: "JUN-AB12" }), /JUN-AB12 was not recorded\. Your match is booking/);
+  assert.equal(square.made("PUT", "/plan/booking").length, 0);
+  assert.equal(page.planWith(profile).status, "proposed");
+});
+
+test("claimBooking looks at the square first: a booked, cancelled or changed plan is not booked again", async () => {
+  const booked = await approvedLivePlan();
+  booked.square.plan.reference = "JUN-AB12";
+  refused(await booked.page.claimBooking(LIVE.id), /already booked\. The reference is JUN-AB12/);
+  const cancelled = await approvedLivePlan();
+  cancelled.square.plan = null;
+  refused(await cancelled.page.claimBooking(LIVE.id), /changed or cancelled/);
+  const changed = await approvedLivePlan();
+  refused(await changed.page.claimBooking(LIVE.id, { date: "2026-11-14", time: "16:00" }), /changed or cancelled/);
+  const away = await approvedLivePlan();
+  away.square.down = true;
+  refused(await away.page.claimBooking(LIVE.id), /could not be reached/);
+  for (const { square } of [booked, cancelled, changed, away]) {
+    assert.equal(square.made("POST", "/plan/claim").length, 0);
+  }
+});
+
+test("a table in the chat is claimed only when it is the table of a live plan", async () => {
+  const { page, square, profile } = await approvedLivePlan();
+  const { date, time } = page.planWith(profile);
+  assert.deepEqual(await page.claimTable(date, "09:00"), { ok: true });
+  assert.equal(square.made("POST", "/plan/claim").length, 0);
+  square.claimedBy = "them";
+  refused(await page.claimTable(date, time), /booking the table/);
+});
+
+// ---------------------------------------------------------------- the background refresh
+
+/** A document that can be hidden and shown. */
+function fakeDocument() {
+  const page = new EventTarget();
+  page.hidden = false;
+  page.show = (visible) => {
+    page.hidden = !visible;
+    page.dispatchEvent(new Event("visibilitychange"));
+  };
+  return page;
+}
+
+/** Let the requests of one background look finish. */
+const settle = async () => {
+  for (let turn = 0; turn < 60; turn += 1) {
+    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
+
+/** A visitor who said yes to a real person and waits, with the refresh running on fake timers. */
+async function waiting(t) {
+  const { page, square } = makePage();
+  page.setMyFields(ME);
+  await page.publish(true);
+  await page.refreshProfiles();
+  giveDate(page, LIVE.id);
+  page.select(LIVE.id);
+  await page.sayYes(LIVE.id);
+  square.requests = [];
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const screen = fakeDocument();
+  page.startAutoRefresh({ page: screen });
+  t.after(() => page.stopAutoRefresh());
+  const looks = () => square.made("GET", "/matches").length;
+  const pass = async (ms) => { t.mock.timers.tick(ms); await settle(); };
+  return { page, square, screen, looks, pass };
+}
+
+test("a real match's yes shows up by itself, and a look without news tells the page nothing", async (t) => {
+  const { page, square, looks, pass } = await waiting(t);
+  let changes = 0;
+  page.onChange(() => { changes += 1; });
+  await pass(7_999);
+  assert.equal(looks(), 0);
+  await pass(1);
+  assert.deepEqual([looks(), changes], [1, 0]);
+  square.theySaidYes = true;
+  await pass(8_000);
+  assert.deepEqual([looks(), changes], [2, 1]);
+  assert.equal(page.yesState(page.findProfile(LIVE.id)).mutual, true);
+  await pass(8_000);
+  assert.deepEqual([looks(), changes], [3, 1]);
+});
+
+test("the refresh rests while the page is hidden, and looks at once when it is back", async (t) => {
+  const { screen, looks, pass } = await waiting(t);
+  screen.show(false);
+  await pass(60_000);
+  assert.equal(looks(), 0);
+  screen.show(true);
+  await settle();
+  assert.equal(looks(), 1);
+  await pass(8_000);
+  assert.equal(looks(), 2);
+});
+
+test("errors slow the refresh down, and an answer brings back its pace", async (t) => {
+  const { square, looks, pass } = await waiting(t);
+  square.down = true;
+  await pass(8_000);
+  assert.equal(looks(), 1);
+  await pass(8_000);
+  assert.equal(looks(), 1, "The next look waits 16 seconds.");
+  await pass(8_000);
+  assert.equal(looks(), 2);
+  square.down = false;
+  await pass(32_000);
+  assert.equal(looks(), 3);
+  await pass(8_000);
+  assert.equal(looks(), 4);
+});
+
+test("the refresh never asks about a made-up person, nor before a yes, nor once booked or stopped", async (t) => {
+  const { page, square, pass } = await waiting(t);
+  page.select("maya");
+  await pass(8_000);
+  page.select(LIVE.id);
+  const { url } = page.findProfile(LIVE.id);
+  page.state.yes = {};
+  await pass(8_000);
+  page.state.yes = { [url]: { you: true, match: true } };
+  page.state.plans[url] = { status: "booked", approved: { you: true, match: true }, venue: "juniper" };
+  await pass(8_000);
+  delete page.state.plans[url];
+  page.stopAutoRefresh();
+  await pass(80_000);
+  assert.equal(square.requests.length, 0);
+});
+
+test("starting twice keeps one refresh", async (t) => {
+  const { page, looks, pass } = await waiting(t);
+  page.startAutoRefresh({ page: fakeDocument() });
+  await pass(8_000);
+  assert.equal(looks(), 1);
+});
+
+test("a slow background look gives way to what the visitor did meanwhile", async () => {
+  const { page, square } = makePage();
+  const profile = await matchWithLive(page, square);
+  await page.share(LIVE.id, { times: ["sat_afternoon"], budget: 12, area: "Riverside" });
+  const real = page.fetch;
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  page.fetch = async (url, options) => {
+    const answer = await real(url, options);
+    if (url.includes("/prefs?")) {
+      await held;
+    }
+    return answer;
+  };
+  const look = page.refreshMatch(LIVE.id, true);
+  await settle();
+  page.fetch = real;
+  await page.share(LIVE.id, { times: ["sun_morning"], budget: 20, area: "Old town" });
+  release();
+  await look;
+  assert.deepEqual(page.sharedWith(profile).you.times, ["sun_morning"]);
+});
+
+// ---------------------------------------------------------------- a booked date stays
+
+async function bookedLivePlan() {
+  const live = await approvedLivePlan();
+  assert.equal((await live.page.recordBooking({ profileId: LIVE.id, reference: "JUN-AB12" })).ok, true);
+  return live;
+}
+
+test("a booked date stays, with its text for a friend, after the match deletes their profile", async () => {
+  const { page, square, storage, profile } = await bookedLivePlan();
+  square.live = [];
+  square.theySaidYes = false;
+  square.plan = null;
+  for (const now of [page, makePage({ storage: storage }).page]) {
+    now.fetch = square.fetch;
+    await now.refreshProfiles();
+    await now.refreshMatch(LIVE.id);
+    const kept = now.findProfile(LIVE.id);
+    assert.equal(kept.gone, true);
+    assert.equal(now.planWith(kept).reference, "JUN-AB12");
+    assert.equal(now.yesState(kept).mutual, true);
+    assert.match(now.shareText(LIVE.id), /Booked, reference JUN-AB12/);
+  }
+  assert.equal(page.planWith(profile).status, "booked");
+});
+
+test("a booked date stays after the visitor deletes their own profile, and other pairs go", async () => {
+  const { page, profile } = await bookedLivePlan();
+  await page.unpublish();
+  await page.refreshProfiles();
+  assert.equal(page.planWith(page.findProfile(LIVE.id)).reference, "JUN-AB12");
+  assert.equal(page.findProfile(LIVE.id).gone, false, "The page can't know whether they left.");
+  assert.equal(page.planWith(profile).status, "booked");
+});

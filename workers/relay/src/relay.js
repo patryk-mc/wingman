@@ -70,7 +70,7 @@ async function chat(request, env, config, counter, timeoutMs) {
     const verdict = await counter.take(day, visitor, config.dailyCap, config.visitorCap);
     if (verdict !== "ok") throw new Error(`daily cap reached: ${verdict}`);
     const upstream = await callUpstream(body, env.PROVIDER_API_KEY, config, timeoutMs);
-    return new Response(upstream.body, { headers: streamHeaders() });
+    return new Response(upstream, { headers: streamHeaders() });
   } catch (error) {
     console.warn(`allowance reply: ${error.message}`);
     return allowanceReply(config.allowanceMessage);
@@ -111,6 +111,10 @@ async function readBody(request, config) {
     throw new BadRequest("The request body must be JSON.");
   }
   if (!Array.isArray(input?.messages)) throw new BadRequest("The request body must have a messages list.");
+  // An assistant message that only calls tools has null content. Some providers want text.
+  for (const message of input.messages) {
+    if (message && message.content === null) message.content = "";
+  }
   if (input.messages.length > MAX_MESSAGES) throw new BadRequest("This request has too many messages.");
   // A list of parts can name files and images, which providers fetch and charge extra for.
   // The site's agents send only text.
@@ -160,13 +164,16 @@ async function visitorKey(request, day) {
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** Call the provider. Throws unless it starts an event stream within timeoutMs. */
+/**
+ * Call the provider. Returns its event stream, or the stream made from a whole reply when
+ * it ignored stream: true. Throws unless one of them starts within timeoutMs.
+ */
 async function callUpstream(body, key, config, timeoutMs) {
   const headers = { Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
   if (new URL(config.upstreamUrl).hostname === "openrouter.ai") headers["X-Title"] = "Wingman";
 
   const abort = new AbortController();
-  // The timer covers the wait for headers only, so a long reply is not cut off.
+  // The timer covers the wait for headers, and all of a whole reply. A stream is not cut off.
   const timer = setTimeout(() => abort.abort(new Error(`no upstream headers in ${timeoutMs} ms`)), timeoutMs);
   try {
     const response = await fetch(`${config.upstreamUrl}/chat/completions`, {
@@ -177,31 +184,67 @@ async function callUpstream(body, key, config, timeoutMs) {
       signal: abort.signal,
     });
     const type = response.headers.get("Content-Type") || "";
-    if (!response.ok || !response.body || !type.includes("text/event-stream")) {
+    if (response.ok && response.body && type.includes("text/event-stream")) return response.body;
+    if (response.ok && response.body && type.includes("json")) {
+      const stream = completionStream(await response.json().catch(() => null));
+      if (stream) return stream;
+    } else {
       response.body?.cancel().catch(() => {});
-      throw new Error(`upstream answered ${response.status} ${type}`);
     }
-    return response;
+    throw new Error(`upstream answered ${response.status} ${type}`);
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** A complete OpenAI-style stream that says message, sent with status 200. See README.md. */
+/**
+ * Turn a whole chat completion into the stream the browser reads, or null when it is not
+ * one, such as Cloudflare's {"success": false, "errors": [...]}.
+ */
+function completionStream(data) {
+  // Cloudflare's own API wraps its answers in {success, result}.
+  const completion = Array.isArray(data?.choices) ? data : data?.result;
+  const choice = completion?.choices?.[0];
+  const message = choice?.message;
+  if (data?.success === false || !message || typeof message !== "object") return null;
+  const delta = { role: "assistant" };
+  if (typeof message.content === "string") delta.content = message.content;
+  const calls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+  if (calls.length) {
+    delta.tool_calls = calls.map((call, index) => {
+      const given = call.function?.arguments ?? "";
+      return {
+        index,
+        id: call.id || `call_${index}`,
+        type: "function",
+        function: { name: call.function?.name ?? "", arguments: typeof given === "string" ? given : JSON.stringify(given) },
+      };
+    });
+  }
+  const finish = choice.finish_reason || (calls.length ? "tool_calls" : "stop");
+  return replyStream(completion.id || "chatcmpl-whole", completion.model || "unknown", delta, finish);
+}
+
+/** The allowance reply, sent with status 200. See README.md. */
 function allowanceReply(message) {
+  // Not a provider's model name, because no model wrote this reply.
+  const stream = replyStream("chatcmpl-allowance", "wingman-relay", { role: "assistant", content: message }, "stop");
+  return new Response(stream, { headers: streamHeaders() });
+}
+
+/** A complete OpenAI-style stream with one message. */
+function replyStream(id, model, message, finish) {
   const chunk = (delta, finishReason) => {
     const data = {
-      id: "chatcmpl-allowance",
+      id,
       object: "chat.completion.chunk",
       created: Math.floor(Date.now() / 1000),
-      // Not a provider's model name, because no model wrote this reply.
-      model: "wingman-relay",
+      model,
       choices: [{ index: 0, delta, finish_reason: finishReason }],
     };
     return `data: ${JSON.stringify(data)}\n\n`;
   };
-  const stream = chunk({ role: "assistant", content: message }, null) + chunk({}, "stop") + "data: [DONE]\n\n";
-  return new Response(stream, { headers: streamHeaders() });
+  return `${chunk(message, null)}${chunk({}, finish)}data: [DONE]\n\n`;
 }
 
 /** Headers for a streamed reply. */

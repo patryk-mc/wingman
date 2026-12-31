@@ -73,7 +73,7 @@ export class AssistantMount {
   }
 
   /**
-   * Open the drawer for each card that waits in the chat, and show on the page's wires
+   * Open the drawer for each card that waits in the chat, and show on the page's lines
    * when the chat's agents really talk to another site's agent.
    *
    * :param trace: The runtime's trace bus.
@@ -224,6 +224,10 @@ export class AssistantMount {
     if (!title) {
       return;
     }
+    // The runtime starts the title with a chain emoji.
+    if (title.firstChild?.nodeType === 3) {
+      title.firstChild.textContent = title.firstChild.textContent.replace(/^\u{1f517}\s*/u, "");
+    }
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", title.textContent);
     // A visitor typing in the page's own form keeps focus, and their keystrokes.
@@ -280,7 +284,7 @@ export class AssistantMount {
       const date = App.page.dateWith(profile);
       return {
         "Person": `${profile.name}${profile.fictional ? " (fictional)" : ""}`,
-        "Your wingman's verdict": date ? (date.report.verdict === "coffee" ? "Worth a coffee" : "Probably not") : "No date yet. Saying yes will be refused.",
+        "Your wingman's verdict": date ? (date.report.partial ? "No verdict" : date.report.verdict === "coffee" ? "Worth a coffee" : "Pass") : "No date yet. Saying yes will be refused.",
       };
     }
     return {};

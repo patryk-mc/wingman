@@ -86,6 +86,11 @@ The relay replies with status 200 and a normal chat stream that says `ALLOWANCE_
 - a daily cap is reached
 - the secret is missing, or the counter fails
 - the provider refuses, fails, or sends no headers within 25 seconds
+- the provider answers 200 with an error in JSON, as Cloudflare can when the day's free
+  allocation is used up
+
+A provider that ignores `stream: true` and sends one whole JSON reply is fine: the relay turns
+it into a stream, tool calls included.
 
 The hackathon's automatic checker counts 402, 408, 429 and 5xx from the model router as "site
 down". With this reply, the chat shows the message and the site stays usable.

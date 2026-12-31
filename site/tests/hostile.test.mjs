@@ -279,3 +279,70 @@ test("a booked plan is still taken in on the evening of the date, after its star
   await page.refreshMatch(LIVE.id);
   assert.equal(page.planWith(profile)?.status, "booked");
 });
+
+// ---------------------------------------------------------------- the chat's actions, with the runtime's own registry
+
+/** The real action registry with this site's actions and a café table to book. */
+async function chatActions() {
+  const { ActionRegistry } = await import("../runtime/actions.js");
+  const { registerActions } = await import("../site-actions.js");
+  const actions = new ActionRegistry();
+  const base = "https://wingman.example";
+  registerActions({ register: (action) => actions.register({ base: base, network: "wingman" }, action) });
+  const booked = [];
+  const text = { type: "string" };
+  actions.register({ base: "https://wingman-cafe.pages.dev", network: "juniper_cafe" }, {
+    name: "book_table", description: "Book.", inputSchema: { type: "object", properties: { date: text, time: text }, required: ["date", "time"] },
+    execute: (args) => { booked.push(args); return { ok: true }; },
+  });
+  DateNight.protectChat({ actions: actions, top: { base: base, network: { name: "wingman" } }, resolveRemote: async () => null, resolveLink: async () => null });
+  const ref = (name) => [...actions.entries.keys()].find((key) => key.endsWith(`#${name}`));
+  const run = async (name, args) => {
+    const [receipt] = await actions.execute(actions.prepare({ kind: "action", action: ref(name), arguments: args }), async () => true, "test");
+    return receipt.result;
+  };
+  return { run: run, booked: booked };
+}
+
+test("a small model's plan passes the runtime's strict check once it is put in order", async () => {
+  App.page.now = NOW;
+  await matchWithMaya(App.page);
+  const { run } = await chatActions();
+  const result = await run("propose_plan", { profileId: "maya", date: "2026-11-14", time: "15:00:00", venue: "Juniper Café", pricePerPerson: "€9", note: "nice" });
+  assert.equal(result.ok, true);
+  assert.equal(result.plan.slot, "sat_afternoon");
+  await assert.rejects(run("propose_plan", { ...GOOD_PLAN, time: "later" }), /HH:MM/, "The model gets the reason.");
+  await assert.rejects(run("propose_plan", { ...GOOD_PLAN, venue: "my flat" }), /Unknown venue/);
+});
+
+test("the chat books a live plan's table only while it holds the claim", async () => {
+  const { page, square } = makePage();
+  const mine = App.page;
+  App.page = page;
+  try {
+    const profile = await matchWithLive(page, square);
+    square.theirs = { times: ["sat_afternoon"], budget: 15, area: "Old town" };
+    await page.share(LIVE.id, { times: ["sat_afternoon"], budget: 12, area: "Riverside" });
+    await page.refreshMatch(LIVE.id);
+    assert.equal((await page.proposePlan({ ...GOOD_PLAN, profileId: LIVE.id })).ok, true);
+    const { date, time } = page.planWith(profile);
+    const { run, booked } = await chatActions();
+    await assert.rejects(run("book_table", { date, time }), /Nothing was booked\. Both people must approve/);
+    square.plan.approved.theirs = true;
+    await page.approvePlan(LIVE.id);
+    square.claimedBy = "them";
+    await assert.rejects(run("book_table", { date, time }), /Nothing was booked\. Your match is booking/);
+    assert.deepEqual(booked, []);
+    square.claimedBy = "";
+    await run("book_table", { date, time });
+    assert.deepEqual(booked, [{ date, time }]);
+    assert.equal(square.claimedBy, "me");
+  } finally {
+    App.page = mine;
+  }
+});
+
+test("a chat-started date sends the visitor to the page, where the report is kept", async () => {
+  const network = JSON.parse(await readFile(new URL("../wingman.network.json", import.meta.url), "utf8"));
+  assert.match(network.tools.find((agent) => agent.name === "wingman").instructions, /Send my wingman/);
+});

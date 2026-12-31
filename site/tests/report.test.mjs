@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Report } from "../js/report.js";
+import { Report, REPORT_EXAMPLE, REPORT_FORMAT } from "../js/report.js";
 import { COFFEE_REPORT } from "./helpers.mjs";
 
 const verdict = (text) => Report.parse(`VERDICT: ${text}`).verdict;
@@ -66,4 +66,67 @@ test("the unanswered format line is not a verdict", () => {
     assert.equal(verdict(text), "");
     assert.equal(Report.parse(`VERDICT: ${text}`).ok, false);
   }
+});
+
+// ---------------------------------------------------------------- how small models answer
+
+const PARTS = { common: "Long dinners.", talk: ["food", "running", "dogs"], verdict: "coffee", why: "Same wishes.", unknown: "Free time." };
+const parts = (text) => {
+  const { ok, raw, ...rest } = Report.parse(text);
+  assert.equal(ok, true, text);
+  return rest;
+};
+
+const SHAPES = {
+  "a preamble, a sign-off, bold labels and other casing": "Sure! Here's my report:\n\n**Common:** Long dinners.\n**Talk:** food | running | dogs\n**Verdict:** Coffee\n**Why:** Same wishes.\n**Unknown:** Free time.\n\nHope that helps! Enjoy!",
+  "numbered labels, a dash, an emoji and topics in bullets": "1. **COMMON** - Long dinners.\n2. **TALK:**\n   - food\n   - **running**\n   - dogs\n3. Verdict - Coffee ☕\n4. Why - Same wishes.\n5. Unknown - Free time.",
+  "topics in a numbered list after a blank line": "COMMON: Long dinners.\nTALK:\n\n1. food\n2. running\n3. dogs\n\nVERDICT: COFFEE\nWHY: Same wishes.\nUNKNOWN: Free time.",
+  "a lead-in before the topics": "COMMON: Long dinners.\nTALK: Three things:\n• food\n• running\n• dogs\nVERDICT: COFFEE\nWHY: Same wishes.\nUNKNOWN: Free time.",
+  "headings with the value underneath": "### Common ground\nLong dinners.\n### Talk\n- food\n- running\n- dogs\n### Verdict\n**COFFEE**\n### Why\nSame wishes.\n### Unknown\nFree time.\nSee you!",
+  "a JSON object": JSON.stringify({ common: "Long dinners.", talk: ["food", "running", "dogs"], verdict: "COFFEE", why: "Same wishes.", unknown: "Free time." }),
+  "fenced JSON with capitals and a final comma": 'Here it is:\n```json\n{"COMMON": "Long dinners.", "TALK": "food | running | dogs", "VERDICT": "Worth a coffee", "WHY": "Same wishes.", "UNKNOWN": "Free time.",}\n```',
+  "JSON wrapped once": JSON.stringify({ report: { Common: "Long dinners.", Talk: ["food", "running", "dogs"], Verdict: "coffee", Why: "Same wishes.", Unknown: "Free time." } }),
+  "JSON that was cut off": '{\n  "COMMON": "Long dinners.",\n  "TALK": "food | running | dogs",\n  "VERDICT": "COFFEE",\n  "WHY": "Same wishes.",\n  "UNKNOWN": "Free time.',
+  "thinking first": "<think>\nVERDICT: PASS? Maybe not.\nVERDICT: PASS\n</think>\nCOMMON: Long dinners.\nTALK: food | running | dogs\nVERDICT: COFFEE\nWHY: Same wishes.\nUNKNOWN: Free time.",
+  "thinking with no opening tag": "VERDICT: PASS\n</think>COMMON: Long dinners.\nTALK: food | running | dogs\nVERDICT: COFFEE\nWHY: Same wishes.\nUNKNOWN: Free time.",
+  "gpt-oss channels left in the text": "<|channel|>analysis<|message|>VERDICT: PASS<|end|><|start|>assistant<|channel|>final<|message|>COMMON: Long dinners.\nTALK: food | running | dogs\nVERDICT: COFFEE\nWHY: Same wishes.\nUNKNOWN: Free time.<|return|>",
+};
+for (const [name, text] of Object.entries(SHAPES)) {
+  test(`parse reads ${name}`, () => assert.deepEqual(parts(text), PARTS));
+}
+
+test("topics can be separated by semicolons, commas or numbers", () => {
+  for (const line of ["food; running; dogs", "food, running, and dogs", "1) food 2) running 3) dogs", "1. food 2. running 3. dogs"]) {
+    assert.deepEqual(Report.parse(`TALK: ${line}`).talk, PARTS.talk, line);
+  }
+  assert.deepEqual(Report.parse("TALK: cooking, badly").talk, ["cooking, badly"]);
+});
+
+test("a verdict in other words is read only when it is clear", () => {
+  for (const text of ["Worth a coffee", "Yes", "yes, definitely!", "☕ COFFEE", "I'd say COFFEE", "COFFEE. No red flags."]) {
+    assert.equal(verdict(text), "coffee", text);
+  }
+  for (const text of ["No", "No.", "Not worth it", "Not worth a coffee", "It isn't worth a coffee", "PASS, no shared interests", "🙅 pass"]) {
+    assert.equal(verdict(text), "pass", text);
+  }
+  for (const text of ["Yes and no", "Yes, but not worth a coffee", "Coffee? No", "Coffee, maybe", "Maybe coffee", "skip the coffee", "COFFEE & PASS", "They are lovely", "Not really worth a coffee", "8/10", "true"]) {
+    assert.equal(verdict(text), "", text);
+  }
+});
+
+test("prose with no labels has no verdict, whatever it says", () => {
+  assert.equal(Report.parse("They'd get on well and I think a coffee is a lovely idea. Yes, go!").ok, false);
+});
+
+test("thinking that never ends, or JSON with no verdict, is not a report", () => {
+  assert.equal(Report.parse("<think>VERDICT: COFFEE").ok, false);
+  assert.equal(Report.parse('{"common": "Dinners", "verdict": true}').ok, false);
+  assert.equal(Report.parse('{"verdict": "COFFEE or PASS"}').ok, false);
+});
+
+test("repeating the prompt's format or example is not a report, and an answer after it is", () => {
+  assert.equal(Report.parse(REPORT_FORMAT).ok, false);
+  assert.equal(Report.parse(REPORT_EXAMPLE).ok, false);
+  assert.equal(Report.parse(`${REPORT_EXAMPLE}\n${COFFEE_REPORT}`).verdict, "coffee");
+  assert.equal(Report.parse(`${REPORT_EXAMPLE}\n${COFFEE_REPORT}`).common, "Both like long dinners.");
 });

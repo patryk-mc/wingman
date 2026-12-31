@@ -26,12 +26,15 @@ Every answer is JSON unless noted, and every answer can be read from any site (`
 | `PUT /plan` with `{from, to, plan}` | `from` | `{ok: true}`. Replaces the pair's plan and clears both approvals |
 | `GET /plan?from=<id>&to=<id>` | `from` | `{plan, approved: {mine, theirs}, reference}`. `plan` is `null` when there is none |
 | `POST /plan/approve` with `{from, to, plan}` | `from` | `{ok: true}`. Records the caller's approval only |
-| `PUT /plan/booking` with `{from, to, reference}` | `from` | `{ok: true}`. Needs both approvals. Deletes both people's preferences for the pair |
+| `POST /plan/claim` with `{from, to}` | `from` | `{ok: true}`. Needs both approvals. Holds the booking for the caller for 10 minutes |
+| `PUT /plan/booking` with `{from, to, reference}` | `from` | `{ok: true}`. Needs both approvals and the caller's claim. Deletes both people's preferences for the pair |
 | `DELETE /plan?from=<id>&to=<id>` | `from` | `{ok: true}`. Deletes the plan and both people's preferences for the pair |
 
 A plan is `{slot, date, time, venue, pricePerPerson}`. Other fields are dropped, and a field with the wrong shape is a 400. The square doesn't know what a venue is or check the plan against the preferences: each person's page does that before it offers the plan for approval.
 
 An approval carries the plan the person saw. If the plan was replaced in the meantime, the answer is 409 and nothing is approved. A booked plan can't be replaced, approved or deleted: that is a 409 too.
+
+Only one of the two may book. Before the venue's window opens, the page claims the booking. While one person holds the claim, the other gets a 409, "Your match is booking the table right now." The holder may claim again. After 10 minutes the other person can take it over; until they do, the holder can still record a reference. A new, cancelled or booked plan ends the claim.
 
 A listed profile is `{id, url, list, fictional, name, city, about, cares, looking, facts, flagged}`. `flagged` is true when the catfish check finds a manipulation attempt in the text. Flagged profiles are still served, so the visitor's own wingman can refuse them.
 
@@ -40,7 +43,7 @@ A listed profile is `{id, url, list, fictional, name, city, about, cares, lookin
 | 400 | Something in the request is missing or wrong |
 | 403 | The owner token is missing or wrong |
 | 404 | No such profile or path |
-| 409 | The two people have not both said yes, or the plan was changed, is already booked or lacks an approval |
+| 409 | The two people have not both said yes, or the plan was changed, is already booked, lacks an approval or is being booked by the other person |
 | 413 | The body is over 20 KB |
 | 429 | More than 20 profiles published from one address today |
 
@@ -52,6 +55,7 @@ The demo list comes from `site/js/demo-data.js`, not from the database. Nobody c
 - **Yes signals.** The server can see a one-sided yes. The other person can't: no endpoint reveals it until both have said yes. A yes to a fictional person is not stored.
 - **Date preferences people chose to share** (times, budget, area). They are deleted when planning ends. After 7 days they are no longer served, and a daily job deletes them.
 - **The plan of a matched pair**, who approved it and the booking reference. A cancelled plan is deleted at once. Otherwise it goes the same way as preferences, 7 days after it was proposed or booked.
+- **Who of a matched pair is booking right now**, and since when. It goes when the plan is booked, changed or cancelled, or with the daily job after 7 days.
 - **A SHA-256 hash of each owner token.**
 - **A publish count per hashed IP address and day**, for the rate limit. The daily job deletes counts older than two days.
 

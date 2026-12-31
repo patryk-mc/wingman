@@ -35,9 +35,8 @@ Last updated 31 December 2026.
 ## Known limits, accepted for now
 
 - The catfish check is a list of patterns. Cleverly reworded manipulation can pass it. The other safeguards still apply: no tools on a date, confirmations, both people approving.
-- Nothing updates by itself. A real pair presses "Check again" to see the other person's yes or approval.
-- If both people press "Book the table" at the same moment, the café could hold two tables.
-- If someone deletes their profile after booking, the other person can no longer open that date's card.
+- Running the full demo twice in the same browser fails at the café step, because that browser already booked the table. Use a fresh browser profile for each run, including for the video.
+- The square's database has a new `claims` table. Apply `workers/square/schema.sql` before deploying the square.
 - A date started from the chat, not from the page's button, is not saved as a report.
 
 ## Good next tasks
@@ -53,5 +52,5 @@ For the teammate, in rough order of value:
 For code, once the redesign has landed:
 
 1. Tune the date prompt against the real model until dates succeed reliably.
-2. Make the match state refresh by itself every few seconds for a real pair.
-3. Stop the double booking: have the square accept only the first booking for a plan before the café window opens.
+
+Already done since the first handoff: a real pair's page refreshes by itself every 8 seconds, only one of the two can book the table, a booked date stays visible if the other person deletes their profile, and a date survives a sloppy model (one automatic retry, and "No verdict" with the exchange kept when the wingman can't sum it up). `scripts/README.md` lists the scripted provider's misbehaviour modes used to test this.
