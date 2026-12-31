@@ -1,0 +1,308 @@
+// The booking this café shares with the sites in BOOKING_CALLERS (bridge-actions.js).
+//
+// The runtime runs it in a window on the café's own origin. The visitor sees the table
+// there, types a first name and confirms. The calling assistant gets back the reference
+// and the table, never the name.
+import { CafeData } from "../js/cafe-data.js";
+import { Calendar } from "../js/calendar.js";
+import { SavedBookings } from "../js/saved-bookings.js";
+import { TableBook } from "../js/table-book.js";
+
+/**
+ * Books one table for two, with the rules and the saved bookings the page uses.
+ */
+export class BookingWindow {
+  /**
+   * Layout for this small window, on top of the café's stylesheet.
+   */
+  static STYLE = `
+.booking-window header { padding: 12px 20px; }
+.booking-window main { max-width: 620px; padding-bottom: 24px; }
+.booking-window .intro { padding: 0; }
+.booking-window h1 { font-size: 1.8rem; margin-bottom: 6px; }
+.booking-window .panel { margin-top: 14px; padding: 16px 18px; }
+.booking-window dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
+.booking-window dt { font-weight: 600; }
+.booking-window dd { margin: 0; }
+.booking-window form label { margin-top: 0; }
+.booking-window .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+`;
+
+  /**
+   * Describe the shared booking.
+   *
+   * :param callers: The exact origins of the sites that may book.
+   * :return: The action definition.
+   */
+  static definition(callers) {
+    return {
+      name: "book_table",
+      description: "Book a table for two at one date and time. Call it only when asked to book a specific date and time, with a free time from get_open_tables. A window opens on this café's site, where the visitor checks the table and types a first name, so never ask for a name or any other personal detail. It returns once the visitor has booked or declined there. Returns the reference, date, time and a summary, or ok false with the reason.",
+      effect: "irreversible",
+      availability: "bridge",
+      callerOrigins: callers,
+      // The form below shows the booking and asks the visitor to confirm or decline, so
+      // the bridge's generic dialog is not needed.
+      confirmsInWindow: true,
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["date", "time"],
+        properties: {
+          date: {
+            type: "string",
+            format: "date",
+            description: "The date as YYYY-MM-DD.",
+          },
+          time: {
+            type: "string",
+            enum: TableBook.times(),
+            description: "A free time from get_open_tables, as HH:MM.",
+          },
+        },
+      },
+      execute: BookingWindow.start,
+    };
+  }
+
+  /**
+   * Check the table with the café's rules, then ask the visitor in this window.
+   *
+   * :param args: The date and time.
+   * :param context: The bridge's call details, with the calling site's origin.
+   * :return: A refusal now, or a promise of the booking or the visitor's decline.
+   */
+  static start(args, context) {
+    const book = new TableBook(new SavedBookings());
+    const table = {
+      date: args.date,
+      time: args.time,
+      partySize: CafeData.PARTY_SIZE,
+    };
+    // A table the café would refuse gets no form, only the reason.
+    const problem = book.tableProblem(table);
+    if (problem) {
+      return {
+        ok: false,
+        reason: problem.reason,
+      };
+    }
+    const state = {
+      book: book,
+      table: table,
+      caller: BookingWindow.hostOf(context?.callerOrigin),
+      done: false,
+    };
+    return new Promise(BookingWindow.showForm.bind(null, state));
+  }
+
+  /**
+   * Show the booking and the first-name form, and wait for the visitor.
+   *
+   * :param state: The table book, the table, the caller and whether the form is done.
+   * :param resolve: Resolves the action with its result.
+   */
+  static showForm(state, resolve) {
+    state.resolve = resolve;
+    document.title = `Book a table at ${CafeData.NAME} (fictional demo)`;
+    BookingWindow.addStyles();
+    document.body.className = "booking-window";
+    state.box = BookingWindow.element("main", "");
+    state.box.append(
+      BookingWindow.intro(state),
+      BookingWindow.tableCard(state),
+      BookingWindow.form(state),
+    );
+    const header = BookingWindow.element("header", "");
+    header.append(BookingWindow.element("span", CafeData.NAME, "brand"));
+    document.body.append(BookingWindow.element("p", CafeData.NOTICE, "notice"), header, state.box);
+    state.input.focus();
+  }
+
+  /**
+   * Add the café's stylesheet, its icon and this window's layout to the page head.
+   */
+  static addStyles() {
+    const sheet = document.createElement("link");
+    sheet.rel = "stylesheet";
+    // Resolved from this module, so the bridge page's own location does not matter.
+    sheet.href = new URL("../styles.css", import.meta.url).href;
+    const icon = document.createElement("link");
+    icon.rel = "icon";
+    icon.type = "image/svg+xml";
+    icon.href = new URL("../favicon.svg", import.meta.url).href;
+    document.head.append(sheet, icon, BookingWindow.element("style", BookingWindow.STYLE));
+  }
+
+  /**
+   * Say which site asked for this booking, and where the first name goes.
+   *
+   * :param state: The window's state, with the caller's host.
+   * :return: The intro section.
+   */
+  static intro(state) {
+    const intro = BookingWindow.element("section", "", "intro");
+    intro.append(
+      BookingWindow.element("h1", "Book this table?"),
+      BookingWindow.element("p", `The assistant on ${state.caller} asked us to book this for you. Its chat gets the reference and the table, not your name.`),
+    );
+    return intro;
+  }
+
+  /**
+   * Show what will be booked.
+   *
+   * :param state: The window's state, with the table.
+   * :return: The table card.
+   */
+  static tableCard(state) {
+    const card = BookingWindow.element("section", "", "panel");
+    card.setAttribute("aria-label", "What you are booking");
+    const list = document.createElement("dl");
+    const lines = [
+      ["Date", Calendar.format(state.table.date)],
+      ["Time", state.table.time],
+      ["Table", `For ${state.table.partySize}`],
+      ["Kind", "A fictional demo booking. It is not real and costs nothing."],
+    ];
+    for (const [term, value] of lines) {
+      list.append(BookingWindow.element("dt", term), BookingWindow.element("dd", value));
+    }
+    card.append(list);
+    return card;
+  }
+
+  /**
+   * Make the form: one first-name field, the confirm button and the decline button.
+   *
+   * :param state: The window's state. The field and its error line are stored on it.
+   * :return: The form.
+   */
+  static form(state) {
+    const form = BookingWindow.element("form", "", "panel");
+    form.noValidate = true;
+    const label = BookingWindow.element("label", "Your first name");
+    label.htmlFor = "book-first-name";
+    const input = document.createElement("input");
+    input.id = "book-first-name";
+    input.name = "firstName";
+    input.type = "text";
+    input.autocomplete = "given-name";
+    input.maxLength = 30;
+    input.required = true;
+    input.setAttribute("aria-describedby", "book-error");
+    const error = BookingWindow.element("p", "", "field-error");
+    error.id = "book-error";
+    error.setAttribute("role", "alert");
+    state.input = input;
+    state.error = error;
+    const bookButton = BookingWindow.element("button", "Book this table");
+    bookButton.type = "submit";
+    const declineButton = BookingWindow.element("button", "Don't book", "secondary");
+    declineButton.type = "button";
+    const actions = BookingWindow.element("div", "", "actions");
+    actions.append(bookButton, declineButton);
+    form.append(label, input, error, actions);
+    form.addEventListener("submit", BookingWindow.submit.bind(null, state));
+    declineButton.addEventListener("click", BookingWindow.decline.bind(null, state));
+    return form;
+  }
+
+  /**
+   * Book the table when the café's rules allow it, or show why not.
+   *
+   * :param state: The window's state.
+   * :param event: The submit event.
+   */
+  static submit(state, event) {
+    event.preventDefault();
+    if (state.done) {
+      return;
+    }
+    // This checks the table again: another tab may have booked it since.
+    const result = state.book.book({
+      ...state.table,
+      firstName: state.input.value,
+    });
+    if (!result.ok) {
+      state.error.textContent = result.reason;
+      state.input.setAttribute("aria-invalid", String(result.field === "firstName"));
+      state.input.focus();
+      return;
+    }
+    state.done = true;
+    const receipt = TableBook.receipt(result.booking);
+    BookingWindow.finish(state, "Booked", [
+      `Booked for ${result.booking.firstName}. Your reference is ${receipt.reference}.`,
+      receipt.summary,
+      `This window closes now. The chat on ${state.caller} shows the reference too.`,
+    ]);
+    state.resolve(receipt);
+  }
+
+  /**
+   * End without a booking, after the visitor clicks "Don't book".
+   *
+   * :param state: The window's state.
+   */
+  static decline(state) {
+    if (state.done) {
+      return;
+    }
+    state.done = true;
+    BookingWindow.finish(state, "Not booked", [
+      `Nothing was booked. This window closes now, and the chat on ${state.caller} carries on.`,
+    ]);
+    state.resolve({
+      ok: false,
+      reason: "The visitor chose not to book in the café's window. Nothing was booked.",
+    });
+  }
+
+  /**
+   * Replace the form with a short closing message.
+   *
+   * :param state: The window's state.
+   * :param title: The heading.
+   * :param lines: The paragraphs.
+   */
+  static finish(state, title, lines) {
+    const panel = BookingWindow.element("section", "", "panel");
+    panel.append(BookingWindow.element("h2", title));
+    for (const line of lines) {
+      panel.append(BookingWindow.element("p", line));
+    }
+    state.box.replaceChildren(panel);
+  }
+
+  /**
+   * Give the host of the calling site, for the window's text.
+   *
+   * :param origin: The caller's origin from the bridge, if any.
+   * :return: The host, or "another site" when the origin is missing or not a URL.
+   */
+  static hostOf(origin) {
+    try {
+      return new URL(origin).host;
+    } catch {
+      return "another site";
+    }
+  }
+
+  /**
+   * Make an element with text and an optional class.
+   *
+   * :param tag: The tag name.
+   * :param text: The text.
+   * :param className: The class, or "" for none.
+   * :return: The element.
+   */
+  static element(tag, text, className = "") {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (className) {
+      element.className = className;
+    }
+    return element;
+  }
+}

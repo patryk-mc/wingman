@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "juniper_cafe",
+      "front_man": "juniper_host",
+      "aliases": [
+        "juniper_cafe",
+        "juniper_host"
+      ],
+      "url": "juniper_cafe"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

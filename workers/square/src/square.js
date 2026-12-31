@@ -1,0 +1,337 @@
+// The square: a list of public profiles, plus yes signals and shared date preferences.
+// Profile text is untrusted, so only the output of ProfileTemplate.clean is ever stored
+// or served.
+import { ProfileTemplate } from "../../../site/js/profile-template.js";
+import { Catfish } from "../../../site/js/catfish.js";
+import { DEMO_PROFILES } from "../../../site/js/demo-data.js";
+import { PlanRules } from "../../../site/js/plan-rules.js";
+import { Security } from "./security.js";
+import { Store } from "./store.js";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PREFS_MAX_AGE_MS = 7 * DAY_MS;
+const COUNTS_MAX_AGE_MS = 2 * DAY_MS;
+const MAX_BODY_BYTES = 20 * 1024;
+const MAX_LIVE_PROFILES = 100;
+const PUBLISHES_PER_DAY = 5;
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
+const DEMO = new Map();
+for (const profile of DEMO_PROFILES) {
+  DEMO.set(profile.id, ProfileTemplate.clean(profile));
+}
+
+/** A refusal with an HTTP status. Its message is shown to the caller. */
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export class Square {
+  /** :param now: Returns the current time in milliseconds. Tests replace it. */
+  constructor(now = () => Date.now()) {
+    this.now = now;
+  }
+
+  /**
+   * Answer one request.
+   *
+   * :param request: A Fetch API Request.
+   * :param env: The Worker environment, with the D1 binding DB.
+   * :return: A Response that always carries the CORS headers.
+   */
+  async handle(request, env) {
+    try {
+      return await this.route(request, new Store(env.DB));
+    } catch (error) {
+      if (error instanceof HttpError) {
+        return Square.json({ error: error.message }, error.status);
+      }
+      console.error(error);
+      return Square.json({ error: "Something went wrong in the square." }, 500);
+    }
+  }
+
+  /** Delete what is past its time. Runs daily from the Cron Trigger. */
+  async cleanup(env) {
+    const now = this.now();
+    await new Store(env.DB).deleteOld(now - PREFS_MAX_AGE_MS, now - COUNTS_MAX_AGE_MS);
+  }
+
+  async route(request, store) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: { ...CORS, "Access-Control-Max-Age": "86400" } });
+    }
+    const url = new URL(request.url);
+    switch (`${request.method} ${url.pathname}`) {
+      case "GET /":
+        return new Response("Wingman square: public dating profiles, each one a tiny agent network. Try /profiles?list=demo\n", {
+          headers: { ...CORS, "Content-Type": "text/plain; charset=utf-8" },
+        });
+      case "GET /profiles":
+        return this.listProfiles(url, store);
+      case "POST /profiles":
+        return this.publish(request, url, store);
+      case "POST /yes":
+        return this.sayYes(request, store);
+      case "GET /matches":
+        return this.listMatches(request, url, store);
+      case "PUT /prefs":
+        return this.savePrefs(request, store);
+      case "GET /prefs":
+        return this.readPrefs(request, url, store);
+      case "DELETE /prefs":
+        return this.deletePrefs(request, url, store);
+    }
+    const file = url.pathname.match(/^\/p\/([^/]+)\/([^/]+)$/);
+    if (request.method === "GET" && file) {
+      return this.profileFile(file[1], file[2], store);
+    }
+    const profile = url.pathname.match(/^\/profiles\/([^/]+)$/);
+    if (request.method === "DELETE" && profile) {
+      return this.deleteProfile(request, profile[1], store);
+    }
+    throw new HttpError(404, "Not found.");
+  }
+
+  // Public endpoints
+
+  async listProfiles(url, store) {
+    const list = url.searchParams.get("list") ?? "demo";
+    let people;
+    if (list === "demo") {
+      people = Array.from(DEMO, ([id, fields]) => ({ id: id, fields: fields }));
+    } else if (list === "live") {
+      people = await store.newestProfiles(MAX_LIVE_PROFILES);
+    } else {
+      throw new HttpError(400, "The list must be demo or live.");
+    }
+    return Square.json({ profiles: people.map((person) => Square.card(person, list, url.origin)) });
+  }
+
+  async profileFile(id, name, store) {
+    Square.requireId(id);
+    const fields = DEMO.get(id) ?? (await store.profile(id))?.fields;
+    if (!fields) {
+      throw new HttpError(404, "No such profile.");
+    }
+    const { manifest, network } = ProfileTemplate.build(id, fields);
+    const files = {
+      "agent-manifest.json": manifest,
+      [`${ProfileTemplate.networkName(id)}.network.json`]: network,
+      "links.json": { version: 1, networks: {} },
+    };
+    if (!Object.hasOwn(files, name)) {
+      throw new HttpError(404, "Not found.");
+    }
+    return Square.json(files[name], 200, "public, max-age=60");
+  }
+
+  async publish(request, url, store) {
+    const body = await Square.readBody(request);
+    if (body.adult !== true) {
+      throw new HttpError(400, "You must confirm you are 18 or over.");
+    }
+    const fields = { ...ProfileTemplate.clean(Square.plainFields(body.fields)), fictional: false };
+    const problem = ProfileTemplate.problem(fields);
+    if (problem) {
+      throw new HttpError(400, problem);
+    }
+
+    const now = this.now();
+    const day = new Date(now).toISOString().slice(0, 10);
+    const ipDayHash = await Security.sha256(`${request.headers.get("CF-Connecting-IP") || "unknown"}|${day}`);
+    if (!(await store.countPublish(ipDayHash, PUBLISHES_PER_DAY, now))) {
+      throw new HttpError(429, "That's enough new profiles for today. Try again tomorrow.");
+    }
+
+    const ownerToken = Security.randomHex(32);
+    const tokenHash = await Security.sha256(ownerToken);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const id = ProfileTemplate.makeId(fields.name, Security.randomHex(4));
+      if (!DEMO.has(id) && (await store.addProfile(id, fields, tokenHash, now))) {
+        return Square.json({ id: id, url: Square.profileUrl(url.origin, id), ownerToken: ownerToken }, 201);
+      }
+    }
+    throw new Error("Could not find a free profile id.");
+  }
+
+  // Owner endpoints. Each one checks the bearer token first.
+
+  async deleteProfile(request, id, store) {
+    await Square.requireOwner(request, id, store);
+    await store.deleteProfile(id);
+    return Square.json({ ok: true });
+  }
+
+  async sayYes(request, store) {
+    const { from, to } = await Square.readBody(request);
+    await Square.requireOwner(request, from, store);
+    Square.requireId(to);
+    if (from === to) {
+      throw new HttpError(400, "You can't say yes to yourself.");
+    }
+    // The demo flow runs in the browser, so a yes to a fictional person is not stored.
+    if (DEMO.has(to)) {
+      return Square.json({ ok: true, mutual: false });
+    }
+    if (!(await store.profile(to))) {
+      throw new HttpError(404, "No such profile.");
+    }
+    await store.addYes(from, to, this.now());
+    return Square.json({ ok: true, mutual: await store.isMutual(from, to) });
+  }
+
+  async listMatches(request, url, store) {
+    const id = url.searchParams.get("id");
+    await Square.requireOwner(request, id, store);
+    const matches = [];
+    for (const person of await store.matches(id)) {
+      matches.push({ id: person.id, name: person.fields.name, url: Square.profileUrl(url.origin, person.id) });
+    }
+    return Square.json({ matches: matches });
+  }
+
+  async savePrefs(request, store) {
+    const { from, to, prefs } = await Square.readBody(request);
+    await Square.requireOwner(request, from, store);
+    await Square.requireMutual(from, to, store);
+    await store.savePrefs(from, to, Square.cleanPrefs(prefs), this.now());
+    return Square.json({ ok: true });
+  }
+
+  async readPrefs(request, url, store) {
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    await Square.requireOwner(request, from, store);
+    await Square.requireMutual(from, to, store);
+    const since = this.now() - PREFS_MAX_AGE_MS;
+    return Square.json({ mine: await store.prefs(from, to, since), theirs: await store.prefs(to, from, since) });
+  }
+
+  async deletePrefs(request, url, store) {
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    await Square.requireOwner(request, from, store);
+    Square.requireId(to);
+    await store.deletePrefs(from, to);
+    return Square.json({ ok: true });
+  }
+
+  // Checks
+
+  /** Refuse anything that is not shaped like a profile id. */
+  static requireId(id) {
+    if (!Security.isId(id)) {
+      throw new HttpError(404, "No such profile.");
+    }
+  }
+
+  /** Refuse unless the request carries the token of this live profile. */
+  static async requireOwner(request, id, store) {
+    const token = Security.bearer(request);
+    if (!token) {
+      throw new HttpError(403, "The owner token is missing or wrong.");
+    }
+    Square.requireId(id);
+    const profile = await store.profile(id);
+    if (!profile) {
+      throw new HttpError(404, "No such profile.");
+    }
+    if (!Security.sameHash(await Security.sha256(token), profile.tokenHash)) {
+      throw new HttpError(403, "The owner token is missing or wrong.");
+    }
+  }
+
+  /** Refuse unless both said yes. The message never says which yes is missing. */
+  static async requireMutual(from, to, store) {
+    Square.requireId(to);
+    if (!(await store.isMutual(from, to))) {
+      throw new HttpError(409, "You can only plan a date after a mutual yes.");
+    }
+  }
+
+  // Input and output
+
+  /** Read a JSON object from a request, stopping at the size limit. */
+  static async readBody(request) {
+    const chunks = [];
+    let size = 0;
+    const reader = request.body?.getReader();
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new HttpError(413, "The request is too large.");
+      }
+      chunks.push(value);
+    }
+    let body = null;
+    try {
+      body = JSON.parse(await new Blob(chunks).text());
+    } catch {
+      // Handled below, together with JSON that is not an object.
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new HttpError(400, "Send a JSON object.");
+    }
+    return body;
+  }
+
+  /** The entries of an object that are plain strings. */
+  static onlyStrings(value) {
+    const entries = Object.entries(value && typeof value === "object" ? value : {});
+    return Object.fromEntries(entries.filter(([, item]) => typeof item === "string"));
+  }
+
+  /** Keep only plain strings, so a nested value can't slip through the shared cleaner. */
+  static plainFields(input) {
+    return { ...Square.onlyStrings(input), facts: Square.onlyStrings(input?.facts) };
+  }
+
+  /** Clean shared date preferences. Only plain strings can be time slots. */
+  static cleanPrefs(input) {
+    const times = Array.isArray(input?.times) ? input.times.filter((item) => typeof item === "string") : [];
+    return PlanRules.cleanShared({ times: times, budget: input?.budget, area: input?.area });
+  }
+
+  static profileUrl(origin, id) {
+    return `${origin}/p/${id}/${ProfileTemplate.networkName(id)}`;
+  }
+
+  /** One profile as it appears in a list. */
+  static card(person, list, origin) {
+    const { name, city, about, cares, looking, facts, fictional } = person.fields;
+    return {
+      id: person.id,
+      url: Square.profileUrl(origin, person.id),
+      list: list,
+      fictional: fictional,
+      name: name,
+      city: city,
+      about: about,
+      cares: cares,
+      looking: looking,
+      facts: facts,
+      flagged: Catfish.scanFields(person.fields).length > 0,
+    };
+  }
+
+  static json(data, status = 200, cache = "no-store") {
+    return new Response(JSON.stringify(data), {
+      status: status,
+      headers: { ...CORS, "Content-Type": "application/json; charset=utf-8", "Cache-Control": cache },
+    });
+  }
+}

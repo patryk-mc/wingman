@@ -1,0 +1,2 @@
+# Copy to .dev.vars (gitignored) and put the AI provider key after the equals sign.
+PROVIDER_API_KEY=

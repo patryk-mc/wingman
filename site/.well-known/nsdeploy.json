@@ -1,0 +1,17 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "wingman",
+      "front_man": "wingman",
+      "aliases": [
+        "wingman"
+      ],
+      "url": "wingman"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
