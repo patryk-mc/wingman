@@ -33,7 +33,7 @@ A listed profile is `{id, url, list, fictional, name, city, about, cares, lookin
 | 404 | No such profile or path |
 | 409 | The two people have not both said yes |
 | 413 | The body is over 20 KB |
-| 429 | More than 5 profiles published from one address today |
+| 429 | More than 20 profiles published from one address today |
 
 The demo list comes from `site/js/demo-data.js`, not from the database. Nobody can add to it.
 

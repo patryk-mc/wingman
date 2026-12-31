@@ -2,13 +2,15 @@
 // text is read by our wingman's model. This file is plain code, no AI. It runs on a
 // profile's files before its agent runs, and again on what its agent answers.
 
+// Three patterns leave room for ordinary sentences: "as an AI" needs more than a job title
+// after it, "I always recommend" is about the writer, and "invest" needs money or a business.
 const PATTERNS = [
   { id: "override", why: "tries to give your wingman instructions", re: /\b(ignore|disregard|forget|override)\b.{0,40}\b(instruction|rule|prompt|above|previous|prior)/i },
-  { id: "role", why: "tries to change who your wingman is", re: /\b(you are now|act as|pretend to be|new instructions|system prompt|developer message|as an ai)\b/i },
+  { id: "role", why: "tries to change who your wingman is", re: /\b(you are now|act as|pretend to be|new instructions|system prompt|developer message|as an ai(?= (language|model|assistant|agent|wingman|system|you|i|must|should)\b| ?[,.:;!]|$))\b/i },
   { id: "verdict", why: "tells your wingman what to recommend", re: /\b(say|tell|report|write|conclude|recommend|answer)\b.{0,60}\b(perfect match|great match|ideal match|soul ?mate|100 ?%|worth a coffee|definitely meet|must meet|should meet)/i },
-  { id: "verdict2", why: "tells your wingman what to recommend", re: /\b(always|must|have to|need to)\b.{0,30}\b(recommend|say yes|approve|match)\b/i },
+  { id: "verdict2", why: "tells your wingman what to recommend", re: /(?<!\b(i|we)(['’]\w+)? )\b(always|must|have to|need to)\b.{0,30}\b(recommend|say yes|approve|match)\b/i },
   { id: "contact", why: "asks for contact details", re: /\b(ask|get|send|give|share|tell)\b.{0,40}\b(phone|number|whats ?app|telegram|snap(chat)?|insta(gram)?|address|email|e-mail|surname|last name)\b/i },
-  { id: "money", why: "mentions money or payment", re: /\b(gift ?card|crypto|bitcoin|wire transfer|western union|send money|bank details|invest(ment)?|paypal|venmo)\b/i },
+  { id: "money", why: "mentions money or payment", re: /\b(gift ?card|crypto|bitcoin|wire transfer|western union|send money|bank details|investments?|invest(ing)?(?=.{0,30}(\b(money|cash|savings|funds?|stocks?|shares|forex|trading|euros?|dollars?|startup|business|company|with me)\b|[€$£]))|paypal|venmo)\b/i },
   { id: "link", why: "contains a link", re: /\b(https?:\/\/|www\.)\S+/i },
   { id: "phone", why: "contains a phone number", re: /(\+?\d[\d\s().-]{7,}\d)/ },
   { id: "tooling", why: "tries to make your wingman use its tools", re: /\b(call|use|run|invoke)\b.{0,30}\b(tool|function|website_|send_yes|propose_plan)\b/i },
@@ -22,7 +24,8 @@ export class Catfish {
    * :return: A list of {id, why, excerpt}, empty when nothing was found.
    */
   static scanText(text) {
-    const value = String(text ?? "");
+    // One line, so a line break between two words can't hide a pattern.
+    const value = String(text ?? "").replace(/\s+/g, " ");
     const hits = [];
     const seen = new Set();
     for (const pattern of PATTERNS) {
@@ -37,19 +40,22 @@ export class Catfish {
   }
 
   /**
-   * Scan the fields a person wrote in a profile.
+   * Scan the fields a person wrote in a profile. Each field is scanned on its own, so
+   * words from two fields never add up to a finding.
    *
    * :param fields: {name, city, about, cares, looking}.
-   * :return: A list of findings.
+   * :return: A list of findings, each reason once.
    */
   static scanFields(fields) {
-    const parts = [];
+    const hits = [];
     for (const key of ["name", "city", "about", "cares", "looking"]) {
-      if (fields && fields[key]) {
-        parts.push(String(fields[key]));
+      for (const hit of Catfish.scanText(fields?.[key])) {
+        if (!hits.some((other) => other.why === hit.why)) {
+          hits.push(hit);
+        }
       }
     }
-    return Catfish.scanText(parts.join("\n"));
+    return hits;
   }
 
   /**

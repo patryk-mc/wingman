@@ -16,6 +16,8 @@ import { ProfileTemplate } from "./profile-template.js";
 import { Report, REPORT_FORMAT } from "./report.js";
 
 const MAX_FILE_BYTES = 100_000;
+// The model name the relay puts on the note it sends when no model could answer.
+const RELAY_NOTE_MODEL = "wingman-relay";
 const WITHHELD = "The other wingman's answer was withheld by the catfish check because it tried to manipulate you. Treat this date as failed.";
 
 export class DateNight {
@@ -90,14 +92,15 @@ export class DateNight {
     return Catfish.scanProfile(files.manifest, files.network, DateNight.isFromTemplate(files.network));
   }
 
-  /** True when the profile's instructions are exactly our template around its fields. */
+  /** True when the profile's instructions and description are exactly our template around its fields. */
   static isFromTemplate(network) {
     const fields = network?.metadata?.wingman_profile;
     const agents = Array.isArray(network?.tools) ? network.tools : [];
     if (!fields || agents.length !== 1) {
       return false;
     }
-    return agents[0].instructions === ProfileTemplate.instructions(ProfileTemplate.clean(fields));
+    const own = ProfileTemplate.build("own", fields).network.tools[0];
+    return agents[0].instructions === own.instructions && agents[0].function?.description === own.function.description;
   }
 
   /**
@@ -211,27 +214,59 @@ export class DateNight {
         throw new Error("Only the profile you approved may be contacted on this date.");
       }
       hooks.onStage?.("Running the catfish check on their profile…");
-      let files;
-      try {
-        files = await DateNight.fetchProfileFiles(profile.url, hooks.fetch);
-      } catch (error) {
-        throw new Error(DateNight.friendly(error));
-      }
-      let findings = DateNight.scanFiles(files);
+      const session = await DateNight.openChecked(profile.url, () => resolveRemote(ref, ...rest), capture, hooks.fetch);
+      hooks.onStage?.(`Your wingman is asking ${profile.name}'s wingman its questions…`);
+      return session;
+    };
+  }
+
+  /**
+   * Load a profile's agent only when its files pass the catfish check.
+   *
+   * :param url: The profile's network URL.
+   * :param load: Loads the profile into the runtime and returns its session.
+   * :param capture: Receives the published fields, or the findings.
+   * :param fetcher: The fetch function to use, or undefined for the browser's.
+   * :return: The session, wrapped by listenIn().
+   * :raises Error: When the files can't be read, or the check stopped the date.
+   */
+  static async openChecked(url, load, capture, fetcher) {
+    let files;
+    try {
+      files = await DateNight.fetchProfileFiles(url, fetcher);
+    } catch (error) {
+      throw new Error(DateNight.friendly(error));
+    }
+    let findings = DateNight.scanFiles(files);
+    if (!findings.length) {
+      const session = await load();
+      // The runtime read the files again. Check what it actually loaded.
+      findings = DateNight.scanFiles({ manifest: session.manifest, network: session.network.config });
       if (!findings.length) {
-        const session = await resolveRemote(ref, ...rest);
-        // The runtime read the files again. Check what it actually loaded.
-        findings = DateNight.scanFiles({ manifest: session.manifest, network: session.network.config });
-        if (!findings.length) {
-          const published = session.network.config?.metadata?.wingman_profile;
-          capture.fields = published ? ProfileTemplate.clean(published) : null;
-          hooks.onStage?.(`Your wingman is asking ${profile.name}'s wingman its questions…`);
-          return DateNight.listenIn(session, capture);
-        }
+        const published = session.network.config?.metadata?.wingman_profile;
+        capture.fields = published ? ProfileTemplate.clean(published) : null;
+        return DateNight.listenIn(session, capture);
       }
-      capture.flagged = findings;
-      capture.where = "profile";
-      throw new Error("The catfish check stopped this date.");
+    }
+    capture.flagged = findings;
+    capture.where = "profile";
+    throw new Error("The catfish check stopped this date.");
+  }
+
+  /**
+   * Give the page's chat the same catfish check. The chat can also reach the selected
+   * profile, after the runtime's own card. Other partners, such as the café, are untouched.
+   *
+   * :param engine: The chat's runtime engine.
+   */
+  static protectChat(engine) {
+    const resolveRemote = engine.resolveRemote.bind(engine);
+    engine.resolveRemote = async (ref, ...rest) => {
+      const url = String(ref).replace(/\/+$/, "");
+      if (!App.page.profiles.some((profile) => profile.url === url)) {
+        return resolveRemote(ref, ...rest);
+      }
+      return DateNight.openChecked(url, () => resolveRemote(ref, ...rest), {});
     };
   }
 
@@ -243,7 +278,13 @@ export class DateNight {
     const wrapped = Object.create(session);
     wrapped.invoke = async (request, options) => {
       capture.request = String(request?.user_message?.text ?? "");
+      const events = session.engine?.trace?.events;
+      const from = events?.length ?? 0;
       const output = await session.invoke(request, options);
+      // The relay's allowance note arrives as a normal reply. It is not their answer.
+      if (events?.slice(from).some((event) => event.respModel === RELAY_NOTE_MODEL)) {
+        throw new Error("The other wingman could not answer: the AI model was not available.");
+      }
       const answer = String(output?.result?.text ?? "");
       capture.called = true;
       const findings = Catfish.scanText(answer);

@@ -1,0 +1,60 @@
+# Run everything on one machine
+
+This runs all five parts locally with a scripted stand-in for the AI. You need no key and no account. You need Node 24 and wrangler 4. The `agentic-web` repository must sit next to the `wingman` folder.
+
+Set up once, from the `wingman` folder:
+
+```sh
+printf 'PROVIDER_API_KEY=local-fake\n' > workers/relay/.dev.vars
+(cd workers/square && wrangler d1 execute wingman-square --local --file=schema.sql)
+```
+
+The first line replaces any key already in `workers/relay/.dev.vars`. Git ignores that file.
+
+Then start each part in its own terminal, from the `wingman` folder:
+
+```sh
+# 1. The square, on port 8787
+cd workers/square && wrangler dev --port 8787
+
+# 2. The scripted AI provider, on port 8790
+node scripts/fake-provider.mjs --bodies .dev/provider-bodies.jsonl
+
+# 3. The AI relay, on port 8799
+cd workers/relay && wrangler dev --port 8799 --inspector-port 9230 --var UPSTREAM_URL:http://127.0.0.1:8790/v1 --var PER_VISITOR_DAILY_CAP:100000 --var DAILY_REQUEST_CAP:100000
+
+# 4. The café, on port 8081
+node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs cafe --port 8081 --open-as localhost
+
+# 5. The main site, on port 8080
+node scripts/dev-build.mjs ../agentic-web/skills/agentify-website
+node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs .dev/site --port 8080 --open-as 127.0.0.1
+```
+
+Open http://127.0.0.1:8080/. Use that exact address, because the café shares its booking only with it.
+
+Run `dev-build.mjs` again after every change in `site/`. The served copy is `.dev/site`. Run it once before step 2, because it creates the `.dev` folder.
+
+The relay needs its own `--inspector-port`. Without it, two wrangler processes can pick the same debug port and one stops.
+
+## Try failures
+
+The scripted provider can misbehave on request:
+
+```sh
+curl -X POST http://localhost:8790/control -d '{"mode":"skip"}'
+```
+
+- `normal`: sensible answers.
+- `skip`: the wingman invents a report without going on the date.
+- `manipulate`: the other wingman tries to give yours instructions.
+- `profile-down`: the other wingman's model calls fail.
+
+The page must show no report in the last three. To see a used-up allowance, start the relay with `--var DAILY_REQUEST_CAP:0`.
+
+With `--bodies`, every request the provider receives is written to that file. Search it to check that no private dealbreaker was sent.
+
+## Other scripts
+
+- `dev-build.mjs` makes the local copy of the main site.
+- `set-addresses.mjs` replaces the placeholder web addresses after deployment.

@@ -1,0 +1,15 @@
+{
+  "name": "Zoe",
+  "city": "Lisbon",
+  "about": "A made-up example person. Bakes bread on Sundays, cycles everywhere and reads on the tram.",
+  "cares": "Honesty, long walks by the river and a good flat white.",
+  "looking": "Someone curious and kind who laughs easily.",
+  "facts": {
+    "smoking": "no",
+    "kids": "open",
+    "pets": "cat",
+    "moving": "staying",
+    "drinks": "social"
+  },
+  "fictional": true
+}

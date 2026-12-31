@@ -1,0 +1,23 @@
+{
+  "brand": "Zoe (fictional)'s wingman",
+  "networks": [
+    {
+      "name": "zoe_profile",
+      "front_man": "zoe_wingman",
+      "hocon": "./zoe_profile.network.json",
+      "description": "The Wingman profile of Zoe (fictional). Ask its wingman about them.",
+      "tags": [
+        "wingman-profile"
+      ]
+    }
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "A profile answers questions and calls nothing."
+  },
+  "allowed_peers": [],
+  "deployment": {
+    "mode": "static"
+  }
+}

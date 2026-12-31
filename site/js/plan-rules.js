@@ -15,6 +15,9 @@ export const TIME_SLOTS = {
 
 export const AREAS = ["Old town", "Riverside", "No preference"];
 
+/** How far ahead a date can be planned. */
+const MAX_DAYS_AHEAD = 14;
+
 export class PlanRules {
   /**
    * Clean what one person chose to share for planning.
@@ -26,11 +29,12 @@ export class PlanRules {
     const source = input && typeof input === "object" ? input : {};
     const times = [];
     for (const id of Array.isArray(source.times) ? source.times : []) {
-      if (Object.hasOwn(TIME_SLOTS, id) && !times.includes(id)) {
+      if (typeof id === "string" && Object.hasOwn(TIME_SLOTS, id) && !times.includes(id)) {
         times.push(id);
       }
     }
-    const budget = Math.max(0, Math.min(200, Math.round(Number(source.budget) || 0)));
+    const amount = typeof source.budget === "number" || typeof source.budget === "string" ? Number(source.budget) : 0;
+    const budget = Math.max(0, Math.min(200, Math.round(amount || 0)));
     const area = AREAS.includes(source.area) ? source.area : "No preference";
     return { times: times, budget: budget, area: area };
   }
@@ -64,9 +68,14 @@ export class PlanRules {
     return date.toISOString().slice(0, 10);
   }
 
-  /** True when "HH:MM" time lies in [from, to). */
+  /** True when time is a real "HH:MM" clock time in [from, to). */
   static timeWithin(time, from, to) {
-    return /^\d\d:\d\d$/.test(String(time)) && time >= from && time < to;
+    return typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) && time >= from && time < to;
+  }
+
+  /** Whole days from today's calendar date to "YYYY-MM-DD", negative when it has passed. */
+  static daysAhead(date, today) {
+    return (Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000;
   }
 
   /**
@@ -76,9 +85,10 @@ export class PlanRules {
    * :param mine: The visitor's shared preferences.
    * :param theirs: The other person's shared preferences.
    * :param venue: {name, public, area, opens, closes} from the venue's own agent.
+   * :param today: The date to count from.
    * :return: {ok: true} or {ok: false, reason}.
    */
-  static check(plan, mine, theirs, venue) {
+  static check(plan, mine, theirs, venue, today = new Date()) {
     const refuse = (reason) => ({ ok: false, reason: reason });
     if (!plan || !Object.hasOwn(TIME_SLOTS, plan.slot)) {
       return refuse("Pick one of the time slots both people are free.");
@@ -90,6 +100,13 @@ export class PlanRules {
     if (!/^\d{4}-\d\d-\d\d$/.test(String(plan.date)) || new Date(`${plan.date}T00:00:00Z`).getUTCDay() !== slot.day) {
       return refuse(`The date must be a ${slot.label.split(" ")[0]}.`);
     }
+    const ahead = PlanRules.daysAhead(plan.date, today);
+    if (ahead < 0) {
+      return refuse("That date has passed.");
+    }
+    if (ahead > MAX_DAYS_AHEAD) {
+      return refuse(`The date must be within the next ${MAX_DAYS_AHEAD} days.`);
+    }
     if (!PlanRules.timeWithin(plan.time, slot.from, slot.to)) {
       return refuse(`The time must be between ${slot.from} and ${slot.to}.`);
     }
@@ -99,7 +116,8 @@ export class PlanRules {
     if (!PlanRules.timeWithin(plan.time, venue.opens, venue.closes)) {
       return refuse(`${venue.name} is not open at that time.`);
     }
-    const price = Number(plan.pricePerPerson);
+    const given = plan.pricePerPerson;
+    const price = typeof given === "string" && given.trim() ? Number(given) : given;
     if (!Number.isFinite(price) || price < 0) {
       return refuse("The price per person is missing.");
     }
