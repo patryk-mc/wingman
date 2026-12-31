@@ -80,7 +80,7 @@ Everything is Apache-2.0.
 1. Open the site and press **Find me someone worth a coffee**. Without a profile you are introduced as Riley, a made-up person.
 2. Send your wingman to meet one of its picks, allow the date and watch the two agents talk.
 3. Read the verdict and say yes. Then see if your match says yes.
-4. Tick when you're free, choose a time and allow your wingman to ask the café.
+4. Tap "Any time" or the times you're free, press "Share these", choose a time and allow your wingman to ask the café.
 5. Approve the plan and book the table in the café's window.
 6. Open **People** and press Alex to see what the catfish check caught.
 

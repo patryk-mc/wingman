@@ -5,7 +5,7 @@
 import { CONFIG } from "./config.js";
 import { DEMO_PROFILES, DEMO_SHARED } from "./demo-data.js";
 import { DEALBREAKERS, Dealbreakers } from "./dealbreakers.js";
-import { PlanRules, TIME_SLOTS } from "./plan-rules.js";
+import { PlanRules } from "./plan-rules.js";
 import { FACTS, ProfileTemplate, TEXT_FIELDS } from "./profile-template.js";
 import { Catfish } from "./catfish.js";
 
@@ -822,23 +822,38 @@ export class WingmanPage {
     return this.state.shared[profile.url] || { you: null, match: null };
   }
 
-  /** The times both people are free, each with its next date. */
+  /** The times both people are free, each with its next date, soonest first. */
   candidates(profile) {
     const shared = this.sharedWith(profile);
     if (!shared.you || !shared.match) {
       return [];
     }
-    const out = [];
-    for (const slot of PlanRules.overlap(shared.you, shared.match)) {
-      out.push({
-        slot: slot,
-        label: TIME_SLOTS[slot].label,
-        date: PlanRules.nextDate(slot, this.now()),
-        from: TIME_SLOTS[slot].from,
-        to: TIME_SLOTS[slot].to,
-      });
+    return PlanRules.upcoming(PlanRules.overlap(shared.you, shared.match), this.now());
+  }
+
+  /** The times the other person is free, soonest first, when the two have none in common. */
+  otherTimes(profile) {
+    const shared = this.sharedWith(profile);
+    if (!shared.you || !shared.match || this.candidates(profile).length) {
+      return [];
     }
-    return out;
+    return PlanRules.upcoming(shared.match.times, this.now());
+  }
+
+  /**
+   * Add one time to what the visitor already shared.
+   *
+   * :param id: The profile id.
+   * :param slot: A TIME_SLOTS id.
+   * :return: What share() returns.
+   */
+  async addTime(id, slot) {
+    const profile = this.findProfile(id);
+    const you = profile && this.sharedWith(profile).you;
+    if (!you) {
+      return { ok: false, reason: "Share your own times first." };
+    }
+    return this.share(id, { ...you, times: [...you.times, slot] });
   }
 
   /**

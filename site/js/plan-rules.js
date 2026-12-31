@@ -2,16 +2,40 @@
 // both people, the venue must be public and open, the price must fit both budgets, and
 // nothing personal is exchanged. The main site and the square Worker share this file.
 
-/** The times a person can say they are free. day is 0 (Sunday) to 6 (Saturday). */
-export const TIME_SLOTS = {
-  sat_morning: { label: "Saturday morning", day: 6, from: "10:00", to: "12:00" },
-  sat_afternoon: { label: "Saturday afternoon", day: 6, from: "14:00", to: "17:00" },
-  sun_morning: { label: "Sunday morning", day: 0, from: "10:00", to: "12:00" },
-  sun_afternoon: { label: "Sunday afternoon", day: 0, from: "14:00", to: "17:00" },
-  wed_evening: { label: "Wednesday evening", day: 3, from: "18:00", to: "20:00" },
-  thu_evening: { label: "Thursday evening", day: 4, from: "18:00", to: "20:00" },
-  fri_evening: { label: "Friday evening", day: 5, from: "18:00", to: "20:00" },
-};
+/** The days in the order the page shows them. day is 0 (Sunday) to 6 (Saturday). */
+export const DAYS = [
+  { id: "mon", name: "Monday", day: 1 },
+  { id: "tue", name: "Tuesday", day: 2 },
+  { id: "wed", name: "Wednesday", day: 3 },
+  { id: "thu", name: "Thursday", day: 4 },
+  { id: "fri", name: "Friday", day: 5 },
+  { id: "sat", name: "Saturday", day: 6 },
+  { id: "sun", name: "Sunday", day: 0 },
+];
+
+/** The parts of a day a date can be in. */
+export const PARTS = [
+  { id: "morning", from: "10:00", to: "12:00" },
+  { id: "afternoon", from: "14:00", to: "17:00" },
+  { id: "evening", from: "18:00", to: "20:00" },
+];
+
+/** The times a person can say they are free, by id, such as "sat_morning". */
+export const TIME_SLOTS = {};
+for (const { id, name, day } of DAYS) {
+  for (const part of PARTS) {
+    TIME_SLOTS[`${id}_${part.id}`] = { label: `${name} ${part.id}`, day: day, from: part.from, to: part.to };
+  }
+}
+
+const WEEKDAYS = DAYS.slice(0, 5).map((day) => day.id);
+
+/** The choices one button makes. */
+export const QUICK_TIMES = [
+  { label: "Weekends", times: Object.keys(TIME_SLOTS).filter((id) => /^s(at|un)_/.test(id)) },
+  { label: "Weekday evenings", times: WEEKDAYS.map((day) => `${day}_evening`) },
+  { label: "Any time", times: Object.keys(TIME_SLOTS) },
+];
 
 export const AREAS = ["Old town", "Riverside", "No preference"];
 
@@ -37,6 +61,91 @@ export class PlanRules {
     const budget = Math.max(0, Math.min(200, Math.round(amount || 0)));
     const area = AREAS.includes(source.area) ? source.area : "No preference";
     return { times: times, budget: budget, area: area };
+  }
+
+  /**
+   * Press one button of the week: add its times, or take them off when all are on already.
+   *
+   * :param times: The slots chosen so far.
+   * :param pressed: The slots of the button: one, a whole day, a whole row or a quick choice.
+   * :return: The slots chosen now, in the fixed order.
+   */
+  static toggle(times, pressed) {
+    const off = pressed.every((id) => times.includes(id));
+    return Object.keys(TIME_SLOTS).filter((id) => (pressed.includes(id) ? !off : times.includes(id)));
+  }
+
+  /**
+   * The chosen times as a person says them, such as "Sat and Sun all day, weekday evenings".
+   *
+   * :param times: TIME_SLOTS ids.
+   * :return: The words, or "" when nothing is chosen.
+   */
+  static inWords(times) {
+    // Days with the same parts are said together.
+    const groups = new Map();
+    for (const { id } of DAYS) {
+      const parts = PARTS.map((part) => part.id).filter((part) => times.includes(`${id}_${part}`));
+      if (parts.length) {
+        groups.set(parts.join(), { parts: parts, days: [...(groups.get(parts.join())?.days ?? []), id] });
+      }
+    }
+    const whole = (group) => group.parts.length === PARTS.length;
+    const said = [...groups.values()].sort((a, b) => whole(b) - whole(a)).map((group) => PlanRules.groupInWords(group.days, group.parts, whole(group)));
+    const words = said.join(", ");
+    return words && words[0].toUpperCase() + words.slice(1);
+  }
+
+  /** Some days with the same parts, in words: "weekday evenings" or "Sat all day". */
+  static groupInWords(days, parts, whole) {
+    const and = (items) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items[0]);
+    if (days.length === DAYS.length) {
+      return whole ? "any time" : `every ${and(parts)}`;
+    }
+    const weekdays = days.join() === WEEKDAYS.join();
+    if (whole) {
+      return `${weekdays ? "weekdays" : and(PlanRules.dayRuns(days))} all day`;
+    }
+    const many = days.length > 1 ? parts.map((part) => `${part}s`) : parts;
+    return `${weekdays ? "weekday" : and(PlanRules.dayRuns(days))} ${and(many)}`;
+  }
+
+  /** Short day names, with three or more in a row as "Mon to Thu". */
+  static dayRuns(days) {
+    const runs = [];
+    for (const { id, name } of DAYS) {
+      if (!days.includes(id)) {
+        runs.push([]);
+      } else {
+        runs.push([...(runs.pop() ?? []), name.slice(0, 3)]);
+      }
+    }
+    return runs.flatMap((run) => (run.length > 2 ? [`${run[0]} to ${run.at(-1)}`] : run));
+  }
+
+  /**
+   * Slots with their next dates, soonest first.
+   *
+   * :param slots: TIME_SLOTS ids.
+   * :param today: The date to count from.
+   * :return: A list of {slot, label, date, from, to}.
+   */
+  static upcoming(slots, today = new Date()) {
+    return slots
+      .map((id) => ({ slot: id, label: TIME_SLOTS[id].label, date: PlanRules.nextDate(id, today), from: TIME_SLOTS[id].from, to: TIME_SLOTS[id].to }))
+      .sort((a, b) => (a.date + a.from).localeCompare(b.date + b.from));
+  }
+
+  /** Times from upcoming(), one entry for each day: [{date, times}]. */
+  static byDay(times) {
+    const days = [];
+    for (const time of times) {
+      if (days.at(-1)?.date !== time.date) {
+        days.push({ date: time.date, times: [] });
+      }
+      days.at(-1).times.push(time);
+    }
+    return days;
   }
 
   /** The time slots both people are free, in the fixed order. */

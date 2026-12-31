@@ -48,7 +48,7 @@ All of this is in `site/js/date.js`.
 1. Both people say yes and share what they choose.
 2. The page sends a planning message into the chat. `wingman` hands it to `planner`.
 3. `planner` calls the café's agent. The runtime shows its standard consent card first.
-4. The café's agent reads free tables through the café's own code (`cafe/bridge/bridge-actions.js`, shared with any site) and answers.
+4. The café keeps one table free in each part of the day (`KEPT_FREE` in `cafe/js/cafe-data.js`), so no shared time is a dead end. The café's agent reads free tables through the café's own code (`cafe/bridge/bridge-actions.js`, shared with any site) and answers.
 5. `planner` proposes one plan. `PlanRules.check` in `site/js/plan-rules.js` accepts or refuses it.
 6. Both approve. For real people the plan goes through the square, and each browser re-checks it.
 7. Booking runs in the café's own window (`cafe/bridge/booking-window.js`). The café allows it only from the main site's exact address. For a table this browser already holds, the window offers that booking again and makes no second one.
@@ -78,7 +78,7 @@ All of this is in `site/js/date.js`.
 | `js/date.js` | One date: permission, catfish check, the call, proof, the report |
 | `js/catfish.js` | The catfish check: patterns for manipulation, and structure rules for profile files |
 | `js/dealbreakers.js` | The fixed dealbreaker list and the check against published facts |
-| `js/plan-rules.js` | Time slots, areas and the plan rules |
+| `js/plan-rules.js` | The 21 time slots (seven days; morning 10:00 to 12:00, afternoon 14:00 to 17:00, evening 18:00 to 20:00), the quick choices, the choice in words, areas and the plan rules. The square imports it too, so deploy the square again after a change |
 | `js/report.js` | The five-line report format and its parser |
 | `js/profile-template.js` | The fixed template every profile is built from. Also used by the square and the kit |
 | `js/demo-data.js` | The 25 fictional people: 24 and Alex, the catfish. The square seeds its list from this file, so deploy the square again after a change |

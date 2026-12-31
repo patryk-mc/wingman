@@ -211,30 +211,35 @@ for (const profile of DEMO_PROFILES) {
   profile.fictional = true;
 }
 
-/** What a fictional person agrees to share for planning, once there is a mutual yes. */
+const free = (times, budget, area) => ({ times: times.split(" "), budget: budget, area: area });
+
+/**
+ * What a fictional person agrees to share for planning, once there is a mutual yes. Everyone
+ * has some time at the weekend and on a weekday evening, and nobody is free all week.
+ */
 export const DEMO_SHARED = {
-  maya: { times: ["sat_afternoon", "sun_morning", "wed_evening"], budget: 15, area: "Old town" },
-  tomas: { times: ["sat_afternoon", "thu_evening"], budget: 12, area: "Old town" },
-  ines: { times: ["sun_morning", "fri_evening"], budget: 20, area: "Riverside" },
-  arjun: { times: ["sat_morning", "sun_morning", "wed_evening"], budget: 12, area: "Old town" },
-  lena: { times: ["sat_afternoon", "sun_afternoon"], budget: 10, area: "Old town" },
-  sam: { times: ["fri_evening", "sat_afternoon"], budget: 18, area: "Riverside" },
-  noor: { times: ["sat_morning", "sun_afternoon"], budget: 10, area: "Old town" },
-  kai: { times: ["sun_morning", "sun_afternoon"], budget: 14, area: "Riverside" },
-  joana: { times: ["sat_morning", "thu_evening"], budget: 14, area: "Old town" },
-  marcus: { times: ["sun_afternoon", "wed_evening"], budget: 16, area: "Riverside" },
-  yuki: { times: ["sat_afternoon", "sun_morning"], budget: 12, area: "Old town" },
-  diego: { times: ["sat_morning", "sun_morning"], budget: 12, area: "No preference" },
-  amara: { times: ["sat_afternoon", "fri_evening"], budget: 15, area: "Old town" },
-  henrik: { times: ["sun_morning", "wed_evening"], budget: 25, area: "Riverside" },
-  priya: { times: ["sat_morning", "sun_afternoon"], budget: 14, area: "Old town" },
-  mateo: { times: ["sat_afternoon", "sun_afternoon"], budget: 11, area: "Old town" },
-  zofia: { times: ["fri_evening", "sun_morning"], budget: 18, area: "Riverside" },
-  omar: { times: ["sun_afternoon", "thu_evening"], budget: 13, area: "Old town" },
-  beatriz: { times: ["wed_evening", "sat_morning"], budget: 20, area: "Old town" },
-  jonas: { times: ["sat_afternoon", "sun_afternoon"], budget: 12, area: "No preference" },
-  nia: { times: ["sun_morning", "thu_evening"], budget: 13, area: "Riverside" },
-  wei: { times: ["sat_afternoon", "fri_evening"], budget: 18, area: "Old town" },
-  rosa: { times: ["thu_evening", "sun_afternoon"], budget: 15, area: "Riverside" },
-  eli: { times: ["sat_morning", "wed_evening"], budget: 10, area: "Old town" },
+  maya: free("tue_evening wed_evening fri_evening sat_morning sat_afternoon sun_morning sun_afternoon", 15, "Old town"),
+  tomas: free("mon_evening thu_morning thu_evening sat_afternoon sat_evening sun_morning", 12, "Old town"),
+  ines: free("mon_afternoon tue_evening thu_afternoon fri_evening sat_evening sun_morning sun_afternoon", 20, "Riverside"),
+  arjun: free("wed_evening fri_morning fri_evening sat_morning sat_afternoon sun_morning", 12, "Old town"),
+  lena: free("mon_morning wed_afternoon thu_evening sat_afternoon sun_afternoon sun_evening", 10, "Old town"),
+  sam: free("mon_evening wed_evening fri_evening sat_afternoon sat_evening sun_afternoon", 18, "Riverside"),
+  noor: free("tue_morning tue_afternoon thu_evening sat_morning sun_afternoon", 10, "Old town"),
+  kai: free("tue_evening wed_evening thu_afternoon sat_morning sat_afternoon sun_evening", 14, "Riverside"),
+  joana: free("mon_morning wed_morning thu_evening fri_afternoon sat_morning sat_afternoon", 14, "Old town"),
+  marcus: free("mon_afternoon tue_afternoon wed_evening thu_afternoon sun_afternoon sun_evening", 16, "Riverside"),
+  yuki: free("mon_evening wed_afternoon fri_afternoon sat_afternoon sun_morning sun_afternoon", 12, "Old town"),
+  diego: free("tue_afternoon wed_evening thu_afternoon fri_evening sat_morning sun_morning sun_evening", 12, "No preference"),
+  amara: free("tue_morning thu_morning fri_evening sat_morning sat_afternoon sat_evening", 15, "Old town"),
+  henrik: free("mon_morning mon_afternoon wed_morning wed_evening fri_morning sat_afternoon sun_morning", 25, "Riverside"),
+  priya: free("tue_evening thu_evening sat_morning sat_evening sun_afternoon", 14, "Old town"),
+  mateo: free("tue_evening wed_evening fri_afternoon sat_afternoon sun_afternoon sun_evening", 11, "Old town"),
+  zofia: free("mon_evening wed_afternoon thu_evening fri_evening sat_evening sun_morning", 18, "Riverside"),
+  omar: free("mon_morning tue_morning thu_evening sat_afternoon sun_morning sun_afternoon", 13, "Old town"),
+  beatriz: free("mon_afternoon tue_morning wed_evening thu_morning fri_afternoon sat_morning sun_evening", 20, "Old town"),
+  jonas: free("wed_evening fri_evening sat_morning sat_afternoon sun_afternoon", 12, "No preference"),
+  nia: free("mon_evening tue_morning thu_evening fri_morning sat_evening sun_morning", 13, "Riverside"),
+  wei: free("tue_evening thu_evening fri_evening sat_afternoon sat_evening sun_morning", 18, "Old town"),
+  rosa: free("mon_afternoon wed_morning thu_evening fri_afternoon sat_evening sun_afternoon", 15, "Riverside"),
+  eli: free("mon_evening wed_morning wed_evening fri_afternoon sat_morning sun_evening", 10, "Old town"),
 };

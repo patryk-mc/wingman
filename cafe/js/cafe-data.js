@@ -15,6 +15,9 @@ export class CafeData {
   static SLOT_MINUTES = 30;
   static MAX_DAYS_AHEAD = 60;
 
+  /** Kept free of other guests, so a morning, an afternoon and an evening always have a table. */
+  static KEPT_FREE = ["11:00", "15:30", "19:00"];
+
   static NOTICE = "Juniper Café is a fictional café made for the Wingman demo. Bookings here are not real.";
 
   /** The menu. Prices are in euros. */

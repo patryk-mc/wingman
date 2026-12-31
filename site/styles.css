@@ -71,7 +71,7 @@ input, textarea, select { width: 100%; min-height: 48px; padding: 11px 14px; bor
 textarea { display: block; resize: vertical; }
 textarea.prompt { font-size: 0.9rem; }
 input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
-label > span, .share-form legend { display: block; margin-bottom: 6px; font-size: 0.9rem; font-weight: 600; }
+label > span, .share-form legend { display: block; margin-bottom: 8px; font-size: 0.9rem; font-weight: 600; }
 .row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
 .row input { flex: 1 1 240px; width: auto; }
 
@@ -328,10 +328,38 @@ button.card.on { border-color: var(--ink); background: var(--card); }
 .share-form > button { justify-self: start; }
 .share-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .share-form legend { padding: 0; }
-.pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
-.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; width: 100%; }
-button.time { display: grid; justify-content: start; justify-items: start; gap: 4px; padding: 14px 18px; border-radius: 12px; text-align: left; }
-.time strong { font: 500 1.15rem/1.2 var(--serif); }
+.share-head { display: grid; gap: 8px; }
+.quick, .options { display: flex; flex-wrap: wrap; gap: 8px; }
+.quick .linklike { min-width: 44px; min-height: 44px; margin-left: 4px; padding: 10px 4px; }
+button.pill { min-height: 44px; padding: 8px 16px; border-color: var(--field); background: var(--card); font-size: 0.94rem; font-weight: 400; }
+.share-form button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--card); }
+.share-form .other { display: block; max-width: 190px; margin-top: 14px; }
+.pairs { display: grid; gap: 22px; }
+
+/* The week. On a phone a row's name goes above its seven boxes, which then have the full width. */
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin: 0 -8px; }
+.week button { min-width: 0; min-height: 44px; padding: 0; border-radius: 8px; }
+.week-day { border-color: transparent; font-size: 0.92rem; }
+button.week-part { grid-column: 1 / -1; justify-content: start; align-items: center; gap: 8px; margin-top: 8px; padding: 0 8px; border-color: transparent; }
+.week-part strong { font: 500 1.1rem/1.2 var(--serif); }
+.week-part span { font-size: 0.85rem; font-weight: 400; color: var(--soft); }
+.week-part[aria-pressed="true"] span { color: inherit; }
+.week :is(.week-day, .week-part):hover { border-color: var(--edge); }
+button.week-cell { border-color: var(--field); background: var(--card); }
+/* The day names are far from the last row on a phone, so its boxes carry the day's letter. */
+.week-cell::before { content: attr(data-day); font-size: 0.85rem; font-weight: 400; color: var(--soft); }
+.week-cell[aria-pressed="true"]::before { content: "\2713"; font-size: 1rem; font-weight: 700; color: inherit; }
+.chosen { font: 400 1.35rem/1.25 var(--serif); letter-spacing: -0.01em; text-wrap: balance; }
+.chosen.none { color: var(--soft); }
+
+/* Times to choose from, one row for each day. */
+.days { width: 100%; }
+.days li { display: grid; gap: 10px; padding: 16px 0; border-top: 1px solid var(--line); }
+.days li:last-child { padding-bottom: 0; }
+.days h3 { font: 500 1.15rem/1.2 var(--serif); color: var(--ink); }
+.day-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+button.time { display: grid; justify-content: start; justify-items: start; gap: 2px; padding: 9px 14px; border-color: var(--field); border-radius: 12px; font-size: 0.94rem; }
+.time strong { font-weight: 600; }
 .time span { font-weight: 400; color: var(--soft); }
 
 .ticket { display: grid; gap: 16px; justify-items: start; padding: 24px 18px; }
@@ -401,6 +429,14 @@ button.look[aria-pressed="true"] { border-color: var(--ink); }
   .invite { --art: 112px; column-gap: 26px; align-items: center; }
   .crowd { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; max-width: none; margin-top: 44px; }
   .crowd .buddy { grid-area: 1 / 5 / span 3 / span 2; }
+  .pairs { grid-template-columns: 1fr 1fr; }
+  .week { grid-template-columns: 170px repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; }
+  .week-cell:not([aria-pressed="true"])::before { content: none; }
+  .week-day:first-child { grid-column: 2; }
+  .week button { min-height: 50px; }
+  button.week-part { grid-column: 1; display: grid; align-content: center; justify-items: start; gap: 0; margin: 0 0 0 -8px; }
+  .days li { grid-template-columns: 230px minmax(0, 1fr); align-items: center; }
+  .day-times { grid-template-columns: repeat(3, minmax(0, 170px)); }
   .how-steps li { grid-template-columns: 170px minmax(0, 1fr); column-gap: 32px; padding: 26px 0; }
   .how-steps h2 { font-size: 1.6rem; }
   .how-art { --art: 96px; }

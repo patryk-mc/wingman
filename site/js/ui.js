@@ -12,7 +12,7 @@ import { DateNight } from "./date.js";
 import { DEALBREAKERS } from "./dealbreakers.js";
 import { DEMO_PROFILES } from "./demo-data.js";
 import { Drawer } from "./drawer.js";
-import { AREAS, TIME_SLOTS } from "./plan-rules.js";
+import { AREAS, DAYS, PARTS, PlanRules, QUICK_TIMES, TIME_SLOTS } from "./plan-rules.js";
 import { ASSISTANT_PROMPT, FACTS, ProfileTemplate, TEXT_FIELDS } from "./profile-template.js";
 
 const SAMPLE_ME = {
@@ -46,6 +46,8 @@ const CONTACT = {
   declined: [["done", "stop"], (who) => `You said no, so ${who} was not contacted.`],
   failed: [["done", "stop"], (who) => `${who[0].toUpperCase()}${who.slice(1)} didn't answer.`],
 };
+/** What a coffee date may cost each person, in euros. The middle one is chosen at first. */
+const BUDGETS = [8, 15, 25];
 const CAFE_AGENT = "Juniper Café's agent";
 
 /** Wait for some time. */
@@ -1343,23 +1345,26 @@ export class PageUi {
     }
     if (!shared.you) {
       if (PageUi.sharing.key !== profile.url) {
-        PageUi.sharing = { key: profile.url, form: PageUi.shareForm(profile, "you") };
+        PageUi.sharing = { key: profile.url, form: PageUi.shareForm(profile) };
       }
       parts.push(PageUi.sharing.form);
     } else if (!shared.match) {
       parts.push(el("p", { class: "tick", text: "You shared your free times, budget and area." }), el("p", { text: `Waiting for ${name} to share theirs.` }));
     } else if (!plan) {
-      const times = page.candidates(profile).sort((a, b) => (a.date + a.from).localeCompare(b.date + b.from));
+      const times = page.candidates(profile);
       if (times.length) {
-        const working = PageUi.awaiting === "plan" && (PageUi.turn || PageUi.contact.phase === "wait");
         parts.push(el("div", { class: "panel" }, [
           el("h2", { text: "When suits you?" }),
           el("p", { text: `You and ${name} are both free then. Pick one and your wingman asks the café.` }),
-          el("div", { class: "times" }, times.map((time, index) => el("button", { type: "button", class: "quiet time", id: index === 0 ? "plan-date" : null, "data-keep": `plan-${time.slot}`, disabled: working || PageUi.turn, onclick: () => PageUi.askPlan(profile, time) }, [el("strong", { text: PageUi.day(time.date) }), el("span", { text: `${time.from} to ${time.to}` })]))),
+          PageUi.dayTimes(times, (time) => PageUi.askPlan(profile, time)),
         ]));
         parts.push(contact);
       } else {
-        parts.push(el("p", { class: "warn", text: "You two have no free time in common. Cancel and share different times." }));
+        parts.push(el("div", { class: "panel" }, [
+          el("h2", { text: "No time in common yet" }),
+          el("p", { text: `These are the times ${name} is free. Tap one that works for you too. It's added to yours, and your wingman asks the café.` }),
+          PageUi.dayTimes(page.otherTimes(profile), (time) => PageUi.addTime(profile, time)),
+        ]));
         parts.push(el("button", { type: "button", class: "quiet", text: "Cancel, no reason needed", onclick: () => PageUi.showResult(App.page.cancelPlan(profile.id)) }));
       }
     }
@@ -1455,36 +1460,106 @@ export class PageUi {
     PageUi.say("plan", result.ok ? "" : result.reason);
   }
 
-  static shareForm(profile, role) {
-    const preset = role === "match" ? WingmanPage.demoShared(profile) : { times: [], budget: 12, area: "No preference" };
-    const times = el("div", { class: "checks" });
-    for (const [id, slot] of Object.entries(TIME_SLOTS)) {
-      const box = el("input", { type: "checkbox", name: "times", value: id, "data-keep": `time-${id}` });
-      box.checked = preset.times.includes(id);
-      times.append(el("label", { class: "check" }, [box, el("span", { text: slot.label })]));
-    }
-    const budget = el("input", { type: "number", name: "budget", "data-keep": "budget", min: "1", max: "200", value: String(preset.budget) });
-    const area = el("select", { name: "area", "data-keep": "area" });
-    for (const name of AREAS) {
-      area.append(el("option", { value: name, text: name }));
-    }
-    area.value = preset.area;
-    return el("form", { class: "panel share-form", onsubmit: (event) => PageUi.share(event, profile, role) }, [
-      el("h2", { text: "When could you go?" }),
-      el("p", { class: "small", text: `${PageUi.firstName(profile)} gets only what you tick here, and it's deleted once you've booked or cancelled. The AI sees the times you have in common, the lower budget and both areas.` }),
-      el("fieldset", {}, [el("legend", { text: "When you're free" }), times]),
-      el("div", { class: "pairs" }, [
-        el("label", {}, [el("span", { text: "Budget per person (€)" }), budget]),
-        el("label", {}, [el("span", { text: "Area" }), area]),
+  /**
+   * The form for the visitor's free times, budget and area. Every press redraws only its own
+   * buttons, so the keyboard focus stays where it is.
+   */
+  static shareForm(profile) {
+    const name = PageUi.firstName(profile);
+    const prefs = { times: [], budget: BUDGETS[1], area: AREAS.at(-1) };
+    const press = (key, props, children, onclick) => el("button", { type: "button", "aria-pressed": "false", "data-keep": key, onclick: onclick, ...props }, children);
+
+    // The week. A button holds the times it stands for: one, a day, a row or a quick choice.
+    const buttons = [];
+    const words = el("p", { class: "chosen", role: "status" });
+    const choose = (times) => {
+      prefs.times = times;
+      for (const { node, stands } of buttons) {
+        node.setAttribute("aria-pressed", String(stands.every((id) => times.includes(id))));
+      }
+      words.textContent = PlanRules.inWords(times) || "Nothing picked yet.";
+      words.classList.toggle("none", !times.length);
+      clear.disabled = !times.length;
+    };
+    const time = (key, stands, props, children) => {
+      const node = press(`time-${key}`, props, children, () => choose(PlanRules.toggle(prefs.times, stands)));
+      buttons.push({ node: node, stands: stands });
+      return node;
+    };
+    const clear = el("button", { type: "button", class: "linklike", "data-keep": "time-clear", text: "Clear", onclick: () => choose([]) });
+    const quick = QUICK_TIMES.map(({ label, times }) => time(label, times, { class: "pill" }, label));
+    const ids = Object.keys(TIME_SLOTS);
+    const week = el("div", { class: "week", role: "group", "aria-label": "Your week" }, [
+      ...DAYS.map((day) => time(day.id, ids.filter((id) => id.startsWith(day.id)), { class: "week-day", "aria-label": `${day.name}, all day` }, day.name.slice(0, 3))),
+      ...PARTS.flatMap((part) => [
+        time(part.id, ids.filter((id) => id.endsWith(part.id)), { class: "week-part", "aria-label": `Every ${part.id}, ${part.from} to ${part.to}` }, [
+          el("strong", { text: PageUi.partName(part.id) }), el("span", { text: `${part.from} to ${part.to}` }),
+        ]),
+        ...DAYS.map((day) => time(`${day.id}_${part.id}`, [`${day.id}_${part.id}`], { class: "week-cell", "data-day": day.name[0], "aria-label": TIME_SLOTS[`${day.id}_${part.id}`].label })),
       ]),
-      el("button", { type: "submit", class: "primary", text: "Share these" }),
+    ]);
+
+    /** A row of buttons of which one is chosen. */
+    const oneOf = (key, options, chosen, onpick) => {
+      const row = options.map(([value, label]) => press(`${key}-${label}`, { class: "pill", "aria-pressed": String(value === chosen) }, label, () => {
+        row.forEach((node, index) => node.setAttribute("aria-pressed", String(options[index][0] === value)));
+        onpick(value);
+      }));
+      return row;
+    };
+    const amount = el("input", { type: "number", inputmode: "numeric", "data-keep": "budget-amount", min: "1", max: "200", oninput: () => { prefs.budget = amount.value; } });
+    const other = el("label", { class: "other", hidden: true }, [el("span", { text: "How many euros each?" }), amount]);
+    const budgets = oneOf("budget", [...BUDGETS.map((euros) => [euros, `€${euros}`]), ["other", "Other"]], prefs.budget, (value) => {
+      other.hidden = value !== "other";
+      prefs.budget = value === "other" ? amount.value : value;
+      if (value === "other") {
+        amount.focus();
+      }
+    });
+    const areas = oneOf("area", AREAS.map((area) => [area, area]), prefs.area, (value) => { prefs.area = value; });
+
+    choose([]);
+    return el("form", { class: "panel share-form", novalidate: true, onsubmit: (event) => { event.preventDefault(); PageUi.share(profile, prefs); } }, [
+      el("div", { class: "share-head" }, [
+        el("h2", { text: "When could you go?" }),
+        el("p", { text: "Tap a day for all of it, a row for that time every day, or any single box." }),
+      ]),
+      el("div", { class: "quick", role: "group", "aria-label": "Quick choices" }, [...quick, clear]),
+      week,
+      words,
+      el("div", { class: "pairs" }, [
+        el("fieldset", {}, [el("legend", { text: "About how much each?" }), el("div", { class: "options" }, budgets), other]),
+        el("fieldset", {}, [el("legend", { text: "Which part of town?" }), el("div", { class: "options" }, areas)]),
+      ]),
+      el("button", { type: "submit", class: "primary", "data-keep": "share", text: "Share these" }),
+      el("p", { class: "small", text: `${name} gets only what you pick here, and it's deleted once you've booked or cancelled. The AI sees the times you have in common, the lower budget and both areas.` }),
     ]);
   }
 
-  static async share(event, profile, role) {
-    event.preventDefault();
-    const data = new FormData(event.target);
-    let result = await App.page.share(profile.id, { times: data.getAll("times"), budget: data.get("budget"), area: data.get("area") }, role);
+  /** "morning" as a heading. */
+  static partName(part) {
+    return part[0].toUpperCase() + part.slice(1);
+  }
+
+  /**
+   * Times as buttons, one row for each day.
+   *
+   * :param times: From WingmanPage.candidates or otherTimes.
+   * :param onpick: Called with the time that was pressed.
+   */
+  static dayTimes(times, onpick) {
+    const busy = PageUi.turn || (PageUi.awaiting === "plan" && PageUi.contact.phase === "wait");
+    return el("ul", { class: "days" }, PlanRules.byDay(times).map((day) => el("li", {}, [
+      el("h3", { text: PageUi.day(day.date) }),
+      el("div", { class: "day-times" }, day.times.map((time) => el("button", {
+        type: "button", class: "time", id: time === times[0] ? "plan-date" : null, "data-keep": `plan-${time.slot}`, disabled: busy,
+        "aria-label": `${PageUi.day(time.date)}, ${time.label.split(" ")[1]}, ${time.from} to ${time.to}`, onclick: () => onpick(time),
+      }, [el("strong", { text: PageUi.partName(time.label.split(" ")[1]) }), el("span", { text: `${time.from} to ${time.to}` })]))),
+    ])));
+  }
+
+  static async share(profile, prefs) {
+    let result = await App.page.share(profile.id, prefs);
     if (result.ok) {
       PageUi.sharing = { key: "", form: null };
       if (WingmanPage.isDemo(profile)) {
@@ -1492,6 +1567,15 @@ export class PageUi {
       }
     }
     PageUi.say("plan", result.ok ? "" : result.reason);
+  }
+
+  /** The two had no time in common. Add one of the other person's times, and plan for it. */
+  static async addTime(profile, time) {
+    const result = await App.page.addTime(profile.id, time.slot);
+    PageUi.say("plan", result.ok ? "" : result.reason);
+    if (result.ok) {
+      PageUi.askPlan(profile, time);
+    }
   }
 
   static async sendToChat(text) {
