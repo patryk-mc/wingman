@@ -24,7 +24,7 @@ A dating profile today belongs to the app. On Wingman a profile is two small JSO
 
 | Kind | How it behaves |
 |---|---|
-| Demo people | Nine fictional people, labelled fictional: Maya, Tomas, Ines, Arjun, Lena, Sam, Noor, Kai, and Alex. Alex is a catfish, and the catfish check catches him. Everything about them stays in the visitor's browser. A made-up match answers by itself, and the page says so, so a judge can finish the whole flow alone |
+| Demo people | 25 fictional people, labelled fictional, among them Maya, Tomas, Lena and Alex. Alex is a catfish, and the catfish check catches him. Everything about them stays in the visitor's browser. A made-up match answers by itself, and the page says so, so a judge can finish the whole flow alone |
 | Real people on the square | Published through the page after ticking "I am 18 or over". Listed separately, never among the demo people. Their yes, shared choices and plan go through the square |
 | Profiles hosted elsewhere | Added by pasting the profile's address. Same permission card and catfish check. `kit/profile/` builds one |
 

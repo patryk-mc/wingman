@@ -72,7 +72,7 @@ All of this is in `site/js/date.js`.
 | `wingman.hocon` | The two agents' instructions. Source of `wingman.network.json` |
 | `agent-manifest.json` | What the site publishes about itself: networks, AI route, allowed partners, actions |
 | `js/app.js` | The page object `WingmanPage`: all state and rules, no DOM. Saved in `localStorage` under `wingman.v1` |
-| `js/drawer.js`, `js/art.js` | The panel on a phone; the circles with a letter and the line between them |
+| `js/drawer.js`, `js/art.js` | The panel on a phone; the drawn faces of the fictional people, the letter circles for everyone else and every agent, and the line between them |
 | `js/activity.js` | "Behind the scenes": the runtime's real events in plain words. Never shows another agent's words, because it hears them before the catfish check |
 | `js/ui.js` | Draws the page from that state. Profile text is always set as text, never as HTML |
 | `js/date.js` | One date: permission, catfish check, the call, proof, the report |
@@ -81,7 +81,7 @@ All of this is in `site/js/date.js`.
 | `js/plan-rules.js` | Time slots, areas and the plan rules |
 | `js/report.js` | The five-line report format and its parser |
 | `js/profile-template.js` | The fixed template every profile is built from. Also used by the square and the kit |
-| `js/demo-data.js` | The nine fictional people |
+| `js/demo-data.js` | The 25 fictional people: 24 and Alex, the catfish. The square seeds its list from this file, so deploy the square again after a change |
 | `js/config.js` | The square's address and the venue list |
 | `runtime/` | The organisers' runtime. Never edit |
 | `tests/` | Unit tests, hostile-input tests, and the organisers' template tests filled in for this site |
