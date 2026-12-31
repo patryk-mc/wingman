@@ -26,6 +26,8 @@ const FILES = [
   "site/js/config.js",
   "cafe/bridge/bridge-actions.js",
   "cafe/tests/bridge_actions.test.mjs",
+  "site/tests/date.test.mjs",
+  "site/tests/agentified.test.mjs",
   "cafe/README.md",
   "scripts/dev-build.mjs",
 ];

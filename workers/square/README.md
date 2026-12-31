@@ -2,7 +2,7 @@
 
 The square is where Wingman profiles live. It is a Cloudflare Worker with a D1 database.
 
-It lists public profiles and serves each one as a tiny agent network that any site can load. It also records who said yes to whom, and holds the date preferences two people share after they match.
+It lists public profiles and serves each one as a tiny agent network that any site can load. It also records who said yes to whom, and holds the date preferences two people share after they match, and their plan.
 
 ## Endpoints
 
@@ -23,6 +23,15 @@ Every answer is JSON unless noted, and every answer can be read from any site (`
 | `PUT /prefs` with `{from, to, prefs}` | `from` | `{ok: true}` |
 | `GET /prefs?from=<id>&to=<id>` | `from` | `{mine, theirs}`, each one preferences or `null` |
 | `DELETE /prefs?from=<id>&to=<id>` | `from` | `{ok: true}`. Deletes both people's preferences for the pair |
+| `PUT /plan` with `{from, to, plan}` | `from` | `{ok: true}`. Replaces the pair's plan and clears both approvals |
+| `GET /plan?from=<id>&to=<id>` | `from` | `{plan, approved: {mine, theirs}, reference}`. `plan` is `null` when there is none |
+| `POST /plan/approve` with `{from, to, plan}` | `from` | `{ok: true}`. Records the caller's approval only |
+| `PUT /plan/booking` with `{from, to, reference}` | `from` | `{ok: true}`. Needs both approvals. Deletes both people's preferences for the pair |
+| `DELETE /plan?from=<id>&to=<id>` | `from` | `{ok: true}`. Deletes the plan and both people's preferences for the pair |
+
+A plan is `{slot, date, time, venue, pricePerPerson}`. Other fields are dropped, and a field with the wrong shape is a 400. The square doesn't know what a venue is or check the plan against the preferences: each person's page does that before it offers the plan for approval.
+
+An approval carries the plan the person saw. If the plan was replaced in the meantime, the answer is 409 and nothing is approved. A booked plan can't be replaced, approved or deleted: that is a 409 too.
 
 A listed profile is `{id, url, list, fictional, name, city, about, cares, looking, facts, flagged}`. `flagged` is true when the catfish check finds a manipulation attempt in the text. Flagged profiles are still served, so the visitor's own wingman can refuse them.
 
@@ -31,7 +40,7 @@ A listed profile is `{id, url, list, fictional, name, city, about, cares, lookin
 | 400 | Something in the request is missing or wrong |
 | 403 | The owner token is missing or wrong |
 | 404 | No such profile or path |
-| 409 | The two people have not both said yes |
+| 409 | The two people have not both said yes, or the plan was changed, is already booked or lacks an approval |
 | 413 | The body is over 20 KB |
 | 429 | More than 20 profiles published from one address today |
 
@@ -42,6 +51,7 @@ The demo list comes from `site/js/demo-data.js`, not from the database. Nobody c
 - **Public profile text**, after cleaning. Markup and unknown fields are dropped before saving.
 - **Yes signals.** The server can see a one-sided yes. The other person can't: no endpoint reveals it until both have said yes. A yes to a fictional person is not stored.
 - **Date preferences people chose to share** (times, budget, area). They are deleted when planning ends. After 7 days they are no longer served, and a daily job deletes them.
+- **The plan of a matched pair**, who approved it and the booking reference. A cancelled plan is deleted at once. Otherwise it goes the same way as preferences, 7 days after it was proposed or booked.
 - **A SHA-256 hash of each owner token.**
 - **A publish count per hashed IP address and day**, for the rate limit. The daily job deletes counts older than two days.
 
@@ -50,7 +60,7 @@ The demo list comes from `site/js/demo-data.js`, not from the database. Nobody c
 - Private dealbreakers. They never reach the square.
 - Raw IP addresses.
 - Raw owner tokens. A lost token can't be recovered.
-- Anything about a deleted profile. Deleting it also deletes its yeses and shared preferences. Copies of its public files can stay in caches for up to a minute.
+- Anything about a deleted profile. Deleting it also deletes its yeses, shared preferences and plans. Copies of its public files can stay in caches for up to a minute.
 
 The IP hash hides the address from a casual look, but it is not strong anonymity. Someone with the database could guess addresses and compare hashes. That is one reason the counts are deleted.
 
@@ -89,7 +99,7 @@ wrangler d1 create wingman-square
 Paste the `database_id` it prints into `wrangler.jsonc`. If wrangler offers to edit the config for you, say no, so the binding stays named `DB`. Then:
 
 ```sh
-wrangler d1 execute wingman-square --remote --file=schema.sql
+wrangler d1 execute wingman-square --remote --file=schema.sql   # again after any change to schema.sql
 wrangler deploy
 ```
 

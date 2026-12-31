@@ -30,9 +30,10 @@ export class Store {
     return result.meta.changes > 0;
   }
 
-  /** Delete a profile with every yes and shared preference to or from it. */
+  /** Delete a profile with every yes, shared preference and plan to or from it. */
   async deleteProfile(id) {
     await this.db.batch([
+      this.db.prepare("DELETE FROM plans WHERE a_id = ? OR b_id = ?").bind(id, id),
       this.db.prepare("DELETE FROM prefs WHERE from_id = ? OR to_id = ?").bind(id, id),
       this.db.prepare("DELETE FROM yeses WHERE from_id = ? OR to_id = ?").bind(id, id),
       this.db.prepare("DELETE FROM profiles WHERE id = ?").bind(id),
@@ -112,10 +113,80 @@ export class Store {
       .run();
   }
 
-  /** Delete expired shared preferences and old publish counts. */
+  /** Save a pair's plan, unapproved, replacing what was there. Returns false when a date is already booked. */
+  async savePlan(from, to, plan, now, since) {
+    const result = await this.db
+      .prepare(
+        "INSERT INTO plans (a_id, b_id, plan, updated_at) VALUES (?, ?, ?, ?) " +
+          "ON CONFLICT (a_id, b_id) DO UPDATE SET plan = excluded.plan, approved_a = 0, approved_b = 0, reference = '', " +
+          "updated_at = excluded.updated_at WHERE reference = '' OR updated_at <= ?",
+      )
+      .bind(...Store.pair(from, to), JSON.stringify(plan), now, since)
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  /** A pair's plan since a time, as {plan, approved: {mine, theirs}, reference} seen by from, or null. */
+  async plan(from, to, since) {
+    const row = await this.db
+      .prepare("SELECT * FROM plans WHERE a_id = ? AND b_id = ? AND updated_at > ?")
+      .bind(...Store.pair(from, to), since)
+      .first();
+    if (!row) {
+      return null;
+    }
+    const a = row.approved_a === 1;
+    const b = row.approved_b === 1;
+    return {
+      plan: JSON.parse(row.plan),
+      approved: row.a_id === from ? { mine: a, theirs: b } : { mine: b, theirs: a },
+      reference: row.reference,
+    };
+  }
+
+  /** Record one person's approval of exactly this plan. Returns false when it is not the open plan. */
+  async approvePlan(from, to, plan, since) {
+    const [a, b] = Store.pair(from, to);
+    const result = await this.db
+      .prepare(
+        "UPDATE plans SET approved_a = MAX(approved_a, ?), approved_b = MAX(approved_b, ?) " +
+          "WHERE a_id = ? AND b_id = ? AND plan = ? AND reference = '' AND updated_at > ?",
+      )
+      .bind(Number(a === from), Number(b === from), a, b, JSON.stringify(plan), since)
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  /** Record a booking reference. Returns false unless both approved a plan that is not booked yet. */
+  async bookPlan(from, to, reference, now, since) {
+    const result = await this.db
+      .prepare(
+        "UPDATE plans SET reference = ?, updated_at = ? " +
+          "WHERE a_id = ? AND b_id = ? AND approved_a = 1 AND approved_b = 1 AND reference = '' AND updated_at > ?",
+      )
+      .bind(reference, now, ...Store.pair(from, to), since)
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  /** Delete a pair's plan, unless it is booked. */
+  async deletePlan(from, to) {
+    await this.db
+      .prepare("DELETE FROM plans WHERE a_id = ? AND b_id = ? AND reference = ''")
+      .bind(...Store.pair(from, to))
+      .run();
+  }
+
+  /** Two ids in the order the plans table keeps them. */
+  static pair(from, to) {
+    return from < to ? [from, to] : [to, from];
+  }
+
+  /** Delete expired shared preferences and plans, and old publish counts. */
   async deleteOld(prefsBefore, countsBefore) {
     await this.db.batch([
       this.db.prepare("DELETE FROM prefs WHERE updated_at <= ?").bind(prefsBefore),
+      this.db.prepare("DELETE FROM plans WHERE updated_at <= ?").bind(prefsBefore),
       this.db.prepare("DELETE FROM publish_counts WHERE created_at <= ?").bind(countsBefore),
     ]);
   }

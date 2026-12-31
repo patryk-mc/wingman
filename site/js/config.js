@@ -4,7 +4,7 @@
 const LOCAL = typeof location !== "undefined" && /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
 
 export const CONFIG = {
-  /** The square: profile list, profile files, yes signals, shared date preferences. */
+  /** The square: profile list, profile files, yes signals, shared date preferences and plans. */
   squareUrl: LOCAL ? "http://localhost:8787" : "https://wingman-square.patryk-mc.workers.dev",
 
   /** Public venues a plan may use. Code checks a plan against this list, not the AI. */

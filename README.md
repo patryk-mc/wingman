@@ -1,0 +1,74 @@
+# Wingman
+
+Dating without the dating app. Your AI wingman meets another person's wingman, reports back on whether you two should meet, and on a mutual yes plans a first coffee with a café's own agent.
+
+Built for the Open Agentic Web Challenge on the organisers' open [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) runtime. Everything runs in the visitor's browser. There is no app, no account and no matching algorithm on a server.
+
+## Why it is different
+
+Dating apps own your profile and decide who you see. Here a profile is two small JSON files that belong to the person. It can live on our square or on any static host, and any wingman can talk to it. AI dating products already exist (Ditto, Clawmistry, MoltMatch); they are closed. This one is open.
+
+## What a visitor does
+
+1. **Make a profile.** Type five short answers, or paste the message we give you into the AI assistant you already use and paste its answer back.
+2. **Pick private dealbreakers** from a fixed list. They stay in your browser.
+3. **Pick someone and send your wingman.** One permission card names who will be contacted. Your wingman asks three or four questions in one call, the other person's wingman answers from their public profile, and you get the conversation plus a short report.
+4. **Say yes.** The other person is told only if they say yes too.
+5. **Plan.** Each of you chooses which free times, budget and area to share. The planner asks the café's agent for free tables and proposes one plan. Code checks it. You both approve, and the table is booked in the café's own window.
+
+The demo people and the café are fictional and labelled so. A "You / Your match" switch lets one person play both sides.
+
+## How it is built
+
+| Part | Folder | What it does |
+|---|---|---|
+| Main site | `site/` | Static page. Network `wingman` with two agents: `wingman` (reads only) and `planner` (plans, books, sends a yes) |
+| Square | `workers/square/` | Cloudflare Worker with a D1 database. Hosts profiles, the list, yes signals, what a matched pair chose to share, and their plan |
+| AI relay | `workers/relay/` | Cloudflare Worker that pays for visitors' model calls up to a daily limit. A visitor can use their own key instead |
+| Café | `cafe/` | A second agentified site, Juniper Café. Shares its free tables with any site and its booking only with the main site |
+| Profile kit | `kit/profile/` | Build and host your own profile anywhere |
+
+### Code decides, the AI explains
+
+- **Dealbreakers** are compared with a profile's published facts by page code. They are never put into a model request or a tool result.
+- **Catfish check.** Before another profile's agent runs, plain code reads its files. A profile with tools, links, actions or text that tries to instruct our wingman is stopped with a warning. The answer is checked the same way before our model reads it.
+- **Proof the date happened.** A report is shown only if the chosen profile's agent was really called and really answered in that turn. Otherwise the page says the date didn't happen.
+- **One date, one permission.** Each date runs on a fresh engine with no memory of earlier dates. It may contact the one approved profile once and nothing else.
+- **Plan rules.** A plan must fall in a time both people shared, at a public venue, inside opening hours and within the lower budget, or it is refused.
+- **Only one action can't be undone:** sending a yes. It always asks first.
+
+### What is stored where
+
+- In your browser: your draft profile, dealbreakers, reports and plans.
+- On the square: published profiles (public), yes signals, and what a matched pair chose to share until the date is booked or cancelled, seven days at most. A real pair's plan, both approvals and the booking reference are kept there too, until it is cancelled or for seven days. We can see a one-sided yes; the other person can't.
+- A visitor's own AI key goes only to their AI provider, never to our servers.
+
+### What it does not do
+
+It gives no compatibility score, verifies nobody's identity and never says a date is safe or that a match will work. "Their wingman" is their published instructions running in your browser on a model, not the person. A mutual yes still needs the other human.
+
+## Run it locally
+
+You need Node 22 or newer, `wrangler`, and a clone of the organisers' repo next to this one (`../agentic-web`). [scripts/README.md](scripts/README.md) has the commands for the whole stack, including a scripted stand-in for the AI model so nothing costs money.
+
+Tests:
+
+```
+node --test "site/tests/*.test.mjs" "cafe/tests/*.test.mjs"
+(cd workers/relay && npm test)
+(cd workers/square && npm test)
+```
+
+Stage 1 check, from the organisers' repo:
+
+```
+node conformance/check_site.mjs http://127.0.0.1:8080/ --local-site --scripted-only
+```
+
+## Host your own profile
+
+See [kit/profile/README.md](kit/profile/README.md).
+
+## Licence
+
+Apache-2.0. The browser runtime in `site/runtime/` and `cafe/runtime/` is copied unchanged from the organisers' repo, also Apache-2.0.

@@ -469,13 +469,18 @@ export class WingmanPage {
     return PlanRules.cleanShared(DEMO_SHARED[profile.id] || {});
   }
 
-  /** For a real match: fetch what the other person shared and whether they said yes. */
+  /**
+   * For a real match: fetch whether they said yes, what they shared, and the pair's plan.
+   *
+   * :return: {ok: true}, or {ok: false, reason} when there is something to tell the visitor.
+   */
   async refreshMatch(id) {
     const profile = this.findProfile(id);
     const published = this.state.me.published;
     if (!profile || profile.list !== "live" || !published) {
-      return;
+      return { ok: true };
     }
+    let result = { ok: true };
     const headers = { Authorization: `Bearer ${published.ownerToken}` };
     try {
       const matches = await (await this.fetch(`${this.squareUrl}/matches?id=${published.id}`, { headers })).json();
@@ -493,11 +498,110 @@ export class WingmanPage {
             match: data.theirs ? PlanRules.cleanShared(data.theirs) : null,
           };
         }
+        const pulled = await this.planOnSquare("GET", "/plan", profile);
+        if (pulled.ok) {
+          result = this.receivePlan(profile, pulled.data);
+        }
       }
       this.save();
     } catch {
       // The page keeps what it had.
+      return { ok: false, reason: "The square could not be reached." };
     }
+    return result;
+  }
+
+  /**
+   * Send one plan request to the square, as the visitor's published profile.
+   *
+   * :param extra: More body fields, for the methods that have a body.
+   * :return: {ok: true, data} or {ok: false, status, reason}. status is 0 when it was not reached.
+   */
+  async planOnSquare(method, path, profile, extra = {}) {
+    const published = this.state.me.published;
+    if (!published) {
+      return { ok: false, status: 0, reason: "Your profile is not published." };
+    }
+    const pair = { from: published.id, to: profile.id };
+    const inQuery = method === "GET" || method === "DELETE";
+    try {
+      const response = await this.fetch(`${this.squareUrl}${path}${inQuery ? `?${new URLSearchParams(pair)}` : ""}`, {
+        method: method,
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${published.ownerToken}` },
+        body: inQuery ? undefined : JSON.stringify({ ...pair, ...extra }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return { ok: false, status: response.status, reason: typeof data?.error === "string" ? data.error : "The square refused the plan." };
+      }
+      return { ok: true, data: data };
+    } catch {
+      return { ok: false, status: 0, reason: "The square could not be reached. Try again." };
+    }
+  }
+
+  /**
+   * Take in the pair's plan from the square. The other person's browser may have written
+   * it, so it is cleaned and must pass the same rules as a plan made here. A plan that
+   * fails them is not kept, so it can't be approved.
+   *
+   * :param data: The square's {plan, approved, reference}.
+   * :return: {ok: true} or {ok: false, reason}.
+   */
+  receivePlan(profile, data) {
+    if (this.planWith(profile)?.status === "booked") {
+      return { ok: true };
+    }
+    delete this.state.plans[profile.url];
+    if (!data?.plan || typeof data.plan !== "object") {
+      return { ok: true };
+    }
+    const fields = WingmanPage.planFields(data.plan);
+    const reference = WingmanPage.cleanReference(data.reference);
+    const approved = { you: data.approved?.mine === true, match: data.approved?.theirs === true };
+    const booked = reference !== "" && approved.you && approved.match;
+    let { you, match } = this.sharedWith(profile);
+    if (booked) {
+      // The preferences are deleted by now. Everything else is still checked.
+      you = { times: [fields.slot], budget: fields.pricePerPerson };
+      match = you;
+    }
+    const venue = Object.hasOwn(CONFIG.venues, fields.venue) ? CONFIG.venues[fields.venue] : null;
+    const check = you && match
+      ? PlanRules.check(data.plan, you, match, venue, this.now())
+      : { ok: false, reason: "What you both shared is no longer there." };
+    if (!check.ok) {
+      return { ok: false, reason: `There is a plan, but it doesn't pass the rules, so it isn't shown. ${check.reason}` };
+    }
+    this.state.plans[profile.url] = WingmanPage.makePlan(fields, venue, approved, booked ? reference : "");
+    return { ok: true };
+  }
+
+  /** The fields of a plan that both people approve, and the only ones the square keeps. */
+  static planFields(plan) {
+    return { slot: String(plan.slot), date: String(plan.date), time: String(plan.time), venue: String(plan.venue), pricePerPerson: Number(plan.pricePerPerson) };
+  }
+
+  /** A plan as this page keeps it, from fields that passed the rules. */
+  static makePlan(fields, venue, approved, reference = "") {
+    return {
+      slot: fields.slot,
+      date: fields.date,
+      time: fields.time,
+      venue: venue.id,
+      venueName: venue.name,
+      area: venue.area,
+      pricePerPerson: fields.pricePerPerson,
+      status: reference ? "booked" : "proposed",
+      approved: approved,
+      reference: reference,
+    };
+  }
+
+  /** A venue's booking reference, or "" when it doesn't look like one. */
+  static cleanReference(value) {
+    const reference = typeof value === "string" ? value.trim() : "";
+    return /^[A-Za-z0-9-]{3,24}$/.test(reference) ? reference : "";
   }
 
   sharedWith(profile) {
@@ -525,11 +629,12 @@ export class WingmanPage {
 
   /**
    * Record a proposed plan, if it passes the rules. Code decides; the AI only proposes.
+   * For a real match it also goes to the square, so the other person can see it.
    *
    * :param args: {profileId, slot, date, time, venue, pricePerPerson}.
    * :return: {ok: true, plan} or {ok: false, reason}.
    */
-  proposePlan(args) {
+  async proposePlan(args) {
     const profile = this.findProfile(args?.profileId);
     if (!profile) {
       return { ok: false, reason: "No such profile in the square." };
@@ -552,21 +657,25 @@ export class WingmanPage {
     if (!check.ok) {
       return check;
     }
-    const plan = {
-      slot: args.slot,
-      date: args.date,
-      time: args.time,
-      venue: venue.id,
-      venueName: venue.name,
-      area: venue.area,
-      pricePerPerson: Number(args.pricePerPerson),
-      status: "proposed",
-      approved: { you: false, match: false },
-      reference: "",
-    };
+    const fields = WingmanPage.planFields(args);
+    if (profile.list === "live") {
+      const sent = await this.planOnSquare("PUT", "/plan", profile, { plan: fields });
+      if (!sent.ok) {
+        return this.refusedBySquare(profile, sent);
+      }
+    }
+    const plan = WingmanPage.makePlan(fields, venue, { you: false, match: false });
     this.state.plans[profile.url] = plan;
     this.save();
     return { ok: true, plan: plan };
+  }
+
+  /** Pass on the square's refusal. A 409 means the plan moved on there, so fetch it again. */
+  async refusedBySquare(profile, answer) {
+    if (answer.status === 409) {
+      await this.refreshMatch(profile.id);
+    }
+    return { ok: false, reason: answer.reason };
   }
 
   planWith(profile) {
@@ -574,26 +683,46 @@ export class WingmanPage {
   }
 
   /** Approve the proposed plan. Both people must approve before it can be booked. */
-  approvePlan(id, as = "you") {
+  async approvePlan(id, as = "you") {
     const profile = this.findProfile(id);
     const plan = this.planWith(profile);
     if (!plan || plan.status !== "proposed") {
       return { ok: false, reason: "There is no proposed plan to approve." };
     }
-    // A real match approves on their own device; this browser can only record ours.
-    plan.approved[as === "match" && WingmanPage.isDemo(profile) ? "match" : "you"] = true;
+    if (!WingmanPage.isDemo(profile)) {
+      if (as === "match") {
+        return { ok: false, reason: "They approve on their own device." };
+      }
+      // The square gets the plan we saw, so it can refuse if that one was replaced.
+      const sent = await this.planOnSquare("POST", "/plan/approve", profile, { plan: WingmanPage.planFields(plan) });
+      if (!sent.ok) {
+        return this.refusedBySquare(profile, sent);
+      }
+    }
+    plan.approved[as === "match" ? "match" : "you"] = true;
     this.save();
-    return { ok: true, plan: plan };
+    // They may have approved meanwhile. A demo profile has nothing to fetch.
+    await this.refreshMatch(id);
+    return { ok: true, plan: this.planWith(profile) };
   }
 
-  /** Cancel the plan, or planning before there is one. Shared preferences are deleted. */
+  /**
+   * Cancel the plan, or planning before there is one. Shared preferences are deleted,
+   * for a real match on the square too.
+   */
   async cancelPlan(id) {
     const profile = this.findProfile(id);
     if (!profile || (!this.planWith(profile) && !this.state.shared[profile.url])) {
       return { ok: false, reason: "There is no plan to cancel." };
     }
+    if (profile.list === "live") {
+      const sent = await this.planOnSquare("DELETE", "/plan", profile);
+      if (!sent.ok) {
+        return this.refusedBySquare(profile, sent);
+      }
+    }
     delete this.state.plans[profile.url];
-    await this.forgetShared(profile);
+    delete this.state.shared[profile.url];
     this.save();
     return { ok: true };
   }
@@ -616,31 +745,23 @@ export class WingmanPage {
     if (!plan.approved.you || !plan.approved.match) {
       return { ok: false, reason: "Both people must approve the plan before it is booked." };
     }
-    const reference = String(args.reference || "").trim();
-    if (!/^[A-Za-z0-9-]{3,24}$/.test(reference)) {
+    const reference = WingmanPage.cleanReference(args.reference);
+    if (!reference) {
       return { ok: false, reason: "The booking reference from the venue is missing." };
+    }
+    if (profile.list === "live") {
+      const sent = await this.planOnSquare("PUT", "/plan/booking", profile, { reference: reference });
+      if (!sent.ok) {
+        const refused = await this.refusedBySquare(profile, sent);
+        return { ok: false, reason: `The café's reference ${reference} was not recorded. ${refused.reason}` };
+      }
     }
     plan.status = "booked";
     plan.reference = reference;
-    await this.forgetShared(profile);
+    this.state.plans[profile.url] = plan;
+    delete this.state.shared[profile.url];
     this.save();
     return { ok: true, plan: plan };
-  }
-
-  /** Delete what both people shared for planning, here and on the square. */
-  async forgetShared(profile) {
-    delete this.state.shared[profile.url];
-    const published = this.state.me.published;
-    if (profile.list === "live" && published) {
-      try {
-        await this.fetch(`${this.squareUrl}/prefs?from=${published.id}&to=${profile.id}`, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${published.ownerToken}` },
-        });
-      } catch {
-        // The square deletes shared preferences after seven days anyway.
-      }
-    }
   }
 
   /**
@@ -742,7 +863,7 @@ export class WingmanPage {
       safetyRules: [
         "Public venues only, during opening hours.",
         "No home addresses, surnames or phone numbers are exchanged.",
-        "Both people approve the plan. Either can cancel with no reason.",
+        "Both people approve the plan. Either can cancel with no reason, until the table is booked.",
         "The venue gets a table for two under a first name, typed in the venue's own window.",
       ],
     };
