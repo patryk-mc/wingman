@@ -13,7 +13,7 @@ export class Report {
    *
    * :param text: The model's final text.
    * :return: {ok, common, talk, verdict, why, unknown, raw}. ok is false when the
-   *   answer has no verdict line.
+   *   answer has no clear verdict.
    */
   static parse(text) {
     const raw = String(text ?? "").trim();
@@ -31,12 +31,11 @@ export class Report {
         talk.push(topic);
       }
     }
-    let verdict = "";
-    if (/\bcoffee\b/i.test(found.VERDICT ?? "")) {
-      verdict = "coffee";
-    } else if (/\bpass\b/i.test(found.VERDICT ?? "")) {
-      verdict = "pass";
-    }
+    // The first word decides. "COFFEE or PASS" is the format line repeated, not a choice.
+    const line = found.VERDICT ?? "";
+    const undecided = /^\W*(coffee|pass)\W*(\bor\b|[/|])\W*(coffee|pass)\b/i.test(line);
+    const first = line.match(/^\W*(coffee|pass)\b/i);
+    const verdict = first && !undecided ? first[1].toLowerCase() : "";
     return {
       ok: verdict !== "",
       common: found.COMMON ?? "",

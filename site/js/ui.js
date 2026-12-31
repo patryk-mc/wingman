@@ -48,6 +48,8 @@ export class PageUi {
   static last = null; // the outcome of the latest date attempt, by profile url
   static stage = "";
   static notice = {};
+  static drawn = {}; // what renderProfile and renderDealbreakers last drew
+  static permission = null; // the open permission card: {url, card, finish}
 
   static start() {
     const page = App.page;
@@ -119,6 +121,14 @@ export class PageUi {
   static renderProfile() {
     const page = App.page;
     const fields = page.state.me.fields;
+    // Draw the form again only when what it shows changed, so typing isn't lost.
+    const key = JSON.stringify(page.state.me);
+    const status = document.querySelector("#profile-maker > .status");
+    if (status && PageUi.drawn.profile === key) {
+      status.textContent = PageUi.notice.profile || "";
+      return;
+    }
+    PageUi.drawn.profile = key;
     const form = el("form", { class: "profile-form", onsubmit: PageUi.saveProfile });
     for (const [key, spec] of Object.entries(TEXT_FIELDS)) {
       const long = spec.max > 60;
@@ -196,6 +206,7 @@ export class PageUi {
   }
 
   static useSample() {
+    PageUi.drawn.profile = ""; // replace unsaved typing too
     App.page.setMyFields(SAMPLE_ME);
     PageUi.say("profile", "Sample profile loaded. Riley is made up; change anything you like.");
   }
@@ -206,6 +217,7 @@ export class PageUi {
       PageUi.say("profile", "No profile lines found. The answer should have lines starting with NAME:, CITY:, ABOUT:, CARES: and LOOKING:.");
       return;
     }
+    PageUi.drawn.profile = "";
     App.page.setMyFields({ ...App.page.state.me.fields, ...found });
     PageUi.say("profile", "Filled in. Check it, then save.");
   }
@@ -240,6 +252,12 @@ export class PageUi {
 
   static renderDealbreakers() {
     const chosen = App.page.state.dealbreakers;
+    // A tick is already on screen. Drawing it again would take keyboard focus away.
+    const key = [...chosen].sort().join();
+    if (PageUi.drawn.dealbreakers === key) {
+      return;
+    }
+    PageUi.drawn.dealbreakers = key;
     const list = el("div", { class: "checks" });
     for (const [id, rule] of Object.entries(DEALBREAKERS)) {
       const box = el("input", { type: "checkbox", value: id, onchange: PageUi.saveDealbreakers });
@@ -257,6 +275,7 @@ export class PageUi {
     for (const box of document.querySelectorAll("#dealbreakers input:checked")) {
       ids.push(box.value);
     }
+    PageUi.drawn.dealbreakers = [...ids].sort().join();
     App.page.setDealbreakers(ids);
   }
 
@@ -339,7 +358,12 @@ export class PageUi {
         onclick: () => PageUi.goOnDate(profile),
       }));
     }
-    parts.push(el("div", { id: "permission" }));
+    // Keep an open permission card through a redraw. Picking someone else answers it no.
+    const pending = PageUi.permission;
+    if (pending && (pending.url !== profile.url || role === "match")) {
+      pending.finish(false);
+    }
+    parts.push(el("div", { id: "permission" }, [PageUi.permission?.card]));
     parts.push(el("p", { class: "status", role: "status", text: PageUi.stage }));
 
     if (outcome && outcome.status === "flagged") {
@@ -467,9 +491,11 @@ export class PageUi {
         ]),
       ]);
       const finish = (answer) => {
+        PageUi.permission = null;
         card.remove();
         resolve(answer);
       };
+      PageUi.permission = { url: profile.url, card: card, finish: finish };
       document.getElementById("permission")?.replaceChildren(card);
       card.querySelector("#permission-allow").focus();
     });
@@ -521,6 +547,7 @@ export class PageUi {
 
     if (plan && plan.status === "booked") {
       parts.push(PageUi.planCard(profile, plan, role));
+      parts.push(el("p", { class: "status", role: "status", text: PageUi.notice.plan || "" }));
       PageUi.mount("plan", parts);
       return;
     }
@@ -534,6 +561,7 @@ export class PageUi {
       const times = page.candidates(profile);
       if (!times.length) {
         parts.push(el("p", { class: "warn", text: "You two have no free time in common. Cancel and share different times." }));
+        parts.push(el("button", { type: "button", class: "quiet", text: "Cancel, no reason needed", onclick: () => App.page.cancelPlan(profile.id) }));
       } else if (!plan) {
         parts.push(el("p", { text: `Both free: ${times.map((time) => `${time.label} (${time.date})`).join(", ")}.` }));
         parts.push(el("button", { type: "button", class: "primary", id: "plan-date", text: "Ask the wingmen to plan the date", onclick: () => PageUi.askPlan(profile, times[0]) }));

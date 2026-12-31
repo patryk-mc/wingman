@@ -9,7 +9,7 @@
     "ALLOWED_MODELS": "alibaba/qwen3.8-flash",
     // OpenRouter lists this model as "qwen/...", not "alibaba/...".
     "UPSTREAM_MODEL": "qwen/qwen3.8-flash",
-    "MAX_TOKENS": "700",
+    "MAX_TOKENS": "1200",
     "MAX_BODY_BYTES": "120000",
     "DAILY_REQUEST_CAP": "4000",
     "PER_VISITOR_DAILY_CAP": "150",

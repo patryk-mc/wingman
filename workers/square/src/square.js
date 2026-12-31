@@ -13,7 +13,7 @@ const PREFS_MAX_AGE_MS = 7 * DAY_MS;
 const COUNTS_MAX_AGE_MS = 2 * DAY_MS;
 const MAX_BODY_BYTES = 20 * 1024;
 const MAX_LIVE_PROFILES = 100;
-const PUBLISHES_PER_DAY = 5;
+const PUBLISHES_PER_DAY = 20;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",

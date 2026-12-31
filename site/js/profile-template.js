@@ -38,10 +38,10 @@ export class ProfileTemplate {
    *
    * :param value: Anything a person or another site supplied.
    * :param max: The longest length to keep.
-   * :return: The cleaned text.
+   * :return: The cleaned text, or "" for anything but text or a number.
    */
   static cleanText(value, max) {
-    return String(value ?? "")
+    return (typeof value === "string" || typeof value === "number" ? String(value) : "")
       .replace(/[\u0000-\u001f\u007f]+/g, " ")
       .replace(/[<>{}`]/g, "")
       .replace(/\s+/g, " ")
@@ -64,7 +64,7 @@ export class ProfileTemplate {
     }
     const facts = source.facts && typeof source.facts === "object" ? source.facts : {};
     for (const [key, spec] of Object.entries(FACTS)) {
-      if (Object.hasOwn(spec.options, facts[key])) {
+      if (typeof facts[key] === "string" && Object.hasOwn(spec.options, facts[key])) {
         out.facts[key] = facts[key];
       }
     }
@@ -99,8 +99,10 @@ export class ProfileTemplate {
       const match = line.match(/^\W*(NAME|CITY|ABOUT|CARES|LOOKING)\W*:\s*(.*)$/i);
       if (match) {
         const key = labels[match[1].toUpperCase()];
-        const value = ProfileTemplate.cleanText(match[2], TEXT_FIELDS[key].max);
-        if (value && !/^ask me\.?$/i.test(value)) {
+        // Bold marks can sit around the label, the value or the whole line.
+        const plain = match[2].replace(/^[\s*_]+|[\s*_]+$/g, "");
+        const value = ProfileTemplate.cleanText(plain, TEXT_FIELDS[key].max);
+        if (value && !/^\W*ask me\W*$/i.test(value)) {
           found[key] = value;
         }
       }

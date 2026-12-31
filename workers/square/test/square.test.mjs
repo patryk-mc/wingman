@@ -260,9 +260,9 @@ test("preferences older than 7 days are hidden, then deleted by the daily job", 
   assert.equal(env.DB.rows("publish_counts").length, 0);
 });
 
-test("one IP can publish five profiles a day", async () => {
+test("one IP can publish twenty profiles a day", async () => {
   const attempt = (ip) => call("POST", "/profiles", { body: { fields: FIELDS, adult: true }, ip });
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 20; i += 1) {
     assert.equal((await attempt("192.0.2.1")).status, 201);
   }
   const refused = await attempt("192.0.2.1");

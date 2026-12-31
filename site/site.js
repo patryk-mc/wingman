@@ -1,6 +1,7 @@
 // Mounts the assistant inside the page, then draws the page. Load it with:
 //   <script type="module" src="site.js"></script>
 import { App } from "./js/app.js";
+import { DateNight } from "./js/date.js";
 import { PageUi } from "./js/ui.js";
 
 /**
@@ -48,6 +49,7 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      DateNight.protectChat(booted.engine);
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey
         ? "Assistant needs your AI provider key. Add it in AI model settings below."
@@ -141,12 +143,26 @@ export class AssistantMount {
   static async consent(info) {
     // defaultConsent() adds the card at once. The card has no role, and the stylesheet
     // hides the status line while it waits, so name the card and focus its title.
-    const answer = AssistantMount.defaultConsent(info);
+    const answer = AssistantMount.defaultConsent(AssistantMount.nameDate(info));
     AssistantMount.focusConsentCard();
     const decision = await answer;
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
     return decision;
+  }
+
+  /**
+   * Name the person on a card for the "date" link, which the runtime calls only "date".
+   *
+   * :param info: What the card shows.
+   * :return: The same details, with the selected profile's name when the card is for it.
+   */
+  static nameDate(info) {
+    const profile = App.page.selectedProfile();
+    if (info?.peerLabel !== "date" || !profile || new URL(profile.url).host !== info.peerOrigin) {
+      return info;
+    }
+    return { ...info, peerLabel: `${profile.name}'s wingman` };
   }
 
   /**

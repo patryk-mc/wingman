@@ -25,7 +25,7 @@ These are `vars` in `wrangler.jsonc`.
 | `UPSTREAM_URL` | `https://openrouter.ai/api/v1` | OpenAI-compatible provider |
 | `ALLOWED_MODELS` | `alibaba/qwen3.8-flash` | Model names the browser may send, separated by commas |
 | `UPSTREAM_MODEL` | `qwen/qwen3.8-flash` | If set, every call is sent with this model name. OpenRouter uses a different name for the model than the site does. Clear it to send the browser's name. |
-| `MAX_TOKENS` | `700` | `max_tokens` on every call |
+| `MAX_TOKENS` | `1200` | `max_tokens` on every call |
 | `MAX_BODY_BYTES` | `120000` | Largest request body |
 | `DAILY_REQUEST_CAP` | `4000` | Calls per UTC day, all visitors together |
 | `PER_VISITOR_DAILY_CAP` | `150` | Calls per UTC day for one IP address |

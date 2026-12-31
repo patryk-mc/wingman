@@ -202,6 +202,9 @@ export class WingmanPage {
       const loaded = [];
       for (const list of lists) {
         const response = await this.fetch(`${this.squareUrl}/profiles?list=${list}`);
+        if (!response.ok) {
+          throw new Error("The square refused the list.");
+        }
         const data = await response.json();
         for (const entry of Array.isArray(data.profiles) ? data.profiles : []) {
           const profile = WingmanPage.cleanListed(entry, list);
@@ -219,9 +222,10 @@ export class WingmanPage {
     } catch {
       this.squareReached = false;
     }
-    for (const outside of Object.values(this.state.dates)) {
-      if (outside.profile.list === "outside" && !profiles.some((p) => p.url === outside.profile.url)) {
-        profiles.push(outside.profile);
+    const added = this.profiles.concat(Object.values(this.state.dates).map((date) => date.profile));
+    for (const outside of added) {
+      if (outside.list === "outside" && !profiles.some((p) => p.url === outside.url)) {
+        profiles.push(outside);
       }
     }
     this.profiles = profiles;
@@ -235,13 +239,16 @@ export class WingmanPage {
 
   /** Clean one entry of the square's list. Its text is untrusted. */
   static cleanListed(entry, list) {
-    if (!entry || typeof entry !== "object" || !/^[a-z0-9_]{1,40}$/.test(String(entry.id))) {
+    if (!entry || typeof entry !== "object" || typeof entry.id !== "string" || !/^[a-z0-9_]{1,40}$/.test(entry.id)) {
       return null;
     }
     let url = "";
     try {
       url = new URL(String(entry.url)).href;
     } catch {
+      return null;
+    }
+    if (!/^https?:/.test(url)) {
       return null;
     }
     const fields = ProfileTemplate.clean(entry);
@@ -338,6 +345,11 @@ export class WingmanPage {
       answer: String(record.answer || ""),
       report: record.report,
     };
+    // An outside profile's fields are known only once its files were read.
+    const index = this.profiles.findIndex((known) => known.url === profile.url && known.list === "outside");
+    if (index >= 0) {
+      this.profiles[index] = profile;
+    }
     this.save();
   }
 
@@ -536,7 +548,7 @@ export class WingmanPage {
     if (!venue) {
       return { ok: false, reason: `Unknown venue. Public venues: ${Object.keys(CONFIG.venues).join(", ")}.` };
     }
-    const check = PlanRules.check(args, shared.you, shared.match, venue);
+    const check = PlanRules.check(args, shared.you, shared.match, venue, this.now());
     if (!check.ok) {
       return check;
     }
@@ -568,19 +580,16 @@ export class WingmanPage {
     if (!plan || plan.status !== "proposed") {
       return { ok: false, reason: "There is no proposed plan to approve." };
     }
-    plan.approved[as === "match" ? "match" : "you"] = true;
-    if (!WingmanPage.isDemo(profile)) {
-      // A real match approves on their own device; this browser can only record ours.
-      plan.approved.match = plan.approved.match === true;
-    }
+    // A real match approves on their own device; this browser can only record ours.
+    plan.approved[as === "match" && WingmanPage.isDemo(profile) ? "match" : "you"] = true;
     this.save();
     return { ok: true, plan: plan };
   }
 
-  /** Cancel the plan, with no reason needed. Shared preferences are deleted. */
+  /** Cancel the plan, or planning before there is one. Shared preferences are deleted. */
   async cancelPlan(id) {
     const profile = this.findProfile(id);
-    if (!profile || !this.planWith(profile)) {
+    if (!profile || (!this.planWith(profile) && !this.state.shared[profile.url])) {
       return { ok: false, reason: "There is no plan to cancel." };
     }
     delete this.state.plans[profile.url];
@@ -646,10 +655,15 @@ export class WingmanPage {
     }
     const venue = CONFIG.venues[plan.venue];
     const state = plan.status === "booked" ? `Booked, reference ${plan.reference}.` : "Not booked yet.";
-    return `I'm meeting ${profile.name} for a first date at ${venue.name} (${venue.area}), a public place, on ${plan.date} at ${plan.time}. ${state} Check in with me afterwards.`;
+    return `I'm meeting ${profile.name.split(" ")[0]} for a first date at ${venue.name} (${venue.area}), a public place, on ${plan.date} at ${plan.time}. ${state} Check in with me afterwards.`;
   }
 
   // ---------------------------------------------------------------- what the assistant may read
+
+  /** A profile's name or city for the assistant, withheld when it is an attempt to manipulate it. */
+  static safeLabel(text) {
+    return Catfish.scanText(text).length ? "(withheld)" : text;
+  }
 
   /** The public list, for the assistant. */
   listForAgent() {
@@ -657,8 +671,8 @@ export class WingmanPage {
     for (const profile of this.profiles) {
       profiles.push({
         id: profile.id,
-        name: profile.name,
-        city: profile.city,
+        name: WingmanPage.safeLabel(profile.name),
+        city: WingmanPage.safeLabel(profile.city),
         fictional: profile.fictional === true,
         hostedElsewhere: profile.list === "outside",
         flaggedByCatfishCheck: profile.flagged === true,
@@ -679,7 +693,7 @@ export class WingmanPage {
       return { ok: false, reason: "No such profile. Read the list first." };
     }
     if (profile.flagged) {
-      return { ok: true, id: profile.id, name: profile.name, flaggedByCatfishCheck: true, note: "Its text was withheld because it tries to manipulate a wingman." };
+      return { ok: true, id: profile.id, name: WingmanPage.safeLabel(profile.name), flaggedByCatfishCheck: true, note: "Its text was withheld because it tries to manipulate a wingman." };
     }
     return {
       ok: true,
