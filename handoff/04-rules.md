@@ -1,0 +1,59 @@
+# 4. Rules that must not be broken
+
+## The organisers' checker
+
+It opens the submitted address in a real browser, with no human, and must end in PASS. What that means for edits:
+
+- **The chat must be on the root page and usable as the page loads.** The checker never follows links and never clicks our own buttons. It finds the chat by the runtime's element ids (`#ns-input`, `#ns-send`, `#ns-key`, `#ns-apply`, `#ns-msgs`) and types into it. Don't rename, remove or hide these in a way that stops typing and clicking.
+- **"AI model settings" must stay reachable.** The checker types a key there.
+- **The "say yes" dialog must really open.** `send_yes` is marked as an action that can't be undone, and the checker confirms a real dialog appears and that answering "no" sends nothing.
+- **The consent card must appear before a partner site is contacted**, and declining must contact nothing.
+- **The published files must stay readable by other sites:** `agent-manifest.json`, `links.json`, the network file, with the CORS headers in `_headers`.
+- **A model request must contain the agents' instructions as written in the hocon.** Don't rewrite instructions at run time.
+- **The relay must never answer with an error status** for a valid request. It answers with the "add your own key" reply instead.
+
+Run the checker after any change that touches these (see [03-run-and-test.md](03-run-and-test.md)).
+
+## The organisers' runtime
+
+`site/runtime/` and `cafe/runtime/` must stay byte-identical to `agentic-web/skills/agentify-website/runtime/`. Check with:
+
+```sh
+diff -r site/runtime ../agentic-web/skills/agentify-website/runtime
+```
+
+To change how something from the runtime looks, use CSS, or wrap it from `site.js`. Never edit the runtime's files.
+
+## The promises the product makes
+
+Each of these is true in the code and covered by tests. Keep them true.
+
+1. **Dealbreakers never leave the browser.** They are in no AI request, no tool result, no request to the square, the café or a profile's host, and not in the "share with a friend" text.
+2. **A visitor's own AI key goes only to their provider.** Never to our relay, square or café.
+3. **Other people's text is untrusted.** Profile text and other agents' answers are always put on the page as text (`textContent`), never as HTML. They must never be able to make our agents call a tool.
+4. **Nothing is fetched from an outside profile's address before the visitor allows it**, and plain code checks the profile's files before its agent runs.
+5. **A report appears only if the date really happened.**
+6. **Only a profile's owner can change it, delete it or say yes from it.** A one-sided yes is never revealed to the other person.
+7. **The page loads nothing from other servers.** No CDN scripts, web fonts or remote images. This is our own rule: a visitor's browser should contact only the addresses the page names.
+8. **Honest wording.** No "safe", "verified", "perfect match" or scores. Fictional people and the café are labelled fictional. The text about what the server stores must match what `workers/square` actually stores.
+
+`site/tests/hostile.test.mjs` holds the tests that attack these. If a change breaks one, the change is wrong, not the test.
+
+## Code decides, the AI explains
+
+Any decision that matters is made by ordinary code: the dealbreaker check, the catfish check, whether a date happened, whether a plan is allowed. The AI writes and proposes. Don't move a decision into a prompt.
+
+## Secrets
+
+- The only secret is the AI provider key.
+- Locally it goes in `workers/relay/.dev.vars`, which git ignores. Deployed, it is set with `wrangler secret put PROVIDER_API_KEY`.
+- Never put a key in the repo, a page script, the manifest, a test or a commit message.
+
+## How to work in this repo
+
+- **Work on a branch and open a pull request.** Don't push to `main` directly. The repo is public, so pushing needs an invitation from Patryk as a collaborator.
+- **Before pushing:** all three test suites pass, and the checker passes if you touched the page, the chat, the agents or the manifest.
+- **Keep changes small and in the existing style:** plain JavaScript modules, no build step, no new dependencies, small classes with static methods, short doc comments.
+- **Changing an address?** Use `scripts/set-addresses.mjs`, never find-and-replace by hand, then rebuild the network files.
+- **Changing agent instructions?** Edit the `.hocon`, rebuild, run the tests and the checker. Instruction text is also checked for size: each agent's call must stay under 16,000 characters.
+- **Real people's profiles** are never shown in the judges' demo, and nobody is filmed or quoted without agreeing. Everyone publishing is 18 or over and uses a first name only.
