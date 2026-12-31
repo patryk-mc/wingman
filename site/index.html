@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wingman: your AI goes on the first date for you</title>
   <meta name="description" content="Tell your wingman who you're looking for. It meets other people's wingmen, tells you who's worth a coffee, and asks a café's agent for a table.">
-  <meta name="theme-color" content="#fff1ec">
+  <meta name="theme-color" content="#f6f1e8">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="agent-manifest" href="agent-manifest.json">
   <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
@@ -14,9 +14,11 @@
   <link rel="stylesheet" href="activity.css">
   <script type="module" src="site.js"></script>
 </head>
-<body data-view="start">
+<body data-view="start" data-ai="free">
   <a class="skip" href="#main">Skip to the page</a>
 
+  <!-- The runtime starts on this element, because the chat and the AI settings tab are both its. -->
+  <div id="wingman-app">
   <!-- The wingman. The chat is the organisers' runtime; js/drawer.js only moves it on a phone. -->
   <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
     <div class="drawer-head">
@@ -36,22 +38,8 @@
         <div data-ns-slot="agents"></div>
       </div>
       <div id="prompts" class="prompts" role="group" aria-label="Things to ask your wingman"></div>
-      <details id="ai-settings" data-ai="free">
-        <summary>AI model settings <span class="ai-now"></span></summary>
-        <div class="ai-options">
-          <div class="ai-option ai-free">
-            <h3>Free: this site pays (Cloudflare Workers AI)</h3>
-            <p>No key needed. Requests go through our relay to Cloudflare Workers AI, which runs an open model, up to a daily limit.</p>
-            <p class="ai-back small">To come back to this, choose your setup under “Saved setup”, press “Delete setup” in the advanced settings, then open this page in a new tab.</p>
-          </div>
-          <div class="ai-option ai-own">
-            <h3>Use your own key</h3>
-            <p>Your key goes straight from your browser to your AI provider, never to our servers. You pay them, on their terms.</p>
-            <div data-ns-slot="settings"></div>
-          </div>
-        </div>
-      </details>
     </div>
+    <a class="ai-row" href="#settings" data-view-link="settings"><span>AI model settings</span> <span class="ai-now"></span></a>
     <details class="assistant-note">
       <summary>What gets sent to the AI</summary>
       <p>Your messages, the public profiles your wingman reads and where your matches and plans stand. Your own profile too, so your wingman can compare, and on a date both wingmen's questions and answers. Never the dealbreakers you tick.</p>
@@ -105,6 +93,27 @@
         </div>
       </section>
 
+      <section id="settings" data-view-name="settings" aria-labelledby="settings-heading">
+        <h1 id="settings-heading" class="view-title">AI model settings</h1>
+        <p class="lede">Your wingman needs an AI model to think with. Use the free one, or bring your own key.</p>
+        <div class="ai-options">
+          <div class="ai-option ai-free">
+            <h2>Free: this site pays</h2>
+            <p>No key needed. Requests go through our relay to Cloudflare Workers AI, which runs an open model, up to a daily limit.</p>
+            <p class="ai-back small">To come back to this, choose your setup under “Saved setup”, press “Delete setup” in the advanced settings, then open this page in a new tab.</p>
+          </div>
+          <div class="ai-option ai-own">
+            <h2>Use your own key</h2>
+            <p>Your key goes straight from your browser to your AI provider, never to our servers. You pay them, on their terms.</p>
+            <!-- Open while this tab is on screen. When the runtime opens it, js/ui.js shows the tab. -->
+            <details id="ai-settings">
+              <summary>AI model settings</summary>
+              <div data-ns-slot="settings"></div>
+            </details>
+          </div>
+        </div>
+      </section>
+
       <section id="how" data-view-name="how" aria-labelledby="how-heading">
         <h1 id="how-heading" class="view-title">How it works, honestly</h1>
         <ul class="facts">
@@ -113,7 +122,7 @@
         <li><strong>Code decides, AI explains.</strong> Dealbreakers, free times, budget, opening hours and the safety rules are checked by code on this page.</li>
         <li><strong>Catfish check.</strong> Every other profile is treated as untrusted. Its files and its answers are scanned before your wingman reads them.</li>
         <li><strong>No report without a date.</strong> A report is shown only when the other wingman was really reached and answered.</li>
-        <li><strong>Which AI.</strong> The free option is Cloudflare Workers AI, which runs an open model, paid for by this site up to a daily limit. It gets profile text and the date's questions and answers, never your dealbreakers. You can <a href="#assistant">use your own key</a> instead.</li>
+        <li><strong>Which AI.</strong> The free option is Cloudflare Workers AI, which runs an open model, paid for by this site up to a daily limit. It gets profile text and the date's questions and answers, never your dealbreakers. You can <a href="#settings" data-view-link="settings">use your own key</a> instead.</li>
         <li><strong>Who is in the middle.</strong> No dating app owns your profile. Our small server does keep the public list, yes signals and plans, and an AI provider runs the model.</li>
         <li><strong>Open source.</strong> <a href="https://github.com/patryk-mc/wingman">github.com/patryk-mc/wingman</a></li>
         <li class="long"><strong>What our server stores:</strong> public profile text, yes signals (we can see a one-sided yes; the other person can't), the date preferences you chose to share with a real match, until the date is booked or cancelled or about seven days pass, and that match's plan, approvals and booking reference, for about seven days. To limit misuse it also counts, per scrambled (hashed) network address, profiles published, for about two days, and free AI calls, until the next day's first call. Never your dealbreakers.</li>
@@ -134,5 +143,6 @@
     <span class="dock-talk" aria-hidden="true">Talk</span>
   </button>
   <div id="drawer-scrim" class="scrim"></div>
+  </div>
 </body>
 </html>

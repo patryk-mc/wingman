@@ -24,8 +24,8 @@ const SAMPLE_ME = {
   facts: { smoking: "no", kids: "open", pets: "none", moving: "open", drinks: "social" },
 };
 
-/** The parts of the page. One is shown at a time. The first four are in the menu. */
-const VIEWS = { people: "People", date: "Date", plan: "Plan", you: "You", start: "", how: "" };
+/** The parts of the page. One is shown at a time. Those with a label are in the menu. */
+const VIEWS = { people: "People", date: "Date", plan: "Plan", you: "You", settings: "AI settings", start: "", how: "" };
 
 /** A dealbreaker for the sample profile, so the page can show what the check does. */
 const SAMPLE_DEALBREAKERS = ["smoker"];
@@ -138,7 +138,16 @@ export class PageUi {
       const link = event.target.closest?.("[data-view-link]");
       if (link) {
         event.preventDefault();
+        Drawer.tuck();
         PageUi.show(link.dataset.viewLink, true);
+      }
+    });
+    // The runtime opens its settings when a key or a model is missing. Show their tab then.
+    const settings = document.getElementById("ai-settings");
+    settings?.addEventListener("toggle", () => {
+      if (settings.open && PageUi.current !== "settings") {
+        Drawer.tuck();
+        PageUi.show("settings", true);
       }
     });
     globalThis.addEventListener("hashchange", () => {
@@ -269,6 +278,7 @@ export class PageUi {
       for (const part of document.querySelectorAll("[data-view-name]")) {
         part.hidden = part.dataset.viewName !== PageUi.current;
       }
+      document.getElementById("ai-settings").open = PageUi.current === "settings";
     }
     PageUi.mount("steps", Object.entries(VIEWS).filter(([, label]) => label).map(([id, label]) => el("button", {
       type: "button",
@@ -945,7 +955,7 @@ export class PageUi {
         el("p", { text: outcome.reason }),
         el("div", { class: "row" }, [
           el("button", { type: "button", text: "Try again", onclick: () => PageUi.goOnDate(profile) }),
-          outcome.noModel ? el("button", { type: "button", class: "quiet", text: "Use your own AI key", onclick: Drawer.openSettings }) : null,
+          outcome.noModel ? el("button", { type: "button", class: "quiet", text: "Use your own AI key", onclick: () => PageUi.show("settings", true) }) : null,
         ]),
         el("p", { class: "small", text: "Your wingman only reports when the other wingman was really reached and answered." }),
       ]));
@@ -1239,9 +1249,6 @@ export class PageUi {
     PageUi.render();
     if (PageUi.current === "date" && outcome.status === "done") {
       globalThis.scrollTo?.({ top: 0, behavior: "smooth" });
-    }
-    if (outcome.noModel) {
-      Drawer.openSettings();
     }
   }
 

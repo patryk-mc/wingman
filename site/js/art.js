@@ -6,23 +6,23 @@
 // Every shape below is a constant. A profile's id only picks from them, and no word of a
 // profile ever reaches the markup.
 
-const INK = "#3a1a2e";
+const INK = "#1c1714";
 
 /** How each made-up person looks: skin, its shade, hair, hair colour, top, backdrop, extras. */
 const LOOKS = {
-  maya: { skin: "#b9764b", shade: "#9c5d37", hair: "curls", tone: "#3a1f1a", top: "#ffc33d", back: "#ff9d8a", extra: ["hoops"] },
-  tomas: { skin: "#f0c29e", shade: "#d9a27a", hair: "short", tone: "#6b4128", top: "#2f8f6b", back: "#bfe6cf", extra: ["beard"] },
-  ines: { skin: "#f6d3b8", shade: "#e0b092", hair: "bob", tone: "#2b1d2b", top: "#8a5bd6", back: "#dccbfa", extra: ["glasses"] },
-  arjun: { skin: "#a96a42", shade: "#8c5231", hair: "quiff", tone: "#1f1518", top: "#ff7a3c", back: "#ffd59a", extra: ["stubble"] },
-  lena: { skin: "#fbdcc6", shade: "#e8b99b", hair: "bun", tone: "#e0a63f", top: "#3b7be0", back: "#bcdcff", extra: ["freckles"] },
-  sam: { skin: "#7a4a30", shade: "#613821", hair: "afro", tone: "#221619", top: "#e5406a", back: "#ffc2d0", extra: [] },
-  noor: { skin: "#d9a273", shade: "#bf8656", hair: "scarf", tone: "#1f8f96", top: "#17747a", back: "#b8ecec", extra: [] },
-  kai: { skin: "#f2c9a0", shade: "#d8a878", hair: "shag", tone: "#1d1a24", top: "#4a4f6a", back: "#ffe08a", extra: ["phones"] },
-  riley: { skin: "#f4c6a5", shade: "#dda37d", hair: "waves", tone: "#a8452a", top: "#d93a4e", back: "#ffd3c4", extra: ["freckles"] },
+  maya: { skin: "#b9764b", shade: "#9c5d37", hair: "curls", tone: "#3a1f1a", top: "#d9b56c", back: "#ead2cd", extra: ["hoops"] },
+  tomas: { skin: "#f0c29e", shade: "#d9a27a", hair: "short", tone: "#6b4128", top: "#2f5d46", back: "#cfdcd3", extra: ["beard"] },
+  ines: { skin: "#f6d3b8", shade: "#e0b092", hair: "bob", tone: "#2b1d2b", top: "#6d5273", back: "#dfd2dd", extra: ["glasses"] },
+  arjun: { skin: "#a96a42", shade: "#8c5231", hair: "quiff", tone: "#1f1518", top: "#a5613a", back: "#e6d0b9", extra: ["stubble"] },
+  lena: { skin: "#fbdcc6", shade: "#e8b99b", hair: "bun", tone: "#e0a63f", top: "#46647a", back: "#d3dbdf", extra: ["freckles"] },
+  sam: { skin: "#7a4a30", shade: "#613821", hair: "afro", tone: "#221619", top: "#96465a", back: "#dbd3c6", extra: [] },
+  noor: { skin: "#d9a273", shade: "#bf8656", hair: "scarf", tone: "#66774f", top: "#4f5f3c", back: "#dcdfca", extra: [] },
+  kai: { skin: "#f2c9a0", shade: "#d8a878", hair: "shag", tone: "#1d1a24", top: "#4b4f63", back: "#ebdcbd", extra: ["phones"] },
+  riley: { skin: "#f4c6a5", shade: "#dda37d", hair: "waves", tone: "#a8452a", top: "#7a1f2e", back: "#ead2cd", extra: ["freckles"] },
 };
 /** The looks a visitor can choose for themselves. */
 export const MY_LOOKS = ["riley", "sam", "ines", "arjun", "noor", "tomas", "lena", "kai", "maya"];
-const COLOURS = ["#2f8f6b", "#3b7be0", "#8a5bd6", "#c2477a", "#c96a1b", "#17747a"];
+const COLOURS = ["#2f5d46", "#46647a", "#6d5273", "#96465a", "#94692a", "#4f5f3c"];
 
 const HAIR = {
   curls: {
@@ -40,12 +40,12 @@ const HAIR = {
 };
 
 const EXTRA = {
-  hoops: () => `<g fill="none" stroke="#ffd86b" stroke-width="4"><circle cx="61" cy="116" r="7"/><circle cx="139" cy="116" r="7"/></g>`,
+  hoops: () => `<g fill="none" stroke="#d9b56c" stroke-width="4"><circle cx="61" cy="116" r="7"/><circle cx="139" cy="116" r="7"/></g>`,
   beard: (look) => `<path d="M62 98c2 32 18 44 38 44s36-12 38-44c-6 10-12 12-18 10-12-6-28-6-40 0-6 2-12 0-18-10z" fill="${look.tone}"/>`,
   stubble: (look) => `<path d="M63 102c3 27 18 37 37 37s34-10 37-37c-6 8-12 9-18 7-12-5-26-5-38 0-6 2-12 1-18-7z" fill="${look.tone}" opacity=".28"/>`,
   glasses: () => `<g fill="#ffffff40" stroke="${INK}" stroke-width="3.5"><circle cx="84" cy="94" r="13"/><circle cx="116" cy="94" r="13"/><path d="M97 93h6M71 92l-8-3M129 92l8-3" fill="none"/></g>`,
   freckles: (look) => `<g fill="${look.shade}">${[[74, 108], [80, 112], [86, 107], [114, 107], [120, 112], [126, 108]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7"/>`).join("")}</g>`,
-  phones: () => `<path d="M56 96c-6-74 94-74 88 0" fill="none" stroke="#e5406a" stroke-width="7"/><rect x="48" y="86" width="15" height="28" rx="7" fill="#e5406a"/><rect x="137" y="86" width="15" height="28" rx="7" fill="#e5406a"/>`,
+  phones: () => `<path d="M56 96c-6-74 94-74 88 0" fill="none" stroke="#96465a" stroke-width="7"/><rect x="48" y="86" width="15" height="28" rx="7" fill="#96465a"/><rect x="137" y="86" width="15" height="28" rx="7" fill="#96465a"/>`,
 };
 
 export class Art {
@@ -124,7 +124,7 @@ export class Art {
 
   /** What our own check flagged: someone who hides who they are. */
   static stranger() {
-    return Art.box("person-art", `<path d="M84 128h32v34H84z" fill="#a49ca7"/><path d="M22 206c2-36 30-48 78-48s76 12 78 48z" fill="#7d7480"/><path d="M61 92c0-28 16-42 39-42s39 14 39 42c0 32-17 50-39 50S61 124 61 92z" fill="#b9b1bb"/><path d="M34 66q66-20 132 0-10 12-22 10-44-9-88 0-12 2-22-10z" fill="#4e4653"/><path d="M62 62c2-30 14-34 38-34s36 4 38 34q-38-9-76 0z" fill="#5d5462"/><rect x="68" y="84" width="28" height="19" rx="9" fill="#2e2832"/><rect x="104" y="84" width="28" height="19" rx="9" fill="#2e2832"/><path d="M94 90h12" stroke="#2e2832" stroke-width="4"/><path d="M88 124q12-7 24 0" fill="none" stroke="#4e4653" stroke-width="4" stroke-linecap="round"/>`, "0 0 200 200", "--back:#dcd6de");
+    return Art.box("person-art", `<path d="M84 128h32v34H84z" fill="#a49ca7"/><path d="M22 206c2-36 30-48 78-48s76 12 78 48z" fill="#7d7480"/><path d="M61 92c0-28 16-42 39-42s39 14 39 42c0 32-17 50-39 50S61 124 61 92z" fill="#b9b1bb"/><path d="M34 66q66-20 132 0-10 12-22 10-44-9-88 0-12 2-22-10z" fill="#4e4653"/><path d="M62 62c2-30 14-34 38-34s36 4 38 34q-38-9-76 0z" fill="#5d5462"/><rect x="68" y="84" width="28" height="19" rx="9" fill="#2e2832"/><rect x="104" y="84" width="28" height="19" rx="9" fill="#2e2832"/><path d="M94 90h12" stroke="#2e2832" stroke-width="4"/><path d="M88 124q12-7 24 0" fill="none" stroke="#4e4653" stroke-width="4" stroke-linecap="round"/>`, "0 0 200 200", "--back:#e3dacd");
   }
 
   /** A wingman: a talking bubble with a face. more is drawn on top of it. */
@@ -136,18 +136,18 @@ export class Art {
 
   /** The visitor's own wingman wears a bow tie. */
   static mine() {
-    return Art.bubble("#e23b4e", `<path d="M66 92 48 83v18zM66 92l18-9v18z" fill="#ffc33d"/><circle cx="66" cy="92" r="5" fill="#f0a500"/>`);
+    return Art.bubble("#7a1f2e", `<path d="M66 92 48 83v18zM66 92l18-9v18z" fill="#d9b56c"/><circle cx="66" cy="92" r="5" fill="#b98f45"/>`);
   }
 
   /** The wingman of someone else, in their colour. */
   static buddy(profile) {
     const look = Object.hasOwn(LOOKS, profile.id) ? LOOKS[profile.id] : null;
-    return Art.bubble(profile.flagged ? "#7d7480" : look ? { "#ffc33d": "#c98600" }[look.top] || look.top : COLOURS[Art.number(profile.id) % COLOURS.length]);
+    return Art.bubble(profile.flagged ? "#7d7480" : look ? { "#d9b56c": "#94692a" }[look.top] || look.top : COLOURS[Art.number(profile.id) % COLOURS.length]);
   }
 
   /** The café's agent, with a cup. */
   static cafe() {
-    return Art.bubble("#2f6b52", `<path d="M84 78h24v13c0 7-5 11-12 11s-12-4-12-11z" fill="#ffc33d"/><path d="M108 82h3a5 5 0 0 1 0 10h-3" fill="none" stroke="#ffc33d" stroke-width="3.5"/>`);
+    return Art.bubble("#2f5d46", `<path d="M84 78h24v13c0 7-5 11-12 11s-12-4-12-11z" fill="#d9b56c"/><path d="M108 82h3a5 5 0 0 1 0 10h-3" fill="none" stroke="#d9b56c" stroke-width="3.5"/>`);
   }
 
   static disc(profile) {

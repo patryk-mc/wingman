@@ -55,20 +55,11 @@ export class Drawer {
         for (const node of record.addedNodes) {
           if (node.nodeType === 1 && (node.matches(WAITING) || node.querySelector(WAITING))) {
             Drawer.open();
-            document.getElementById("ai-settings").open = false; // the card needs the room
             Drawer.onCard?.(node);
           }
         }
       }
     }).observe(messages, { childList: true });
-  }
-
-  /** Open the drawer at the choice between the free AI and the visitor's own key. */
-  static openSettings() {
-    Drawer.open();
-    const settings = document.getElementById("ai-settings");
-    settings.open = true;
-    settings.querySelector(".ai-own").scrollIntoView({ block: "start" });
   }
 
   /** Bring the newest message into view, after the drawer has its final layout. */

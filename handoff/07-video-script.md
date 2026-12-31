@@ -46,7 +46,7 @@ Two lines depend on the final result:
 - [ ] The free AI allowance isn't used up. It resets at midnight UTC, and rehearsals use it too.
 - [ ] No real person's profile on screen. Real people are listed apart from the made-up ones, so keep that list out of the shot.
 - [ ] No other company's logo or name on screen. Hide bookmarks, extensions, other tabs and the taskbar, and turn on do not disturb. Check the text editor and any code page too.
-- [ ] Never open "AI model settings" while recording. It names AI providers and may hold a key.
+- [ ] Never open the "AI settings" tab while recording. It names AI providers and may hold a key.
 - [ ] Window at 1920 by 1080, browser zoom 125% or more, cursor easy to see.
 
 ## Recording and editing

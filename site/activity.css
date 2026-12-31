@@ -29,10 +29,10 @@
 .activity .activity-row + .activity-row { border-top: 1px solid var(--line, #c9d9e6); }
 
 /* The edge repeats what the state says in words. The red and yellow are too light for text. */
-.activity .activity-row[data-state="running"] { border-left-color: var(--sun, #ffc13d); }
+.activity .activity-row[data-state="running"] { border-left-color: var(--field, #8c8073); }
 .activity .activity-row[data-state="done"] { border-left-color: var(--leaf, #1f7a5c); }
 .activity .activity-row[data-state="failed"] { border-left-color: var(--robin, #e8472b); }
-.activity .activity-row[data-tone="check"] { border-left-color: var(--sun, #ffc13d); }
+.activity .activity-row[data-tone="check"] { border-left-color: var(--field, #8c8073); }
 
 .activity .activity-time,
 .activity .activity-host { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 0.75rem; color: var(--soft, #51657d); }

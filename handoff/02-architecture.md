@@ -56,7 +56,7 @@ All of this is in `site/js/date.js`.
 ## The AI model
 
 - **Free option, the default:** the browser sends requests to the relay with no key. The relay adds our Cloudflare token and forwards them to Workers AI. When the daily allowance runs out, or Cloudflare refuses, the relay answers with a normal reply asking the visitor to use their own key. It never answers with an error status, because the organisers' checker reads that as "site down".
-- **Own key:** the visitor pastes a key in "AI model settings". It goes from their browser straight to their provider and never reaches our servers.
+- **Own key:** the visitor pastes a key in the "AI settings" tab. It goes from their browser straight to their provider and never reaches our servers.
 - Settings are in `workers/relay/wrangler.jsonc`: provider address, model name, reply length, daily limits.
 
 ## File map

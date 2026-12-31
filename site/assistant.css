@@ -4,23 +4,23 @@
    names it in aria-controls. */
 
 .assistant {
-  --raise: #ffffff; --raise-2: #ffe9e3; --ivory: var(--ink); --line: #f1d5cd;
+  --raise: var(--card); --raise-2: var(--sky); --ivory: var(--ink);
   --blush: var(--robin-deep); --rose: var(--robin); --rose-deep: var(--robin-deep);
   position: fixed; z-index: 60; left: 0; right: 0; bottom: 0;
   display: flex; flex-direction: column; height: 90vh; height: 90dvh;
-  border-radius: 20px 20px 0 0; background: #fff; color: var(--ink);
+  border-radius: 20px 20px 0 0; background: var(--card); color: var(--ink);
   visibility: hidden; transform: translateY(100%); transition: transform 0.3s var(--ease), visibility 0.3s;
 }
 body[data-drawer="open"] .assistant { visibility: visible; transform: none; }
-.scrim { position: fixed; inset: 0; z-index: 50; background: #3a1a2e80; opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }
+.scrim { position: fixed; inset: 0; z-index: 50; background: #1c171480; opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }
 
 /* The bar on a phone. */
 .launcher {
   position: fixed; z-index: 40; left: 10px; right: 10px; bottom: 10px;
   justify-content: flex-start; gap: 12px; min-height: 68px; padding: 8px 14px 8px 12px; border-radius: 24px;
-  background: #fff; color: var(--ink); text-align: left; box-shadow: 0 6px 26px #3a1a2e40;
+  background: var(--card); color: var(--ink); text-align: left; box-shadow: 0 6px 26px #1c171440;
 }
-.launcher:hover { background: #ffe9e3; }
+.launcher:hover { background: var(--sky); }
 .dock-text { display: grid; flex: 1; min-width: 0; line-height: 1.25; }
 .dock-text > span { overflow: hidden; font-size: 0.92rem; font-weight: 500; color: var(--soft); white-space: nowrap; text-overflow: ellipsis; }
 .dock-talk { padding: 9px 15px; border-radius: 999px; background: var(--sun); color: var(--ink); font-size: 0.95rem; }
@@ -34,12 +34,12 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
   body[data-drawer="open"] .scrim { opacity: 1; visibility: visible; }
 }
 @media (min-width: 1000px) {
-  .assistant { top: 0; right: auto; width: var(--panel); box-shadow: 0 0 40px #3a1a2e1a; height: auto; border-radius: 0; visibility: visible; transform: none; transition: none; }
+  .assistant { top: 0; right: auto; width: var(--panel); box-shadow: 0 0 40px #1c17141a; height: auto; border-radius: 0; visibility: visible; transform: none; transition: none; }
   .launcher, .scrim, .drawer-close, .drawer-line { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) { .assistant, .scrim { transition: none; } }
 
-.drawer-head { display: flex; align-items: center; gap: 14px; padding: 16px 14px 14px 18px; background: #ffe9e3; }
+.drawer-head { display: flex; align-items: center; gap: 14px; padding: 16px 14px 14px 18px; background: var(--sky); }
 .drawer-head .face { width: 84px; height: 84px; }
 .drawer-title { flex: 1; min-width: 0; padding-right: 88px; }
 .drawer-head h2 { font-size: 1.45rem; }
@@ -48,13 +48,13 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
 .drawer-close { position: relative; width: 44px; min-height: 44px; padding: 0; background: transparent; }
 .drawer-close::before, .drawer-close::after { content: ""; position: absolute; width: 20px; height: 2px; background: var(--ivory); transform: rotate(45deg); }
 .drawer-close::after { transform: rotate(-45deg); }
-.drawer-line { padding: 14px 14px 12px; background: #ffe9e3; }
+.drawer-line { padding: 14px 14px 12px; background: var(--sky); }
 .drawer-line .spot .art { width: 46px; height: 46px; }
 .drawer-line .link { margin-top: 21px; }
 .drawer-line:empty, .prompts:empty { display: none; }
 .drawer-line .spot-name { font-size: 0.8rem; }
 .drawer-line .said { margin-top: 2px; font: 500 0.92rem/1.35 var(--text); }
-#assistant-status { padding: 12px 18px; background: #ffe9e3; font-size: 0.95rem; }
+#assistant-status { padding: 12px 18px; background: var(--sky); font-size: 0.95rem; }
 #assistant-status[data-state="ok"] { display: none; }
 .assistant-note { padding: 0 18px 6px; font-size: 0.9rem; color: var(--soft); }
 .assistant-note summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
@@ -68,20 +68,20 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
 
 /* The runtime reads these variables for its chat and settings. White text sits on
    --ns-primary and --ns-accent, so both have at least 4.5:1 contrast with white. */
-#agent-app {
+#wingman-app {
   --ns-font: var(--text);
-  --ns-bg: var(--raise);
-  --ns-fg: var(--ivory);
+  --ns-bg: var(--card);
+  --ns-fg: var(--ink);
   /* The manifest's theme colour is set on the element itself, so this needs !important. */
-  --ns-primary: var(--rose) !important;
-  --ns-accent: var(--rose-deep);
-  --ns-border: #f1d5cd;
-  --ns-panelbg: var(--raise);
-  --ns-msgbg: var(--raise-2);
+  --ns-primary: var(--robin) !important;
+  --ns-accent: var(--robin-deep);
+  --ns-border: var(--line);
+  --ns-panelbg: var(--card);
+  --ns-msgbg: var(--sky);
   --ns-muted: var(--soft);
-  --ns-user-bg: var(--rose);
-  flex: 1; display: flex; flex-direction: column; min-height: 0;
+  --ns-user-bg: var(--robin);
 }
+#agent-app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .assistant-panels { flex: 1; min-height: 176px; }
 #agent-app [data-ns-slot="chat"] { height: 100%; }
 #agent-app .ns-chat { min-height: 0; border: 0; border-radius: 0; background: var(--ns-bg); }
@@ -103,14 +103,14 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
 
 #agent-app button { margin: 0; min-height: 44px; padding: 8px 18px; border-radius: 999px; font-family: var(--text); font-size: 0.97rem; font-weight: 600; }
 #agent-app .ns-inputbar { flex-wrap: nowrap; padding: 12px 16px; border-top: 0; }
-#agent-app .ns-inputbar input { flex: 1; min-height: 50px; padding: 10px 18px; border: 1px solid var(--field); border-radius: 12px; background: #ffffff; color: var(--ivory); font: 16px var(--text); }
+#agent-app .ns-inputbar input { flex: 1; min-height: 50px; padding: 10px 18px; border: 1px solid var(--field); border-radius: 12px; background: #fff; color: var(--ivory); font: 16px var(--text); }
 #agent-app .ns-send { min-height: 50px; }
 /* "New chat" sits in the drawer's header, out of the way of Send. */
 #ns-newchat { position: absolute; top: 20px; right: 62px; border-color: transparent !important; background: transparent; color: var(--soft) !important; font-weight: 500; }
-#ns-newchat:hover { background: #3a1a2e0f !important; }
+#ns-newchat:hover { background: #1c17140f !important; }
 
 /* Cards that wait for an answer: contacting another site, opening the café's window. */
-#agent-app .ns-msg.ns-consent { display: grid; gap: 12px; width: 100%; max-width: 100%; padding: 20px; border: 2px solid var(--sun); border-radius: 22px; background: #fffaf0; color: var(--ink); white-space: normal; }
+#agent-app .ns-msg.ns-consent { display: grid; gap: 12px; width: 100%; max-width: 100%; padding: 20px; border: 2px solid var(--sun); border-radius: 22px; background: #fbf5e8; color: var(--ink); white-space: normal; }
 #agent-app .ns-consent :focus-visible { outline-color: var(--ink); }
 #agent-app .ns-consent > * { margin: 0; }
 #agent-app .ns-consent-title { font: 700 1.35rem/1.15 var(--display); letter-spacing: -0.02em; text-wrap: balance; }
@@ -129,50 +129,54 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
 
 /* Chat forms. Site-wide form rules often stretch the runtime's own controls. */
 #agent-app :is(.ns-widget, .ns-linker) { border: 1px solid var(--ns-border); border-radius: 18px; background: var(--raise-2); color: var(--ivory); }
-#agent-app :is(.ns-widget, .ns-linker) :is(input, select, textarea) { background: #ffffff; color: var(--ivory); }
+#agent-app :is(.ns-widget, .ns-linker) :is(input, select, textarea) { background: #fff; color: var(--ivory); }
 #agent-app input[type="checkbox"], #agent-app input[type="radio"] { width: auto; min-height: 0; }
 #agent-app .ns-w-label { font-family: inherit; }
 #agent-app .ns-w-toggle { font-size: 0.92rem; }
 #agent-app label > span { display: inline; margin: 0; font-size: inherit; font-weight: inherit; }
 #agent-app .ns-w-choice { background: var(--raise); color: var(--ns-fg); border-radius: 14px; }
-#agent-app .ns-w-choice:hover:not(:disabled) { background: #ffffff; }
+#agent-app .ns-w-choice:hover:not(:disabled) { background: #fff; }
 #agent-app .ns-w-cmeta { color: var(--blush); }
 
-/* AI model settings. */
-#agent-app .ns-settings { flex: 0 1 auto; min-height: 50px; overflow: auto; border-top: 1px solid var(--line); font-size: 0.92rem; overscroll-behavior: contain; }
-/* While the settings are open they need the room of the line above the chat. */
-.assistant:has(.ns-settings[open]) .drawer-line { display: none; }
-#agent-app .ns-settings[open] { max-height: 62%; }
-#agent-app .ns-settings > summary { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 20px; background: var(--raise); color: var(--ivory); font-weight: 500; }
-.ai-now { color: var(--blush); font-size: 0.88rem; }
+/* Which AI is in use, as a link under the chat. */
+.ai-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 18px; border-top: 1px solid var(--line); color: var(--ink); font-size: 0.95rem; font-weight: 500; text-decoration: none; }
+.ai-row:hover > :first-child { text-decoration: underline; text-underline-offset: 4px; }
+.ai-now { color: var(--robin); font-size: 0.9rem; }
 .ai-now::before { content: "Free"; }
 [data-ai="own"] .ai-now::before { content: "Your own key"; }
 [data-ai="key"] .ai-now::before { content: "Needs a key"; }
-/* The two ways to pay for the AI. The one in use has the bright edge. */
-.ai-options { display: grid; gap: 12px; padding: 4px 16px 18px; }
-.ai-option { scroll-margin-top: 58px; display: grid; gap: 6px; padding: 18px; border-radius: 16px; box-shadow: inset 0 0 0 1px #f1d5cd; }
-.ai-option h3 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; font: 600 1rem/1.35 var(--text); letter-spacing: 0; }
-.ai-option > p { color: var(--soft); }
-[data-ai="free"] .ai-free, [data-ai="own"] .ai-own { box-shadow: inset 0 0 0 1.5px var(--blush); }
-[data-ai="free"] .ai-free h3::after, [data-ai="own"] .ai-own h3::after { content: "In use"; padding: 3px 10px; border-radius: 999px; background: var(--blush); color: var(--ink); font: 600 0.76rem var(--text); }
+
+/* The AI settings tab: the two ways to pay for the AI. The one in use has the dark edge. */
+.ai-options { display: grid; align-items: start; gap: 16px; }
+.ai-option { display: grid; gap: 12px; padding: 24px 20px; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.ai-option h2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.ai-option > p { max-width: 38em; color: var(--soft); }
+[data-ai="free"] .ai-free, [data-ai="own"] .ai-own { box-shadow: inset 0 0 0 2px var(--robin); }
+[data-ai="free"] .ai-free h2::after, [data-ai="own"] .ai-own h2::after { content: "In use"; padding: 4px 12px; border-radius: 999px; background: var(--sun); font: 600 0.85rem var(--text); letter-spacing: 0; }
 .ai-back { display: none; }
 [data-ai="own"] .ai-back { display: block; }
+#ai-settings { border: 0; font-size: 1rem; }
+#ai-settings > summary { display: none; } /* always open while the tab is on screen */
 /* The runtime names the model the site's file asks for. The relay answers with Workers AI, as
    the free option says, so the runtime's line shows only for a visitor's own key. */
 [data-ai="free"] #ns-in-use { display: none; }
-#agent-app .ns-settings-advanced > summary { min-height: 44px; display: flex; align-items: center; }
-#agent-app .ns-settings-body { gap: 12px; padding: 8px 0 0; }
-#agent-app .ns-settings-body label { gap: 6px; color: var(--ivory); font-weight: 500; }
-#agent-app .ns-settings-body input, #agent-app .ns-settings-body select { min-height: 46px; padding: 9px 14px; border: 1px solid var(--field); border-radius: 12px; background-color: #ffffff; color: var(--ivory); font: 16px var(--text); }
-#agent-app .ns-settings-body :is(button.ghost, button[id^="ns-connect"]) { border: 1px solid var(--field); background: transparent; color: var(--ivory); }
-#agent-app .ns-hint { font-size: 0.84rem; }
-#agent-app .ns-key-providers a { display: inline-block; min-height: 44px; border: 1px solid #f1d5cd; border-radius: 12px; background: var(--raise-2); color: var(--ivory); }
-#agent-app .ns-key-providers small { font-size: 0.76rem; }
+#settings .ns-settings-body { gap: 16px; padding: 4px 0 0; }
+#settings .ns-settings-body label { gap: 6px; color: var(--ink); font-weight: 600; }
+#settings label > span { display: inline; margin: 0; font-size: inherit; }
+#settings .ns-settings-body :is(input, select) { min-height: 50px; padding: 10px 14px; border: 1.5px solid var(--field); border-radius: 10px; background-color: #fff; color: var(--ink); font: 16px var(--text); }
+#settings button { min-height: 46px; padding: 10px 20px; border-radius: 999px; font: 600 1rem/1.2 var(--text); }
+#settings :is(button.ghost, button[id^="ns-connect"]) { border: 1.5px solid var(--field); background: transparent; color: var(--ink); }
+#settings .ns-settings-advanced > summary { display: flex; align-items: center; min-height: 48px; color: var(--ink); font-weight: 600; }
+#settings .ns-settings-advanced-body { gap: 14px; }
+#settings .ns-hint { font-size: 0.9rem; }
+#settings .ns-key-providers a { display: inline-block; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--sky); color: var(--ink); }
+#settings .ns-key-providers small { font-size: 0.8rem; }
+@media (min-width: 1240px) { .ai-options { grid-template-columns: 1fr 1.5fr; } .ai-option { padding: 30px; } }
 
 /* Confirmation dialogs. site.js and the runtime add them to <body>. */
 body > dialog { max-width: 500px; width: calc(100% - 32px); max-height: 85vh; overflow: auto; padding: 30px 26px; border: 0; border-radius: 22px; background: var(--paper); color: var(--ink); font: 1rem/1.55 var(--text); box-shadow: 0 30px 80px #000b; }
 body > dialog :focus-visible { outline-color: var(--ink); }
-body > dialog::backdrop { background: #3a1a2e99; }
+body > dialog::backdrop { background: #1c171499; }
 body > dialog h2 { margin: 0 0 12px; font-size: 1.8rem; }
 body > dialog h2:focus { outline: none; }
 body > dialog button { margin: 6px 8px 4px 0; }

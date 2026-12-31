@@ -43,7 +43,7 @@ export class AssistantMount {
     try {
       // Load the runtime here, so a missing or broken runtime is reported too.
       const { boot } = await import("./runtime/index.js");
-      const booted = await boot("#agent-app", {
+      const booted = await boot("#wingman-app", {
         originUrl: siteBase,
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
       });
@@ -58,11 +58,11 @@ export class AssistantMount {
       PageUi.watchTurn();
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey
-        ? "Assistant needs your AI provider key. Add it in AI model settings below."
+        ? "Assistant needs your AI provider key. Add it in the AI settings tab."
         : "Assistant connected to this page.";
       // The stylesheet hides the line once it has nothing left to say.
       status.dataset.state = needsKey ? "key" : "ok";
-      document.querySelector("#ai-settings").dataset.ai = needsKey ? "key" : booted.engine.publisherFundedLLM ? "free" : "own";
+      document.body.dataset.ai = needsKey ? "key" : booted.engine.publisherFundedLLM ? "free" : "own";
       if (!needsKey) {
         AssistantMount.greet();
       }
@@ -94,7 +94,10 @@ export class AssistantMount {
       const { kind, phase, status, peerOrigin, respModel } = event.detail;
       // The relay's note that the free AI could not answer points to the visitor's own key.
       if (kind === "model_call" && phase === "end" && respModel === RELAY_NOTE_MODEL) {
-        Drawer.openSettings();
+        // On a phone the chat covers the page, and its own link to the settings is in view.
+        if (Drawer.isPinned()) {
+          PageUi.show("settings");
+        }
         Drawer.showNewest();
       }
       if (kind === "remote_call" && phase === "start") {
