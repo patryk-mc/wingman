@@ -1,7 +1,9 @@
 // Mounts the assistant inside the page, then draws the page. Load it with:
 //   <script type="module" src="site.js"></script>
 import { App } from "./js/app.js";
-import { DateNight } from "./js/date.js";
+import { CONFIG } from "./js/config.js";
+import { DateNight, RELAY_NOTE_MODEL } from "./js/date.js";
+import { Drawer } from "./js/drawer.js";
 import { PageUi } from "./js/ui.js";
 
 /**
@@ -50,10 +52,14 @@ export class AssistantMount {
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
       DateNight.protectChat(booted.engine);
+      AssistantMount.follow(booted.trace);
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey
         ? "Assistant needs your AI provider key. Add it in AI model settings below."
         : "Assistant connected to this page.";
+      // The stylesheet hides the line once it has nothing left to say.
+      status.dataset.state = needsKey ? "key" : "ok";
+      document.querySelector("#ai-settings").dataset.ai = needsKey ? "key" : booted.engine.publisherFundedLLM ? "free" : "own";
       if (!needsKey) {
         AssistantMount.greet();
       }
@@ -64,6 +70,43 @@ export class AssistantMount {
       console.error("Assistant startup failed", error);
       return null;
     }
+  }
+
+  /**
+   * Open the drawer for each card that waits in the chat, and show on the page's wires
+   * when the chat's agents really talk to another site's agent.
+   *
+   * :param trace: The runtime's trace bus.
+   */
+  static follow(trace) {
+    Drawer.onCard = (card) => {
+      if (card.matches(".ns-action-window")) {
+        PageUi.setContact("window", true);
+      }
+      AssistantMount.focusConsentCard();
+      Drawer.showNewest();
+    };
+    Drawer.watchCards();
+    trace.addEventListener("event", (event) => {
+      const { kind, phase, status, peerOrigin, respModel } = event.detail;
+      // The relay's note that the free AI could not answer points to the visitor's own key.
+      if (kind === "model_call" && phase === "end" && respModel === RELAY_NOTE_MODEL) {
+        Drawer.openSettings();
+        Drawer.showNewest();
+      }
+      if (kind === "remote_call" && phase === "start") {
+        PageUi.setContact("ask", AssistantMount.isVenueHost(peerOrigin));
+      } else if ((kind === "remote_call" || kind === "remote_fetch") && phase === "end" && status === "error") {
+        PageUi.setContact("failed", AssistantMount.isVenueHost(peerOrigin));
+      } else if (kind === "remote_call" && phase === "end") {
+        PageUi.setContact("done", AssistantMount.isVenueHost(peerOrigin));
+      }
+    });
+  }
+
+  /** True when a host is one of our public venues, such as the café. */
+  static isVenueHost(host) {
+    return Object.values(CONFIG.venues).some((venue) => new URL(venue.page).host === host);
   }
 
   /**
@@ -145,7 +188,12 @@ export class AssistantMount {
     // hides the status line while it waits, so name the card and focus its title.
     const answer = AssistantMount.defaultConsent(AssistantMount.nameDate(info));
     AssistantMount.focusConsentCard();
+    const venue = AssistantMount.isVenueHost(info?.peerOrigin);
+    PageUi.setContact("wait", venue);
     const decision = await answer;
+    if (decision === "decline") {
+      PageUi.setContact("declined", venue);
+    }
     // Answering the card removes its buttons, so focus may fall to the page body.
     AssistantMount.keepFocusInChat();
     return decision;
@@ -319,6 +367,7 @@ export class AssistantMount {
 // Boot only in a browser. Node tests import this file to check the dialog's words.
 if (typeof window !== "undefined") {
   // Draw the page first, so it works even if the assistant fails to load.
+  Drawer.start();
   PageUi.start();
   await AssistantMount.start();
   PageUi.render();

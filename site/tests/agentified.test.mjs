@@ -646,7 +646,7 @@ class AgentifiedSiteTest {
     assert.deepEqual(plan, receipt.result.plan);
     assert.deepEqual([plan.date, plan.time, plan.pricePerPerson, plan.status], ["2026-11-14", "15:00", 9, "proposed"]);
     const shown = JSON.stringify(after.page.plan);
-    for (const words of ["2026-11-14 at 15:00", "Juniper Café, Old town", "9 per person", "Approved by you: not yet"]) {
+    for (const words of ["Saturday 14 November", "15:00", "Juniper Café, Old town", "€9 per person", "You: not yet"]) {
       assert.ok(shown.includes(words), `The page does not show "${words}".`);
     }
     await assert.rejects(dispatchToolCall(ctx, entry, {
@@ -713,7 +713,7 @@ class AgentifiedSiteTest {
     assert.deepEqual(AgentifiedSiteTest.focusedIds(), []);
     const after = await AgentifiedSiteTest.readState(registry);
     assert.deepEqual(after.record.shared, {});
-    assert.ok(JSON.stringify(after.page.plan).includes("Booking reference: JUN-AB12"));
+    assert.ok(JSON.stringify(after.page.plan).includes("JUN-AB12"));
   }
 
   /**
@@ -1088,7 +1088,7 @@ class AgentifiedSiteTest {
     await new Promise(setImmediate);
     const byButton = await AgentifiedSiteTest.readState(registry);
     assert.deepEqual(byButton.record.yes, byAgent.record.yes);
-    assert.ok(JSON.stringify(byButton.page.date).includes("You said yes. Tomas is told nothing unless they say yes too."));
+    assert.ok(JSON.stringify(byButton.page.date).includes("Tomas is told nothing unless they say yes too."));
   }
 
   /**

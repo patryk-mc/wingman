@@ -21,7 +21,7 @@ const MAX_FILE_BYTES = 100_000;
 /** How long one profile file may take, so a silent host can't hold the page. */
 const FILE_TIMEOUT_MS = 15_000;
 // The model name the relay puts on the note it sends when no model could answer.
-const RELAY_NOTE_MODEL = "wingman-relay";
+export const RELAY_NOTE_MODEL = "wingman-relay";
 const WITHHELD = "The other wingman's answer was withheld by the catfish check because it tried to manipulate you. Treat this date as failed.";
 
 export class DateNight {
@@ -173,13 +173,17 @@ export class DateNight {
    * Go on one date.
    *
    * :param profile: The profile to meet, from the page's list.
-   * :param hooks: {askPermission(profile) -> Promise<boolean>, onStage(text), makeEngine()}.
+   * :param hooks: {askPermission(profile) -> Promise<boolean>, onStage(text, phase),
+   *   onExchange({request, answer}), makeEngine()}. phase is "permission", "connect",
+   *   "check", "ask", "answer" or "report". onExchange gives the words so far, the answer
+   *   only after it passed the catfish check.
    *   makeEngine is for tests; the browser builds a fresh runtime engine.
    * :return: {status, ...}. status is one of:
    *   "needs_profile"  the visitor has no profile yet (reason);
    *   "flagged"        the catfish check stopped it (findings, where);
    *   "declined"       the visitor did not allow contact;
-   *   "no_date"        the profile's agent was never reached or did not answer (reason);
+   *   "no_date"        the profile's agent was never reached or did not answer (reason).
+   *                    noModel is true when the site's free AI gave no answer;
    *   "done"           a real date happened (request, answer, report, dealbreakers).
    */
   static async run(profile, hooks) {
@@ -193,29 +197,43 @@ export class DateNight {
     if (profile.flagged) {
       return { status: "flagged", where: "profile", findings: Catfish.scanFields(profile) };
     }
-    hooks.onStage?.("Waiting for your permission…");
+    hooks.onStage?.("Waiting for your permission…", "permission");
     if (!(await hooks.askPermission(profile))) {
       return { status: "declined" };
     }
 
-    const capture = { request: "", answer: "", flagged: null, where: "", fields: null, called: false };
+    const capture = {
+      request: "", answer: "", flagged: null, where: "", fields: null, called: false,
+      onRequest: (request) => {
+        hooks.onExchange?.({ request: request, answer: "" });
+        hooks.onStage?.(`${profile.name}'s wingman is answering…`, "answer");
+      },
+      onAnswer: (answer) => {
+        hooks.onExchange?.({ request: capture.request, answer: answer });
+        hooks.onStage?.("Your wingman is writing the report…", "report");
+      },
+    };
     const engine = await (hooks.makeEngine ? hooks.makeEngine() : DateNight.makeEngine());
     DateNight.guard(engine, profile, capture, hooks);
     engine.resetHistory();
     engine.top.network.setLink("date", profile.url);
 
-    hooks.onStage?.(`Your wingman is meeting ${profile.name}'s wingman…`);
+    hooks.onStage?.(`Your wingman is meeting ${profile.name}'s wingman…`, "connect");
     let text = "";
     try {
       const result = await engine.runTurn(DateNight.prompt(me, profile));
       text = String(result?.text ?? "");
     } catch (error) {
       if (!capture.flagged) {
-        return { status: "no_date", reason: DateNight.friendly(error) };
+        const noModel = engine.trace?.events?.some((event) => event.respModel === RELAY_NOTE_MODEL);
+        return { status: "no_date", reason: DateNight.friendly(error), ...(noModel && { noModel: true }) };
       }
     }
     if (capture.flagged) {
       return { status: "flagged", where: capture.where, findings: capture.flagged };
+    }
+    if (engine.trace?.events?.some((event) => event.respModel === RELAY_NOTE_MODEL)) {
+      return { status: "no_date", reason: "The free AI could not answer. Today's free allowance may be used up.", noModel: true };
     }
     // Proof the date happened: the profile's agent was called and gave an answer.
     // A report without that is an invention, and is thrown away.
@@ -283,9 +301,9 @@ export class DateNight {
       if (String(ref).replace(/\/+$/, "") !== profile.url) {
         throw new Error("Only the profile you approved may be contacted on this date.");
       }
-      hooks.onStage?.("Running the catfish check on their profile…");
+      hooks.onStage?.("Running the catfish check on their profile…", "check");
       const session = await DateNight.openChecked(profile.url, () => resolveRemote(ref, ...rest), capture, hooks.fetch);
-      hooks.onStage?.(`Your wingman is asking ${profile.name}'s wingman its questions…`);
+      hooks.onStage?.(`Your wingman is asking ${profile.name}'s wingman its questions…`, "ask");
       return session;
     };
   }
@@ -377,6 +395,7 @@ export class DateNight {
     const wrapped = Object.create(session);
     wrapped.invoke = async (request, options) => {
       capture.request = String(request?.user_message?.text ?? "");
+      capture.onRequest?.(capture.request);
       const events = session.engine?.trace?.events;
       const from = events?.length ?? 0;
       const output = await session.invoke(request, options);
@@ -393,6 +412,7 @@ export class DateNight {
         return { result: { text: WITHHELD }, slyData: {} };
       }
       capture.answer = answer;
+      capture.onAnswer?.(answer);
       // Only the words come back. A profile's forms or private data never do.
       return { result: { text: answer }, slyData: {} };
     };

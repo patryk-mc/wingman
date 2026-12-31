@@ -22,9 +22,38 @@
     </header>
     <main>
       <section class="intro">
-        <h1>Coffee, cake and a table for two</h1>
-        <p>A small café in the fictional Old town.</p>
-        <p><strong>Open:</strong> <span id="hours">Every day, 09:00 to 20:00</span></p>
+        <div>
+          <h1>Coffee, cake and a table for two</h1>
+          <p>A small café in the fictional Old town.</p>
+          <p class="hours"><strong>Open</strong> <span id="hours">Every day, 09:00 to 20:00</span></p>
+          <a class="button" href="#book">Book a table</a>
+        </div>
+        <svg class="shop" viewBox="0 0 420 330" aria-hidden="true" focusable="false">
+          <path fill="#1f3b33" d="M20 40h380v282H20z"/>
+          <path fill="#dfe9e2" d="M44 128h216v150H44z"/>
+          <path fill="#f3c98b" d="M52 136h200v134H52z"/>
+          <path fill="#1f3b33" d="M149 136h5v134h-5z"/>
+          <path fill="#dfe9e2" d="M284 128h92v194h-92z"/>
+          <path fill="#f3c98b" d="M294 138h72v96h-72z"/>
+          <path fill="#38509a" d="M294 244h72v78h-72z"/>
+          <circle cx="357" cy="252" r="5" fill="#f3c98b"/>
+          <path fill="none" stroke="#1f3b33" stroke-width="3" d="M96 136v28M206 136v28"/>
+          <path fill="#38509a" d="M80 180a16 16 0 0 1 32 0zM190 180a16 16 0 0 1 32 0z"/>
+          <path fill="#1f3b33" d="M74 234h156v7H74zM104 241h6v29h-6zM194 241h6v29h-6z"/>
+          <path fill="#fff" d="M108 217h24v8a9 9 0 0 1-9 9h-6a9 9 0 0 1-9-9zM172 217h24v8a9 9 0 0 1-9 9h-6a9 9 0 0 1-9-9z"/>
+          <path fill="none" stroke="#fff" stroke-width="3" d="M132 220h4a4 4 0 0 1 0 8h-4M172 220h-4a4 4 0 0 0 0 8h4"/>
+          <g class="steam" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M120 209q-5-6 0-11t0-11"/><path d="M184 209q-5-6 0-11t0-11"/></g>
+          <path fill="#fff" d="M20 72h380v36H20z"/>
+          <path fill="#38509a" d="M20 72h38v36H20zM96 72h38v36H96zM172 72h38v36h-38zM248 72h38v36h-38zM324 72h38v36h-38z"/>
+          <path fill="#38509a" d="M20 108a19 17 0 0 0 38 0zM96 108a19 17 0 0 0 38 0zM172 108a19 17 0 0 0 38 0zM248 108a19 17 0 0 0 38 0zM324 108a19 17 0 0 0 38 0z"/>
+          <path fill="#fff" d="M58 108a19 17 0 0 0 38 0zM134 108a19 17 0 0 0 38 0zM210 108a19 17 0 0 0 38 0zM286 108a19 17 0 0 0 38 0zM362 108a19 17 0 0 0 38 0z"/>
+          <path fill="#1f3b33" d="M10 24h400v48H10z"/>
+          <text x="210" y="57" text-anchor="middle" fill="#fff" class="sign">Juniper Café</text>
+          <path fill="#9fb3a8" d="M0 322h420v8H0z"/>
+          <path fill="#a8543a" d="M20 288h28l-4 34H24z"/>
+          <path fill="none" stroke="#4d8468" stroke-width="5" stroke-linecap="round" d="M34 288v-44M34 274l-16-14M34 274l16-14M34 258l-13-13M34 258l13-13"/>
+          <circle cx="20" cy="268" r="5" fill="#38509a"/><circle cx="47" cy="256" r="5" fill="#38509a"/><circle cx="36" cy="242" r="5" fill="#38509a"/>
+        </svg>
       </section>
 
       <section id="menu" class="panel" aria-labelledby="menu-heading">
@@ -60,18 +89,23 @@
         </div>
       </section>
 
-      <section id="assistant" class="assistant panel" aria-labelledby="assistant-heading">
+      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+        <div class="counter">
         <h2 id="assistant-heading">Ask Juniper Café</h2>
         <p>Ask about the menu, prices and opening hours, see which tables are free on a date, or book one.</p>
         <p class="assistant-note">Your messages, and the café facts and free times the assistant reads, go to the LLM provider you choose in the settings below. Your first name does not: you type it in the page, not in the chat. You confirm a booking before it happens.</p>
         <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+        </div>
         <div id="agent-app">
           <div data-ns-slot="header"></div>
           <div class="assistant-panels">
             <div data-ns-slot="chat"></div>
             <div data-ns-slot="agents"></div>
           </div>
-          <div data-ns-slot="settings"></div>
+          <details>
+            <summary>AI model settings</summary>
+            <div data-ns-slot="settings"></div>
+          </details>
         </div>
       </section>
     </main>

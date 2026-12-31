@@ -16,16 +16,17 @@ export class BookingWindow {
    * Layout for this small window, on top of the café's stylesheet.
    */
   static STYLE = `
-.booking-window header { padding: 12px 20px; }
-.booking-window main { max-width: 620px; padding-bottom: 24px; }
-.booking-window .intro { padding: 0; }
-.booking-window h1 { font-size: 1.8rem; margin-bottom: 6px; }
-.booking-window .panel { margin-top: 14px; padding: 16px 18px; }
-.booking-window dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
-.booking-window dt { font-weight: 600; }
+.booking-window .notice { padding: 6px 16px; font-size: 0.85rem; }
+.booking-window header { padding: 42px 24px 4px; }
+.booking-window main { display: block; max-width: 620px; margin: 0; padding: 0 24px 24px; }
+.booking-window .intro { display: block; min-height: 0; padding: 0; }
+.booking-window h1 { font-size: 2.1rem; margin-bottom: 8px; }
+.booking-window .panel { margin-top: 14px; padding: 18px 20px; }
+.booking-window dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; margin: 0; }
+.booking-window dt { font-weight: 700; }
 .booking-window dd { margin: 0; }
 .booking-window form label { margin-top: 0; }
-.booking-window .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.booking-window .actions { display: flex; flex-wrap: wrap; gap: 0 12px; }
 `;
 
   /**
@@ -131,7 +132,11 @@ export class BookingWindow {
     icon.rel = "icon";
     icon.type = "image/svg+xml";
     icon.href = new URL("../favicon.svg", import.meta.url).href;
-    document.head.append(sheet, icon, BookingWindow.element("style", BookingWindow.STYLE));
+    // The bridge page is copied from the runtime and has no viewport line for phones.
+    const viewport = document.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content = "width=device-width, initial-scale=1";
+    document.head.append(viewport, sheet, icon, BookingWindow.element("style", BookingWindow.STYLE));
   }
 
   /**
