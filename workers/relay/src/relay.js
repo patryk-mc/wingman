@@ -88,6 +88,7 @@ function readConfig(env) {
     upstreamUrl: string("UPSTREAM_URL").replace(/\/+$/, ""),
     models: string("ALLOWED_MODELS").split(",").map((name) => name.trim()).filter(Boolean),
     upstreamModel: env.UPSTREAM_MODEL,
+    reasoningEffort: env.REASONING_EFFORT,
     maxTokens: number("MAX_TOKENS"),
     maxBodyBytes: number("MAX_BODY_BYTES"),
     dailyCap: number("DAILY_REQUEST_CAP"),
@@ -119,6 +120,8 @@ async function readBody(request, config) {
   if (!config.models.includes(input.model)) throw new BadRequest("This model is not available on this site.");
 
   const body = { model: config.upstreamModel || input.model, stream: true, max_tokens: config.maxTokens };
+  // Models that think before answering spend reply tokens on it. Keep that short.
+  if (config.reasoningEffort) body.reasoning_effort = config.reasoningEffort;
   for (const field of FORWARDED_FIELDS) {
     if (input[field] !== undefined) body[field] = input[field];
   }

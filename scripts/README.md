@@ -54,6 +54,20 @@ The page must show no report in the last three. To see a used-up allowance, star
 
 With `--bodies`, every request the provider receives is written to that file. Search it to check that no private dealbreaker was sent.
 
+## Use the real AI model instead of the scripted one
+
+The relay is set up for Google's Gemini API. To try it locally:
+
+1. Get a key at Google AI Studio.
+2. Open `workers/relay/.dev.vars` and put the key after `PROVIDER_API_KEY=`. Git ignores this file. Don't put the key anywhere else.
+3. Stop the relay and start it without the `--var UPSTREAM_URL` part:
+
+```sh
+cd workers/relay && wrangler dev --port 8799 --inspector-port 9230
+```
+
+The scripted provider is then not used. On the free tier, Google may use requests to improve its products, and there are limits per minute and per day.
+
 ## Other scripts
 
 - `dev-build.mjs` makes the local copy of the main site.

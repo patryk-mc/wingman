@@ -156,6 +156,14 @@ test("UPSTREAM_MODEL replaces the public model name", async () => {
   assert.equal(calls[0].body.model, "qwen/qwen3.8-flash");
 });
 
+test("REASONING_EFFORT is sent only when it is set", async () => {
+  await chat();
+  assert.equal("reasoning_effort" in calls[0].body, false);
+  env.REASONING_EFFORT = "minimal";
+  await chat();
+  assert.equal(calls[1].body.reasoning_effort, "minimal");
+});
+
 test("the upstream's stream passes through as it arrives, on a trailing slash too", async () => {
   let upstream;
   const body = new ReadableStream({ start: (controller) => { upstream = controller; } });
