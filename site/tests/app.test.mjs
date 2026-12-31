@@ -3,6 +3,7 @@ import test from "node:test";
 import { App, WingmanPage } from "../js/app.js";
 import { DEALBREAKERS } from "../js/dealbreakers.js";
 import { DEMO_PROFILES } from "../js/demo-data.js";
+import { PageUi } from "../js/ui.js";
 import { registerActions } from "../site-actions.js";
 import { GOOD_PLAN, LIVE, ME, NOW, SQUARE, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage } from "./helpers.mjs";
 
@@ -359,16 +360,16 @@ test("candidates lists the common times with their next dates", async () => {
 
 test("proposePlan refuses until the match is mutual and both have shared", async () => {
   const { page } = makePage();
-  refused(page.proposePlan(undefined), /No such profile/);
-  refused(page.proposePlan({ ...GOOD_PLAN, profileId: "nobody" }), /No such profile/);
-  refused(page.proposePlan(GOOD_PLAN), /yes from both/);
+  refused(await page.proposePlan(undefined), /No such profile/);
+  refused(await page.proposePlan({ ...GOOD_PLAN, profileId: "nobody" }), /No such profile/);
+  refused(await page.proposePlan(GOOD_PLAN), /yes from both/);
   giveDate(page, "maya");
   await page.sayYes("maya");
-  refused(page.proposePlan(GOOD_PLAN), /yes from both/);
+  refused(await page.proposePlan(GOOD_PLAN), /yes from both/);
   await page.sayYes("maya", "match");
-  refused(page.proposePlan(GOOD_PLAN), /choose what to share/);
+  refused(await page.proposePlan(GOOD_PLAN), /choose what to share/);
   await page.share("maya", { times: ["sat_afternoon"], budget: 12 });
-  refused(page.proposePlan(GOOD_PLAN), /choose what to share/);
+  refused(await page.proposePlan(GOOD_PLAN), /choose what to share/);
   assert.deepEqual(page.state.plans, {});
 });
 
@@ -386,7 +387,7 @@ test("proposePlan refuses an unknown venue and every broken rule, changing nothi
     [{ pricePerPerson: undefined }, /price per person is missing/],
   ];
   for (const [change, reason] of cases) {
-    refused(page.proposePlan({ ...GOOD_PLAN, ...change }), reason);
+    refused(await page.proposePlan({ ...GOOD_PLAN, ...change }), reason);
   }
   assert.deepEqual(copy(page), before);
 });
@@ -394,13 +395,13 @@ test("proposePlan refuses an unknown venue and every broken rule, changing nothi
 test("proposePlan refuses a date in the past", async () => {
   const { page } = makePage();
   await matchWithMaya(page);
-  assert.equal(page.proposePlan({ ...GOOD_PLAN, date: "2020-01-04" }).ok, false);
+  assert.equal((await page.proposePlan({ ...GOOD_PLAN, date: "2020-01-04" })).ok, false);
 });
 
 test("proposePlan records a good plan, unapproved", async () => {
   const { page } = makePage();
   const maya = await matchWithMaya(page);
-  const result = page.proposePlan(GOOD_PLAN);
+  const result = await page.proposePlan(GOOD_PLAN);
   assert.equal(result.ok, true);
   assert.deepEqual(page.planWith(maya), {
     slot: "sat_afternoon", date: "2026-11-14", time: "15:00", venue: "juniper", venueName: "Juniper Café", area: "Old town",
@@ -411,22 +412,22 @@ test("proposePlan records a good plan, unapproved", async () => {
 test("a new proposal needs approving again", async () => {
   const { page } = makePage();
   const maya = await matchWithMaya(page);
-  page.proposePlan(GOOD_PLAN);
-  page.approvePlan("maya", "you");
-  page.approvePlan("maya", "match");
-  page.proposePlan({ ...GOOD_PLAN, time: "16:00" });
+  await page.proposePlan(GOOD_PLAN);
+  await page.approvePlan("maya", "you");
+  await page.approvePlan("maya", "match");
+  await page.proposePlan({ ...GOOD_PLAN, time: "16:00" });
   assert.deepEqual(page.planWith(maya).approved, { you: false, match: false });
 });
 
 test("approvePlan needs a proposed plan and records each side", async () => {
   const { page } = makePage();
   const maya = await matchWithMaya(page);
-  refused(page.approvePlan("maya"), /no proposed plan/);
-  refused(page.approvePlan("nobody"), /no proposed plan/);
-  page.proposePlan(GOOD_PLAN);
-  assert.equal(page.approvePlan("maya").ok, true);
+  refused(await page.approvePlan("maya"), /no proposed plan/);
+  refused(await page.approvePlan("nobody"), /no proposed plan/);
+  await page.proposePlan(GOOD_PLAN);
+  assert.equal((await page.approvePlan("maya")).ok, true);
   assert.deepEqual(page.planWith(maya).approved, { you: true, match: false });
-  page.approvePlan("maya", "match");
+  await page.approvePlan("maya", "match");
   assert.deepEqual(page.planWith(maya).approved, { you: true, match: true });
 });
 
@@ -437,14 +438,14 @@ async function livePlan() {
   await made.page.share(LIVE.id, { times: ["sat_afternoon"], budget: 12, area: "Old town" });
   made.square.theirs = { times: ["sat_afternoon"], budget: 12, area: "Old town" };
   await made.page.refreshMatch(LIVE.id);
-  assert.equal(made.page.proposePlan({ ...GOOD_PLAN, profileId: LIVE.id }).ok, true);
+  assert.equal((await made.page.proposePlan({ ...GOOD_PLAN, profileId: LIVE.id })).ok, true);
   return { ...made, profile: profile };
 }
 
 test("this browser cannot approve for a real match", async () => {
   const { page, profile } = await livePlan();
-  page.approvePlan(LIVE.id, "match");
-  assert.equal(page.planWith(profile).approved.match, false);
+  refused(await page.approvePlan(LIVE.id, "match"), /own device/);
+  assert.deepEqual(page.planWith(profile).approved, { you: false, match: false });
 });
 
 test("recordBooking refuses without a plan, both approvals or a real reference", async () => {
@@ -453,11 +454,11 @@ test("recordBooking refuses without a plan, both approvals or a real reference",
   const booking = { profileId: "maya", reference: "JUN-AB12" };
   refused(await page.recordBooking(undefined), /no plan/);
   refused(await page.recordBooking(booking), /no plan/);
-  page.proposePlan(GOOD_PLAN);
+  await page.proposePlan(GOOD_PLAN);
   refused(await page.recordBooking(booking), /Both people must approve/);
-  page.approvePlan("maya");
+  await page.approvePlan("maya");
   refused(await page.recordBooking(booking), /Both people must approve/);
-  page.approvePlan("maya", "match");
+  await page.approvePlan("maya", "match");
   for (const reference of [undefined, "", "AB", "has spaces", "<b>x</b>", "x".repeat(25)]) {
     refused(await page.recordBooking({ profileId: "maya", reference: reference }), /reference from the venue is missing/);
   }
@@ -468,9 +469,9 @@ test("recordBooking refuses without a plan, both approvals or a real reference",
 test("recordBooking books once and deletes the shared preferences", async () => {
   const { page, square } = makePage();
   const maya = await matchWithMaya(page);
-  page.proposePlan(GOOD_PLAN);
-  page.approvePlan("maya");
-  page.approvePlan("maya", "match");
+  await page.proposePlan(GOOD_PLAN);
+  await page.approvePlan("maya");
+  await page.approvePlan("maya", "match");
   const result = await page.recordBooking({ profileId: "maya", reference: " JUN-AB12 " });
   assert.equal(result.ok, true);
   assert.equal(page.planWith(maya).status, "booked");
@@ -478,34 +479,187 @@ test("recordBooking books once and deletes the shared preferences", async () => 
   assert.deepEqual(page.sharedWith(maya), { you: null, match: null });
   assert.equal(square.requests.length, 0);
   refused(await page.recordBooking({ profileId: "maya", reference: "JUN-ZZ99" }), /already booked/);
-  assert.equal(page.proposePlan(GOOD_PLAN).ok, false);
-  refused(page.approvePlan("maya"), /no proposed plan/);
+  assert.equal((await page.proposePlan(GOOD_PLAN)).ok, false);
+  refused(await page.approvePlan("maya"), /no proposed plan/);
 });
 
 test("booking a live match deletes the preferences on the square too", async () => {
   const { page, square, profile } = await livePlan();
-  page.approvePlan(LIVE.id);
+  await page.approvePlan(LIVE.id);
   // The other person approves on their own device.
-  page.planWith(profile).approved.match = true;
+  square.plan.approved.theirs = true;
+  refused(await page.recordBooking({ profileId: LIVE.id, reference: "JUN-AB12" }), /Both people must approve/);
+  await page.refreshMatch(LIVE.id);
   assert.equal((await page.recordBooking({ profileId: LIVE.id, reference: "JUN-AB12" })).ok, true);
-  const [request] = square.made("DELETE", "/prefs");
-  assert.deepEqual(request.query, { from: "riley_0001", to: LIVE.id });
+  const [request] = square.made("PUT", "/plan/booking");
+  assert.deepEqual(request.body, { from: "riley_0001", to: LIVE.id, reference: "JUN-AB12" });
   assert.equal(request.authorization, `Bearer ${square.token}`);
+  assert.deepEqual([square.mine, square.theirs], [null, null]);
   assert.deepEqual(page.sharedWith(profile), { you: null, match: null });
+  assert.equal(page.planWith(profile).reference, "JUN-AB12");
+});
+
+test("a live plan and approval go to the square with the token, and nothing else", async () => {
+  const { page, square } = await livePlan();
+  await page.approvePlan(LIVE.id);
+  const { profileId, ...fields } = GOOD_PLAN;
+  for (const [method, path] of [["PUT", "/plan"], ["POST", "/plan/approve"]]) {
+    const [request] = square.made(method, path);
+    assert.equal(request.authorization, `Bearer ${square.token}`);
+    assert.deepEqual(request.body, { from: "riley_0001", to: LIVE.id, plan: fields });
+  }
+  assert.deepEqual(square.plan.approved, { mine: true, theirs: false });
+});
+
+/** A live match that has shared, with a plan on the square that the other person wrote. */
+async function theirPlan(change = {}, rest = {}) {
+  const made = await livePlan();
+  await made.page.cancelPlan(LIVE.id);
+  await made.page.share(LIVE.id, { times: ["sat_afternoon"], budget: 12, area: "Old town" });
+  made.square.theirs = { times: ["sat_afternoon", "wed_evening"], budget: 10, area: "Old town" };
+  const { profileId, ...fields } = GOOD_PLAN;
+  made.square.plan = { plan: { ...fields, ...change }, approved: { mine: false, theirs: true }, reference: "", ...rest };
+  return { ...made, result: await made.page.refreshMatch(LIVE.id) };
+}
+
+test("a plan the other person proposed arrives, can be approved, and shows their booking", async () => {
+  const { page, square, profile, result } = await theirPlan({ venueName: "<b>My flat</b>", note: "x" });
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(page.planWith(profile), {
+    slot: "sat_afternoon", date: "2026-11-14", time: "15:00", venue: "juniper", venueName: "Juniper Café", area: "Old town",
+    pricePerPerson: 9, status: "proposed", approved: { you: false, match: true }, reference: "",
+  });
+  square.plan.plan = WingmanPage.planFields(GOOD_PLAN);
+  assert.equal((await page.approvePlan(LIVE.id)).ok, true);
+  assert.deepEqual(page.planWith(profile).approved, { you: true, match: true });
+
+  // They book in their browser, which also deletes the preferences.
+  square.plan.reference = "JUN-AB12";
+  square.mine = null;
+  square.theirs = null;
+  assert.deepEqual(await page.refreshMatch(LIVE.id), { ok: true });
+  assert.equal(page.planWith(profile).status, "booked");
+  assert.equal(page.planWith(profile).reference, "JUN-AB12");
+  assert.deepEqual(page.sharedWith(profile), { you: null, match: null });
+  // The square forgets after seven days. This browser keeps the reference.
+  square.plan = null;
+  await page.refreshMatch(LIVE.id);
+  assert.equal(page.planWith(profile).reference, "JUN-AB12");
+});
+
+test("a pulled plan that breaks a rule is not shown and can't be approved", async () => {
+  const cases = [
+    [{ slot: "wed_evening", date: "2026-11-18", time: "18:30" }, /doesn't suit both/],
+    [{ slot: ["sat_afternoon"] }, /doesn't pass the rules/],
+    [{ date: "2026-11-21", time: "20:00" }, /between 14:00 and 17:00/],
+    [{ date: "2027-11-13" }, /within the next/],
+    [{ date: "2026-11-07" }, /has passed/],
+    [{ venue: "my_flat" }, /public place/],
+    [{ venue: "constructor" }, /public place/],
+    [{ pricePerPerson: 11 }, /budgets \(10\)/],
+    [{ pricePerPerson: null }, /price per person is missing/],
+    [{ time: "<img src=x>" }, /time must be between/],
+  ];
+  for (const [change, reason] of cases) {
+    const { page, square, profile, result } = await theirPlan(change);
+    refused(result, reason);
+    assert.equal(page.planWith(profile), null);
+    refused(await page.approvePlan(LIVE.id), /no proposed plan/);
+    assert.equal(square.made("POST", "/plan/approve").length, 0);
+  }
+});
+
+test("a pulled booking needs both approvals, a real reference and a plan inside the rules", async () => {
+  const both = { mine: true, theirs: true };
+  const unapproved = await theirPlan({}, { reference: "JUN-AB12" });
+  assert.equal(unapproved.page.planWith(unapproved.profile).status, "proposed");
+  assert.equal(unapproved.page.planWith(unapproved.profile).reference, "");
+  const markup = await theirPlan({}, { reference: "<b>x</b>", approved: both });
+  assert.equal(markup.page.planWith(markup.profile).status, "proposed");
+  const flat = await theirPlan({ venue: "my_flat" }, { reference: "JUN-AB12", approved: both });
+  assert.equal(flat.page.planWith(flat.profile), null);
+});
+
+test("junk in place of the pair's plan is ignored", async () => {
+  const { page, square, profile } = await livePlan();
+  for (const junk of [{ plan: "x" }, { plan: null }, {}, []]) {
+    square.plan = junk;
+    assert.deepEqual(await page.refreshMatch(LIVE.id), { ok: true });
+    assert.equal(page.planWith(profile), null);
+  }
+});
+
+test("an approval of a plan that was just replaced is refused, and the new plan is shown", async () => {
+  const { page, square, profile } = await livePlan();
+  square.plan.plan = { ...square.plan.plan, time: "16:00" };
+  refused(await page.approvePlan(LIVE.id), /moved on/);
+  assert.equal(page.planWith(profile).time, "16:00");
+  assert.deepEqual(page.planWith(profile).approved, { you: false, match: false });
+  assert.equal(square.plan.approved.mine, false);
+});
+
+test("a live plan step the square never gets changes nothing here", async () => {
+  const { page, square, profile } = await livePlan();
+  const before = copy(page);
+  square.down = true;
+  refused(await page.proposePlan({ ...GOOD_PLAN, profileId: LIVE.id, time: "16:00" }), /could not be reached/);
+  refused(await page.approvePlan(LIVE.id), /could not be reached/);
+  refused(await page.cancelPlan(LIVE.id), /could not be reached/);
+  refused(await page.refreshMatch(LIVE.id), /could not be reached/);
+  page.planWith(profile).approved = { you: true, match: true };
+  refused(await page.recordBooking({ profileId: LIVE.id, reference: "JUN-AB12" }), /JUN-AB12 was not recorded/);
+  page.planWith(profile).approved = { you: false, match: false };
+  assert.deepEqual(copy(page), before);
+});
+
+test("a plan the other person cancelled goes away here", async () => {
+  const { page, square, profile } = await livePlan();
+  square.plan = null;
+  square.mine = null;
+  square.theirs = null;
+  await page.refreshMatch(LIVE.id);
+  assert.equal(page.planWith(profile), null);
+  assert.deepEqual(page.sharedWith(profile), { you: null, match: null });
+});
+
+test("no request of a live match, from profile to booking, carries a dealbreaker", async () => {
+  const { page, square } = makePage();
+  page.setDealbreakers(Object.keys(DEALBREAKERS));
+  await matchWithLive(page, square);
+  await page.share(LIVE.id, { times: ["sat_afternoon"], budget: 12, area: "Old town" });
+  square.theirs = { times: ["sat_afternoon"], budget: 12, area: "Old town" };
+  await page.refreshMatch(LIVE.id);
+  await page.proposePlan({ ...GOOD_PLAN, profileId: LIVE.id });
+  square.plan.approved.theirs = true;
+  await page.approvePlan(LIVE.id);
+  assert.equal((await page.recordBooking({ profileId: LIVE.id, reference: "JUN-AB12" })).ok, true);
+  // "drinks" is also the name of a public fact in the published profile.
+  delete square.made("POST", "/profiles")[0].body.fields.facts.drinks;
+  assertNoDealbreakers(square.requests, "requests to the square");
+  assertNoDealbreakers(page.matchStateForAgent(), "matchStateForAgent");
+});
+
+test("the plan card says who a live plan is waiting for, by first name", () => {
+  const text = (you, match) => PageUi.approvalText({ name: "Jo Silva" }, { you: you, match: match });
+  assert.equal(text(true, false), "You approved. Waiting for Jo.");
+  assert.equal(text(false, true), "Jo approved. Waiting for you.");
+  assert.equal(text(true, true), "You and Jo both approved.");
+  assert.equal(text(false, false), "Waiting for you and Jo to approve.");
 });
 
 test("cancelPlan deletes the plan and the shared preferences, here and on the square", async () => {
   const { page } = makePage();
   const maya = await matchWithMaya(page);
-  page.proposePlan(GOOD_PLAN);
+  await page.proposePlan(GOOD_PLAN);
   assert.deepEqual(await page.cancelPlan("maya"), { ok: true });
   assert.equal(page.planWith(maya), null);
   assert.deepEqual(page.sharedWith(maya), { you: null, match: null });
   refused(await page.cancelPlan("maya"), /no plan/);
   refused(await page.cancelPlan("nobody"), /no plan/);
   const live = await livePlan();
-  await live.page.cancelPlan(LIVE.id);
-  assert.equal(live.square.made("DELETE", "/prefs").length, 1);
+  assert.deepEqual(await live.page.cancelPlan(LIVE.id), { ok: true });
+  assert.deepEqual(live.square.made("DELETE", "/plan")[0].query, { from: "riley_0001", to: LIVE.id });
+  assert.deepEqual([live.square.plan, live.square.mine, live.square.theirs], [null, null, null]);
 });
 
 test("two people with no time in common can cancel and share again", async () => {
@@ -525,15 +679,15 @@ test("shareText has the place and time and nothing personal", async () => {
   const { page } = makePage();
   assert.equal(page.shareText("maya"), "");
   await matchWithMaya(page);
-  page.proposePlan(GOOD_PLAN);
+  await page.proposePlan(GOOD_PLAN);
   const text = page.shareText("maya");
   for (const part of ["Maya", "Juniper Café", "Old town", "2026-11-14", "15:00", "Not booked yet"]) {
     assert.ok(text.includes(part), part);
   }
   assert.doesNotMatch(text, /https?:|@|\+?\d[\d ]{7,}/);
   assert.ok(!text.includes("Lisbon"));
-  page.approvePlan("maya");
-  page.approvePlan("maya", "match");
+  await page.approvePlan("maya");
+  await page.approvePlan("maya", "match");
   await page.recordBooking({ profileId: "maya", reference: "JUN-AB12" });
   assert.match(page.shareText("maya"), /Booked, reference JUN-AB12/);
 });
@@ -583,7 +737,7 @@ test("matchStateForAgent gives the stage, common times, lower budget and venues"
   assert.deepEqual(page.matchStateForAgent().people, []);
   giveDate(page, "tomas", "pass");
   await matchWithMaya(page);
-  page.proposePlan(GOOD_PLAN);
+  await page.proposePlan(GOOD_PLAN);
   const state = page.matchStateForAgent();
   const tomas = state.people.find((person) => person.profileId === "tomas");
   const maya = state.people.find((person) => person.profileId === "maya");
@@ -646,8 +800,8 @@ test("no agent-facing read and no site action's result contains the dealbreakers
   assert.deepEqual(calls.map(([name]) => name).sort(), [...actions.keys()].sort(), "Every action is covered.");
   for (const [name, args] of calls) {
     if (name === "record_booking") {
-      page.approvePlan("maya");
-      page.approvePlan("maya", "match");
+      await page.approvePlan("maya");
+      await page.approvePlan("maya", "match");
     }
     const result = await actions.get(name).execute(args);
     assert.notEqual(result.ok, false, `${name}: ${result.reason}`);

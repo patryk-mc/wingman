@@ -62,6 +62,7 @@ export class FakeSquare {
     this.iSaidYes = false;
     this.mine = null;
     this.theirs = null;
+    this.plan = null; // the pair's {plan, approved: {mine, theirs}, reference}, as GET /plan gives it
     this.down = false;
     this.refuse = null;
     this.fetch = this.fetch.bind(this);
@@ -115,8 +116,42 @@ export class FakeSquare {
         this.mine = null;
         this.theirs = null;
         return Response.json({ ok: true });
+      case "PUT /plan":
+        if (this.plan?.reference) {
+          return FakeSquare.conflict();
+        }
+        this.plan = { plan: request.body.plan, approved: { mine: false, theirs: false }, reference: "" };
+        return Response.json({ ok: true });
+      case "GET /plan":
+        return Response.json(this.plan || { plan: null, approved: { mine: false, theirs: false }, reference: "" });
+      case "POST /plan/approve":
+        if (!this.plan || this.plan.reference || JSON.stringify(this.plan.plan) !== JSON.stringify(request.body.plan)) {
+          return FakeSquare.conflict();
+        }
+        this.plan.approved.mine = true;
+        return Response.json({ ok: true });
+      case "PUT /plan/booking":
+        if (!this.plan?.approved.mine || !this.plan.approved.theirs || this.plan.reference) {
+          return FakeSquare.conflict();
+        }
+        this.plan.reference = request.body.reference;
+        this.mine = null;
+        this.theirs = null;
+        return Response.json({ ok: true });
+      case "DELETE /plan":
+        if (this.plan?.reference) {
+          return FakeSquare.conflict();
+        }
+        this.plan = null;
+        this.mine = null;
+        this.theirs = null;
+        return Response.json({ ok: true });
     }
     return Response.json({ error: "Not found." }, { status: 404 });
+  }
+
+  static conflict() {
+    return Response.json({ error: "The plan moved on." }, { status: 409 });
   }
 }
 

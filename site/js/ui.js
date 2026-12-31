@@ -561,7 +561,7 @@ export class PageUi {
       const times = page.candidates(profile);
       if (!times.length) {
         parts.push(el("p", { class: "warn", text: "You two have no free time in common. Cancel and share different times." }));
-        parts.push(el("button", { type: "button", class: "quiet", text: "Cancel, no reason needed", onclick: () => App.page.cancelPlan(profile.id) }));
+        parts.push(el("button", { type: "button", class: "quiet", text: "Cancel, no reason needed", onclick: () => PageUi.showResult(App.page.cancelPlan(profile.id)) }));
       } else if (!plan) {
         parts.push(el("p", { text: `Both free: ${times.map((time) => `${time.label} (${time.date})`).join(", ")}.` }));
         parts.push(el("button", { type: "button", class: "primary", id: "plan-date", text: "Ask the wingmen to plan the date", onclick: () => PageUi.askPlan(profile, times[0]) }));
@@ -571,15 +571,22 @@ export class PageUi {
       parts.push(el("p", { text: WingmanPage.isDemo(profile)
         ? `Waiting for the other side. Switch to “${role === "match" ? "You" : "Your match"}” to share theirs.`
         : `Waiting for ${profile.name} to share theirs.` }));
-      if (!WingmanPage.isDemo(profile)) {
-        parts.push(el("button", { type: "button", class: "quiet", text: "Check again", onclick: () => App.page.refreshMatch(profile.id) }));
-      }
     }
     if (plan) {
       parts.push(PageUi.planCard(profile, plan, role));
     }
+    // A real match shares, plans, approves and books in their own browser.
+    if (mine && !WingmanPage.isDemo(profile)) {
+      parts.push(el("button", { type: "button", class: "quiet", text: "Check again", onclick: () => PageUi.showResult(App.page.refreshMatch(profile.id)) }));
+    }
     parts.push(el("p", { class: "status", role: "status", text: PageUi.notice.plan || "" }));
     PageUi.mount("plan", parts);
+  }
+
+  /** Wait for a plan step and show its reason when it was refused. */
+  static async showResult(step) {
+    const result = await step;
+    PageUi.say("plan", result.ok ? "" : result.reason);
   }
 
   static shareForm(profile, role) {
@@ -630,8 +637,29 @@ export class PageUi {
     PageUi.sendToChat(`Plan my first date with ${profile.name} (profile id ${profile.id}). We are both free on ${time.label}, ${time.date}, between ${time.from} and ${time.to} (slot ${time.slot}). Ask the café what is free then for two and what it costs, then propose a plan.`);
   }
 
-  static askBooking(profile, plan) {
+  static async askBooking(profile, plan) {
+    if (!WingmanPage.isDemo(profile)) {
+      // They may have changed, cancelled or booked it. Look before the café holds a table.
+      await PageUi.showResult(App.page.refreshMatch(profile.id));
+      const now = App.page.planWith(profile);
+      if (now?.status !== "proposed" || !now.approved.you || !now.approved.match) {
+        return;
+      }
+      plan = now;
+    }
     PageUi.sendToChat(`Book the plan with ${profile.name} (profile id ${profile.id}): a table for two at ${plan.venueName} on ${plan.date} at ${plan.time}. Then record the café's booking reference.`);
+  }
+
+  /** Who has approved a plan with a real match. */
+  static approvalText(profile, approved) {
+    const name = profile.name.split(" ")[0];
+    if (approved.you && approved.match) {
+      return `You and ${name} both approved.`;
+    }
+    if (approved.you) {
+      return `You approved. Waiting for ${name}.`;
+    }
+    return approved.match ? `${name} approved. Waiting for you.` : `Waiting for you and ${name} to approve.`;
   }
 
   static planCard(profile, plan, role) {
@@ -649,9 +677,11 @@ export class PageUi {
       parts.push(el("p", { text: `Booking reference: ${plan.reference}. The date preferences you both shared have been deleted.` }));
     } else {
       const me = role === "match" ? "match" : "you";
-      parts.push(el("p", { text: `Approved by you: ${plan.approved.you ? "yes" : "not yet"}. Approved by ${profile.name}: ${plan.approved.match ? "yes" : "not yet"}.` }));
+      parts.push(el("p", { text: WingmanPage.isDemo(profile)
+        ? `Approved by you: ${plan.approved.you ? "yes" : "not yet"}. Approved by ${profile.name}: ${plan.approved.match ? "yes" : "not yet"}.`
+        : PageUi.approvalText(profile, plan.approved) }));
       if (!plan.approved[me]) {
-        parts.push(el("button", { type: "button", text: role === "match" ? `Approve as ${profile.name}` : "Approve this plan", onclick: () => App.page.approvePlan(profile.id, me) }));
+        parts.push(el("button", { type: "button", text: role === "match" ? `Approve as ${profile.name}` : "Approve this plan", onclick: () => PageUi.showResult(App.page.approvePlan(profile.id, me)) }));
       }
       if (plan.approved.you && plan.approved.match && role === "you") {
         parts.push(el("button", { type: "button", class: "primary", id: "book-date", text: "Book the table", onclick: () => PageUi.askBooking(profile, plan) }));
@@ -660,9 +690,9 @@ export class PageUi {
     }
     parts.push(el("div", { class: "row" }, [
       el("button", { type: "button", class: "quiet", text: "Share with a friend", onclick: () => PageUi.shareWithFriend(profile) }),
-      booked ? null : el("button", { type: "button", class: "quiet", text: "Cancel, no reason needed", onclick: () => App.page.cancelPlan(profile.id) }),
+      booked ? null : el("button", { type: "button", class: "quiet", text: "Cancel, no reason needed", onclick: () => PageUi.showResult(App.page.cancelPlan(profile.id)) }),
     ]));
-    parts.push(el("p", { class: "small", text: "Safety rules, enforced by code: a public venue during opening hours; no surnames, phone numbers or home addresses exchanged; both approve; either can cancel. This does not verify who anyone is and does not make a date safe." }));
+    parts.push(el("p", { class: "small", text: "Safety rules, enforced by code: a public venue during opening hours; no surnames, phone numbers or home addresses exchanged; both approve; either can cancel until the table is booked. This does not verify who anyone is and does not make a date safe." }));
     return el("div", { class: "panel plan" }, parts);
   }
 

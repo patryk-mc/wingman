@@ -28,6 +28,20 @@ CREATE TABLE IF NOT EXISTS prefs (
 );
 CREATE INDEX IF NOT EXISTS prefs_updated ON prefs (updated_at);
 
+-- The one plan of a matched pair. a_id sorts before b_id, so a pair has one row whoever
+-- proposed it. reference is empty until the date is booked.
+CREATE TABLE IF NOT EXISTS plans (
+  a_id TEXT NOT NULL,
+  b_id TEXT NOT NULL,
+  plan TEXT NOT NULL,
+  approved_a INTEGER NOT NULL DEFAULT 0,
+  approved_b INTEGER NOT NULL DEFAULT 0,
+  reference TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (a_id, b_id)
+);
+CREATE INDEX IF NOT EXISTS plans_updated ON plans (updated_at);
+
 -- Publishes per hashed IP per day, for the rate limit.
 CREATE TABLE IF NOT EXISTS publish_counts (
   ip_day_hash TEXT PRIMARY KEY,

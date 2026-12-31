@@ -1,10 +1,10 @@
-// The square: a list of public profiles, plus yes signals and shared date preferences.
+// The square: a list of public profiles, plus yes signals, shared date preferences and plans.
 // Profile text is untrusted, so only the output of ProfileTemplate.clean is ever stored
 // or served.
 import { ProfileTemplate } from "../../../site/js/profile-template.js";
 import { Catfish } from "../../../site/js/catfish.js";
 import { DEMO_PROFILES } from "../../../site/js/demo-data.js";
-import { PlanRules } from "../../../site/js/plan-rules.js";
+import { PlanRules, TIME_SLOTS } from "../../../site/js/plan-rules.js";
 import { Security } from "./security.js";
 import { Store } from "./store.js";
 
@@ -89,6 +89,16 @@ export class Square {
         return this.readPrefs(request, url, store);
       case "DELETE /prefs":
         return this.deletePrefs(request, url, store);
+      case "PUT /plan":
+        return this.savePlan(request, store);
+      case "GET /plan":
+        return this.readPlan(request, url, store);
+      case "POST /plan/approve":
+        return this.approvePlan(request, store);
+      case "PUT /plan/booking":
+        return this.bookPlan(request, store);
+      case "DELETE /plan":
+        return this.deletePlan(request, url, store);
     }
     const file = url.pathname.match(/^\/p\/([^/]+)\/([^/]+)$/);
     if (request.method === "GET" && file) {
@@ -225,6 +235,69 @@ export class Square {
     return Square.json({ ok: true });
   }
 
+  // A pair's plan. The pages check it against both people's preferences (PlanRules); here
+  // only its shape is checked. Nobody can approve for the other person.
+
+  async savePlan(request, store) {
+    const { from, to, plan } = await Square.readBody(request);
+    await Square.requireOwner(request, from, store);
+    await Square.requireMutual(from, to, store);
+    const now = this.now();
+    if (!(await store.savePlan(from, to, Square.cleanPlan(plan), now, now - PREFS_MAX_AGE_MS))) {
+      throw new HttpError(409, "This date is already booked.");
+    }
+    return Square.json({ ok: true });
+  }
+
+  async readPlan(request, url, store) {
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    await Square.requireOwner(request, from, store);
+    await Square.requireMutual(from, to, store);
+    const found = await store.plan(from, to, this.now() - PREFS_MAX_AGE_MS);
+    return Square.json(found ?? { plan: null, approved: { mine: false, theirs: false }, reference: "" });
+  }
+
+  /** The caller sends the plan they saw, so a plan swapped a moment ago is never approved. */
+  async approvePlan(request, store) {
+    const { from, to, plan } = await Square.readBody(request);
+    await Square.requireOwner(request, from, store);
+    await Square.requireMutual(from, to, store);
+    if (!(await store.approvePlan(from, to, Square.cleanPlan(plan), this.now() - PREFS_MAX_AGE_MS))) {
+      throw new HttpError(409, "That plan was changed, cancelled or booked. Look at it again.");
+    }
+    return Square.json({ ok: true });
+  }
+
+  /** Planning is over once a date is booked, so both people's preferences are deleted. */
+  async bookPlan(request, store) {
+    const { from, to, reference } = await Square.readBody(request);
+    await Square.requireOwner(request, from, store);
+    await Square.requireMutual(from, to, store);
+    if (typeof reference !== "string" || !/^[A-Za-z0-9-]{3,24}$/.test(reference)) {
+      throw new HttpError(400, "The booking reference from the venue is missing.");
+    }
+    const now = this.now();
+    if (!(await store.bookPlan(from, to, reference, now, now - PREFS_MAX_AGE_MS))) {
+      throw new HttpError(409, "Both people must approve an open plan before it is booked.");
+    }
+    await store.deletePrefs(from, to);
+    return Square.json({ ok: true });
+  }
+
+  async deletePlan(request, url, store) {
+    const from = url.searchParams.get("from");
+    const to = url.searchParams.get("to");
+    await Square.requireOwner(request, from, store);
+    Square.requireId(to);
+    await store.deletePlan(from, to);
+    await store.deletePrefs(from, to);
+    if (await store.plan(from, to, this.now() - PREFS_MAX_AGE_MS)) {
+      throw new HttpError(409, "This date is already booked.");
+    }
+    return Square.json({ ok: true });
+  }
+
   // Checks
 
   /** Refuse anything that is not shaped like a profile id. */
@@ -304,6 +377,21 @@ export class Square {
   static cleanPrefs(input) {
     const times = Array.isArray(input?.times) ? input.times.filter((item) => typeof item === "string") : [];
     return PlanRules.cleanShared({ times: times, budget: input?.budget, area: input?.area });
+  }
+
+  /** Keep a plan's fixed fields, in a fixed order, or refuse it. */
+  static cleanPlan(input) {
+    const { slot, date, time, venue, pricePerPerson } = input && typeof input === "object" ? input : {};
+    const good =
+      typeof slot === "string" && Object.hasOwn(TIME_SLOTS, slot) &&
+      typeof date === "string" && /^\d{4}-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date)) &&
+      typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
+      typeof venue === "string" && /^[a-z0-9_]{1,40}$/.test(venue) &&
+      typeof pricePerPerson === "number" && pricePerPerson >= 0 && pricePerPerson <= 200;
+    if (!good) {
+      throw new HttpError(400, "The plan needs a slot, date, time, venue and price per person.");
+    }
+    return { slot: slot, date: date, time: time, venue: venue, pricePerPerson: pricePerPerson };
   }
 
   static profileUrl(origin, id) {

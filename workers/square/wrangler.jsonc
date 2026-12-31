@@ -10,6 +10,6 @@
       "database_id": "REPLACE_WITH_YOUR_DATABASE_ID"
     }
   ],
-  // Once a day at 03:17 UTC: delete shared preferences older than 7 days.
+  // Once a day at 03:17 UTC: delete shared preferences and plans older than 7 days.
   "triggers": { "crons": ["17 3 * * *"] }
 }

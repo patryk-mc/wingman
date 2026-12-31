@@ -199,7 +199,7 @@ class BridgeActionsTest {
     const table = {date: BridgeActionsTest.DATE, time: time};
     const answer = BookingWindow.start(table, BridgeActionsTest.CALLER);
     const shown = BridgeActionsTest.text(document.body);
-    for (const part of ["Fri, Nov 20, 2026", time, "For 2", "fictional demo booking", "wingman-date.pages.dev"]) {
+    for (const part of ["Fri, Nov 20, 2026", time, "For 2", "fictional demo booking", new URL(BridgeActionsTest.CALLER.callerOrigin).host]) {
       assert.ok(shown.includes(part), `The window does not show ${part}.`);
     }
     assert.ok(document.head.querySelector("link").href.endsWith("/cafe/styles.css"));

@@ -260,6 +260,160 @@ test("preferences older than 7 days are hidden, then deleted by the daily job", 
   assert.equal(env.DB.rows("publish_counts").length, 0);
 });
 
+// Plans
+
+const PLAN = { slot: "sat_morning", date: "2027-01-09", time: "10:30", venue: "juniper", pricePerPerson: 8 };
+const NO_PLAN = { plan: null, approved: { mine: false, theirs: false }, reference: "" };
+const propose = (from, to, plan = PLAN) => call("PUT", "/plan", { body: { from: from.id, to: to.id, plan }, token: from.ownerToken });
+const readPlan = (from, to) => call("GET", `/plan?from=${from.id}&to=${to.id}`, { token: from.ownerToken });
+const approve = (from, to, plan = PLAN) => call("POST", "/plan/approve", { body: { from: from.id, to: to.id, plan }, token: from.ownerToken });
+const book = (from, to, reference = "JUN-AB12") => call("PUT", "/plan/booking", { body: { from: from.id, to: to.id, reference }, token: from.ownerToken });
+const cancel = (from, to) => call("DELETE", `/plan?from=${from.id}&to=${to.id}`, { token: from.ownerToken });
+
+test("a plan goes from proposed to approved by both to booked, seen by both people", async () => {
+  // Both orders, because the pair is stored in id order whoever proposes.
+  for (const flip of [false, true]) {
+    const pair = (await mutualPair()).sort((x, y) => (x.id < y.id ? -1 : 1));
+    const [a, b] = flip ? pair.reverse() : pair;
+    await sharePrefs(a, b);
+    await sharePrefs(b, a);
+    assert.deepEqual((await readPlan(a, b)).data, NO_PLAN);
+    assert.deepEqual((await propose(a, b, { ...PLAN, note: "<b>hi</b>", phone: "123" })).data, { ok: true });
+    assert.deepEqual((await readPlan(b, a)).data, { ...NO_PLAN, plan: PLAN });
+
+    assert.deepEqual((await approve(a, b)).data, { ok: true });
+    assert.equal((await approve(a, b)).status, 200);
+    assert.deepEqual((await readPlan(a, b)).data.approved, { mine: true, theirs: false });
+    assert.deepEqual((await readPlan(b, a)).data.approved, { mine: false, theirs: true });
+    assert.equal((await book(a, b)).status, 409);
+    assert.equal((await book(b, a)).status, 409);
+    assert.notEqual((await readPrefs(a, b)).data.mine, null);
+
+    await approve(b, a);
+    assert.deepEqual((await book(a, b)).data, { ok: true });
+    const booked = { plan: PLAN, approved: { mine: true, theirs: true }, reference: "JUN-AB12" };
+    assert.deepEqual((await readPlan(a, b)).data, booked);
+    assert.deepEqual((await readPlan(b, a)).data, booked);
+    assert.deepEqual((await readPrefs(a, b)).data, { mine: null, theirs: null });
+  }
+});
+
+test("nobody can approve for the other person", async () => {
+  const [a, b] = await mutualPair();
+  await propose(a, b);
+  const forged = { from: b.id, to: a.id, plan: PLAN, approved: { mine: true, theirs: true } };
+  assert.equal((await call("POST", "/plan/approve", { body: forged, token: a.ownerToken })).status, 403);
+  await call("PUT", "/plan", { body: { ...forged, from: a.id, to: b.id }, token: a.ownerToken });
+  await call("POST", "/plan/approve", { body: { ...forged, from: a.id, to: b.id }, token: a.ownerToken });
+  assert.deepEqual((await readPlan(b, a)).data.approved, { mine: false, theirs: true });
+});
+
+test("replacing a plan resets both approvals, and only the plan that was seen can be approved", async () => {
+  const [a, b] = await mutualPair();
+  await propose(a, b);
+  await approve(a, b);
+  await approve(b, a);
+  const later = { ...PLAN, time: "11:00" };
+  await propose(b, a, later);
+  assert.equal(env.DB.rows("plans").length, 1);
+  assert.deepEqual((await readPlan(a, b)).data, { ...NO_PLAN, plan: later });
+  assert.equal((await approve(a, b, PLAN)).status, 409);
+  assert.equal((await book(a, b)).status, 409);
+  assert.equal((await approve(a, b, later)).status, 200);
+});
+
+test("a booked date can't be replaced, approved, booked again or cancelled", async () => {
+  const [a, b] = await mutualPair();
+  await propose(a, b);
+  await approve(a, b);
+  await approve(b, a);
+  await book(a, b);
+  assert.equal((await propose(b, a)).status, 409);
+  assert.equal((await approve(b, a)).status, 409);
+  assert.equal((await book(b, a, "JUN-ZZ99")).status, 409);
+  assert.equal((await cancel(b, a)).status, 409);
+  assert.equal((await readPlan(b, a)).data.reference, "JUN-AB12");
+});
+
+test("either person can cancel, which deletes the plan and both people's preferences for that pair", async () => {
+  const [a, b] = await mutualPair();
+  const c = await publish();
+  await yes(a, c);
+  await yes(c, a);
+  await propose(a, c);
+  await propose(a, b);
+  await sharePrefs(a, b);
+  await sharePrefs(b, a);
+  assert.deepEqual((await cancel(b, a)).data, { ok: true });
+  assert.deepEqual((await readPlan(a, b)).data, NO_PLAN);
+  assert.deepEqual((await readPrefs(a, b)).data, { mine: null, theirs: null });
+  assert.deepEqual((await readPlan(a, c)).data.plan, PLAN);
+  assert.equal((await approve(a, b)).status, 409);
+  assert.deepEqual((await cancel(b, a)).data, { ok: true });
+});
+
+test("every plan route needs the caller's own token and a mutual yes", async () => {
+  const [a, b] = await mutualPair();
+  const c = await publish();
+  await propose(a, b);
+  const query = `?from=${a.id}&to=${b.id}`;
+  const body = { from: a.id, to: b.id, plan: PLAN, reference: "JUN-AB12" };
+  for (const [method, path] of [["PUT", "/plan"], ["GET", `/plan${query}`], ["POST", "/plan/approve"], ["PUT", "/plan/booking"], ["DELETE", `/plan${query}`]]) {
+    const sent = path.includes("?") ? undefined : body;
+    for (const token of [undefined, "0".repeat(64), b.ownerToken, c.ownerToken]) {
+      assert.equal((await call(method, path, { body: sent, token })).status, 403, `${method} ${path}`);
+    }
+  }
+  assert.deepEqual((await readPlan(a, b)).data, { ...NO_PLAN, plan: PLAN });
+
+  // Someone who got a one-sided yes is refused in the same words as someone who got none.
+  await yes(c, a);
+  for (const act of [propose, readPlan, approve, book]) {
+    const refusals = [await act(c, a), await act(a, c), await act(b, c)];
+    assert.deepEqual(refusals.map((refusal) => refusal.status), [409, 409, 409]);
+    assert.equal(new Set(refusals.map((refusal) => refusal.text)).size, 1);
+  }
+  assert.equal(env.DB.rows("plans").length, 1);
+});
+
+test("a plan or reference with a bad shape is refused", async () => {
+  const [a, b] = await mutualPair();
+  const bad = [
+    { slot: "never" }, { slot: "constructor" }, { slot: ["sat_morning"] }, { date: "9 Jan" }, { date: "2027-99-99" }, { date: 20270109 },
+    { time: "10:30:00" }, { time: "25:00" }, { time: ["10:30"] }, { venue: "<b>" }, { venue: "x".repeat(41) }, { venue: ["juniper"] },
+    { pricePerPerson: "8" }, { pricePerPerson: -1 }, { pricePerPerson: 201 }, { pricePerPerson: null }, { pricePerPerson: undefined },
+  ];
+  for (const change of bad) {
+    assert.equal((await propose(a, b, { ...PLAN, ...change })).status, 400, JSON.stringify(change));
+  }
+  for (const plan of [null, "plan", []]) {
+    assert.equal((await propose(a, b, plan)).status, 400);
+  }
+  assert.equal(env.DB.rows("plans").length, 0);
+  await propose(a, b);
+  assert.equal((await approve(a, b, null)).status, 400);
+  await approve(a, b);
+  await approve(b, a);
+  for (const reference of ["", "AB", "x".repeat(25), "<b>x</b>", ["JUN-AB12"], 12345, null]) {
+    assert.equal((await book(a, b, reference)).status, 400);
+  }
+  assert.equal((await readPlan(a, b)).data.reference, "");
+});
+
+test("plans go after 7 days, and with a deleted profile", async () => {
+  const [a, b] = await mutualPair();
+  await propose(a, b);
+  clock += 7 * DAY_MS;
+  assert.deepEqual((await readPlan(a, b)).data, NO_PLAN);
+  assert.equal((await approve(a, b)).status, 409);
+  assert.equal(env.DB.rows("plans").length, 1);
+  await square.cleanup(env);
+  assert.equal(env.DB.rows("plans").length, 0);
+  await propose(a, b);
+  await call("DELETE", `/profiles/${b.id}`, { token: b.ownerToken });
+  assert.equal(env.DB.rows("plans").length, 0);
+});
+
 test("one IP can publish twenty profiles a day", async () => {
   const attempt = (ip) => call("POST", "/profiles", { body: { fields: FIELDS, adult: true }, ip });
   for (let i = 0; i < 20; i += 1) {
