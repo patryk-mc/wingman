@@ -1,6 +1,6 @@
 /* Wingman, in paper and ink. The wingman's panel is on the left (assistant.css) and one part
-   of the page is on the right. Every person and agent is a circle with a letter, and the line
-   between two circles shows who is talking to whom. Thin lines instead of shadows, and one
+   of the page is on the right. A made-up person is a drawing in a circle, everyone else
+   and every agent is a letter in one, and the line between two shows who is talking to whom. Thin lines instead of shadows, and one
    wine-red button on a screen. Phone first.
    The two typefaces are in fonts/, so nothing loads from another server. */
 @font-face { font-family: "Newsreader"; src: url("fonts/newsreader.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
@@ -104,6 +104,10 @@ label.check { position: relative; display: inline-flex; align-items: center; min
 .mono.mine { background: var(--ink); color: var(--card); }
 .mono.cafe { border: 1px solid var(--ink); background: var(--card); }
 .mono.flagged { border: 1px solid var(--stop); background: var(--stop-tint); color: var(--stop); }
+/* A drawn person. Small circles leave out the finest lines, which would only blur. */
+.person-art { overflow: hidden; border: 1px solid #1c171429; container-type: size; }
+.person-art svg { display: block; width: 100%; height: 100%; }
+@container (max-width: 34px) { .detail { display: none; } }
 
 .wire { position: relative; flex: 1; min-width: 24px; height: 1px; background: var(--edge); }
 .wire i { position: absolute; top: -4px; left: 0; display: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px #7a1f2e1f; }
@@ -126,6 +130,9 @@ label.check { position: relative; display: inline-flex; align-items: center; min
   .wire[data-state="wait"] i, .typing i { animation: blink 0.7s ease-in-out infinite alternate; }
   .typing i:nth-child(2) { animation-delay: 0.15s; }
   .typing i:nth-child(3) { animation-delay: 0.3s; }
+  .eyes { animation: eyes 6.5s var(--lag, 0s) infinite; transform-box: fill-box; transform-origin: center; }
+  .sway { animation: sway 5.5s var(--lag, 0s) ease-in-out infinite alternate; transform-origin: 100px 200px; }
+  .nod { animation: nod 7s var(--lag, 0s) ease-in-out infinite alternate; transform-origin: 100px 140px; }
   .turn .new, .picks .pick { animation: rise 0.35s var(--ease) backwards; }
   .picks .pick:nth-child(2) { animation-delay: 0.1s; }
   .picks .pick:nth-child(3) { animation-delay: 0.2s; }
@@ -136,6 +143,9 @@ label.check { position: relative; display: inline-flex; align-items: center; min
 }
 @keyframes travel { to { left: calc(100% - 9px); } }
 @keyframes blink { to { opacity: 0.35; } }
+@keyframes eyes { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.1); } }
+@keyframes sway { from { transform: rotate(-0.8deg); } to { transform: rotate(0.8deg); } }
+@keyframes nod { from { transform: rotate(-1deg); } to { transform: rotate(1deg) translateY(1px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
 /* ---------------------------------------------------------------- the page */
@@ -183,16 +193,19 @@ main > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px
 .invite p, .panel > p, .person > p { max-width: 38em; }
 
 #square { display: grid; gap: 12px; padding-top: 14px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
-button.card { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 12px 4px 10px; border-color: transparent; border-radius: 14px; }
+/* Five in a row, nine on a wide page: 25 people make full rows on a phone. */
+.cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 2px; }
+button.card { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 10px 2px 8px; border-color: transparent; border-radius: 14px; }
 button.card:hover { border-color: var(--line); }
 button.card.on { border-color: var(--ink); background: var(--card); }
 .card .mono { --mono: 52px; margin-bottom: 6px; }
-.card strong { font: 500 1.1rem/1.2 var(--serif); }
+.card strong { max-width: 100%; font: 500 1.05rem/1.2 var(--serif); overflow-wrap: anywhere; }
 .card .place { font-weight: 400; font-size: 0.8rem; }
 .card.flagged .place { color: var(--stop); font-weight: 600; }
 .person { display: grid; gap: 18px; padding: 22px 18px; scroll-margin-bottom: 110px; }
 .person header { display: flex; align-items: center; gap: 14px; }
+.person header .person-art { --mono: 88px; }
+.pick .person-art { --mono: 64px; }
 .person > button { justify-self: start; }
 .prompt-block { display: grid; gap: 2px; }
 .answer { max-width: 38em; }
@@ -325,6 +338,9 @@ button.time { display: grid; justify-content: start; justify-items: start; gap: 
   .ticket, .panel, .invite, .person { padding: 28px; }
   .pick { padding: 24px 26px; }
   .pick .mono, .person header .mono { --mono: 52px; }
+  .card .mono { --mono: 64px; }
+  .pick .person-art { --mono: 84px; }
+  .person header .person-art { --mono: 112px; }
 
   .lede { margin-top: 24px; font-size: 1.19rem; }
   .hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 34px; }
@@ -369,7 +385,6 @@ button.time { display: grid; justify-content: start; justify-items: start; gap: 
 @media (min-width: 1240px) {
   :root { --gutter: 56px; }
   .cards { grid-template-columns: repeat(9, minmax(0, 1fr)); }
-  .cards:has(.card:nth-child(10)) { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
   .facts { grid-template-columns: 1fr 1fr; }
   .facts .long { grid-column: 1 / -1; }
   .columns { grid-template-columns: 1.25fr 1fr; gap: 48px; }
