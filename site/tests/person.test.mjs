@@ -19,7 +19,8 @@ const { AiChoice } = await import("../js/ai-choice.js");
 const { App } = await import("../js/app.js");
 const { DateNight } = await import("../js/date.js");
 const { PageUi } = await import("../js/ui.js");
-const { LIVE, ME, giveDate, makePage } = await import("./helpers.mjs");
+const { ChatUi } = await import("../js/chat-ui.js");
+const { LIVE, ME, giveDate, makePage, matchWithLive, matchWithMaya } = await import("./helpers.mjs");
 
 const own = App.page;
 const real = { goOnDate: PageUi.goOnDate, preview: DateNight.preview };
@@ -212,4 +213,46 @@ test("after a no on the permission card the choice is still there", (t) => {
   PageUi.last = null;
   PageUi.openPerson("maya");
   assert.ok(button(part("person"), "Read the verdict"));
+});
+
+test("the chat opens after both said yes, says who can read it, and the tab shows what is new", async (t) => {
+  const { page, square } = open(t);
+  const jo = await matchWithLive(page, square);
+  page.select(LIVE.id);
+  PageUi.sharing = { key: jo.url, form: document.createElement("form") }; // drawn in a browser test
+  PageUi.show("date");
+  assert.ok(button(part("date"), "Say hello to Jo"));
+  square.write("<b>Hi</b> from Jo");
+  await page.messages.load(jo);
+  PageUi.render();
+  assert.ok(part("steps").some((node) => node.attributes["aria-label"] === "Plan, new message"));
+  PageUi.show("plan");
+  const chat = part("message-room");
+  const text = words(chat);
+  for (const said of ["our server can read them", "No AI gets them", "Don't share your address or send money", "<b>Hi</b> from Jo", "Block and delete", "Message Jo"]) {
+    assert.ok(text.includes(said), said);
+  }
+  assert.ok(chat.every((node) => !node.innerHTML || node.className.startsWith("art ")), "Only drawings are markup.");
+  assert.ok(!part("steps").some((node) => node.attributes["aria-label"]), "Seen, so the mark is gone.");
+  square.end();
+  await page.messages.load(jo);
+  PageUi.render();
+  assert.match(words(part("plan")), /This match has ended/);
+  assert.deepEqual(document.getElementById("message-room").children, []);
+});
+
+test("someone made up is never passed off as a person who writes", async (t) => {
+  const { page, square } = open(t);
+  const maya = await matchWithMaya(page);
+  page.messages.answerFor = async () => ({ ok: true, answer: "She bakes on Sundays." });
+  page.select("maya");
+  PageUi.show("plan");
+  square.requests.length = 0;
+  await page.messages.send(maya, "Do you bake?");
+  PageUi.render();
+  const chat = part("message-room");
+  assert.ok(words(chat).includes("Maya is made up. Their wingman answers for them."));
+  assert.deepEqual(chat.filter((node) => node.className === "who").map((node) => node.textContent), ["You", "Maya's wingman"]);
+  assert.deepEqual([square.requests, button(chat, "Block and delete")], [[], undefined]);
+  assert.equal(ChatUi.person(), maya);
 });

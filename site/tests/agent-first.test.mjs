@@ -347,9 +347,9 @@ test("the scripted wingman lists only the people in the square, not the visitor"
   assert.doesNotMatch(text, /Riley/);
 });
 
-test("the front agent's instructions keep the date rules word for word", async () => {
+test("the chat's instructions leave a first date to the page", async () => {
   const network = JSON.parse(await readFile(new URL("../wingman.network.json", import.meta.url), "utf8"));
   const { instructions } = network.tools.find((agent) => agent.name === "wingman");
-  assert.ok(instructions.includes("- When a message starts with FIRST DATE: call the tool named date first, once. Do not answer before the tool result. Then reply in the five lines the message asks for."));
-  assert.ok(instructions.includes("- When a message starts with DATE REPORT: call no tool. Reply in the five lines it asks for."));
+  assert.doesNotMatch(instructions, /FIRST DATE|DATE REPORT/, "js/date-script.js has a date's own instructions.");
+  assert.match(instructions, /Never also call date in that turn/);
 });

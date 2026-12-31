@@ -52,6 +52,30 @@ CREATE TABLE IF NOT EXISTS claims (
   PRIMARY KEY (a_id, b_id)
 );
 
+-- What two people with a mutual yes write to each other. a_id sorts before b_id, as in plans.
+-- key is made by the sender's page, so that sending the same message again adds nothing.
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  a_id TEXT NOT NULL,
+  b_id TEXT NOT NULL,
+  from_id TEXT NOT NULL,
+  key TEXT NOT NULL,
+  body TEXT NOT NULL,
+  sent_at INTEGER NOT NULL,
+  UNIQUE (from_id, key)
+);
+CREATE INDEX IF NOT EXISTS messages_pair ON messages (a_id, b_id, id);
+CREATE INDEX IF NOT EXISTS messages_sender ON messages (from_id, sent_at);
+
+-- Who blocked whom. The two can never match again. Nobody is told that they were blocked.
+CREATE TABLE IF NOT EXISTS blocks (
+  from_id TEXT NOT NULL,
+  to_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (from_id, to_id)
+);
+CREATE INDEX IF NOT EXISTS blocks_to ON blocks (to_id);
+
 -- Publishes per hashed IP per day, for the rate limit.
 CREATE TABLE IF NOT EXISTS publish_counts (
   ip_day_hash TEXT PRIMARY KEY,

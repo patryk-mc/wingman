@@ -30,6 +30,7 @@ export const LIVE = {
 
 export const COFFEE_REPORT = [
   "COMMON: Both like long dinners.",
+  "DOUBT: One goes out more than the other.",
   "TALK: food | running | dogs",
   "VERDICT: COFFEE",
   "WHY: They want the same thing.",
@@ -65,6 +66,8 @@ export class FakeSquare {
     this.theirs = null;
     this.plan = null; // the pair's {plan, approved: {mine, theirs}, reference}, as GET /plan gives it
     this.claimedBy = ""; // "me", "them" or nobody
+    this.messages = []; // between the two, as the owner sees them: {id, mine, text, at, key}
+    this.blocked = false; // true once the owner blocked them
     this.down = false;
     this.refuse = null;
     this.fetch = this.fetch.bind(this);
@@ -106,11 +109,17 @@ export class FakeSquare {
     if (request.authorization !== `Bearer ${this.token}`) {
       return Response.json({ error: "The owner token is missing or wrong." }, { status: 403 });
     }
+    if (request.path.startsWith(`/matches/riley_0001/${LIVE.id}`)) {
+      return this.pair(request);
+    }
     switch (route) {
       case "PUT /profiles/riley_0001":
       case "DELETE /profiles/riley_0001":
         return Response.json({ ok: true });
       case "POST /yes":
+        if (this.blocked) {
+          return Response.json({ error: "You blocked this person." }, { status: 409 });
+        }
         this.iSaidYes = true;
         return Response.json({ ok: true, mutual: this.theySaidYes });
       case "GET /matches":
@@ -167,6 +176,41 @@ export class FakeSquare {
     return Response.json({ error: "Not found." }, { status: 404 });
   }
 
+  /** The messages of the pair, and the end of their match. */
+  pair({ method, path, query, body }) {
+    if (path.endsWith("/block")) {
+      this.blocked = true;
+      this.end();
+      return Response.json({ ok: true });
+    }
+    if (!this.iSaidYes || !this.theySaidYes) {
+      return Response.json({ error: "You can only write to each other after a mutual yes." }, { status: 409 });
+    }
+    if (method === "DELETE") {
+      this.end();
+      return Response.json({ ok: true });
+    }
+    if (method === "GET") {
+      return Response.json({ messages: this.messages.filter((message) => message.id > Number(query.after)) });
+    }
+    const known = this.messages.find((message) => message.key === body.key);
+    return Response.json({ message: known ?? this.write(body.text, true, body.key) }, { status: 201 });
+  }
+
+  /** Add a message, from the owner or from the other person. */
+  write(text, mine = false, key = "") {
+    const message = { id: (this.messages.at(-1)?.id ?? 0) + 1, mine: mine, text: text, at: NOW().getTime(), key: key };
+    this.messages.push(message);
+    return message;
+  }
+
+  /** Either of them ended the match. */
+  end() {
+    this.iSaidYes = false;
+    this.theySaidYes = false;
+    this.messages = [];
+  }
+
   static conflict() {
     return Response.json({ error: "The plan moved on." }, { status: 409 });
   }
@@ -183,9 +227,8 @@ export function makePage(options = {}) {
 export function giveDate(page, id, verdict = "coffee") {
   const profile = page.findProfile(id);
   page.saveDate(profile, {
-    request: "Riley says hello. What do they enjoy?",
-    answer: "They enjoy long dinners.",
-    report: { ok: true, common: "Dinners", talk: ["food"], verdict: verdict, why: "Alike.", unknown: "Much.", raw: "" },
+    rounds: [{ request: "Riley says hello. What do they enjoy?", answer: "They enjoy long dinners." }],
+    report: { ok: true, common: "Dinners", doubt: "", talk: ["food"], verdict: verdict, why: "Alike.", unknown: "Much.", raw: "" },
   });
   return profile;
 }

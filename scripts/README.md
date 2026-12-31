@@ -58,13 +58,13 @@ A small real model also slips in smaller ways. These modes do the same:
 |---|---|---|
 | `chatty` | Greeting, markdown and a closing line around the report | The report |
 | `json` | The report as JSON in a code fence | The report |
-| `no-format` | A paragraph, and the five lines only when asked again | The report |
-| `double-call` | Two calls to the date tool in one message | The report, after one contact |
+| `no-format` | A paragraph, and the six lines only when asked again | The report |
+| `double-call` | Two calls to the date tool in one message | The report, after one contact in each round |
 | `text-tool` | The tool call written as text, both times | The date didn't happen |
-| `text-tool-once` | The same, but a real call when told again | The report, after one contact |
+| `text-tool-once` | The same, but a real call when told again | The report, after one contact in each round |
 | `empty` | Nothing after the date, and nothing when asked again | The exchange, with no verdict |
 | `think` | `<think>` blocks from both wingmen | The report, without the thinking |
-| `slow` | 20 seconds for every answer | The report, after about a minute |
+| `slow` | 20 seconds for every answer | The report, after almost four minutes, close to the limit for one date |
 | `tool-args` | A field the date tool doesn't have | The report, with the questions as plain words |
 | `tool-args-text` | Words instead of JSON for the date tool | The report, with the questions as plain words |
 | `profile-chatty` | Markdown, a greeting and a compliment from the other wingman | The report, and no catfish warning |
@@ -90,5 +90,6 @@ The scripted provider is then not used. The free plan allows 10,000 neurons a da
 
 ## Other scripts
 
+- `fake-date.mjs` and `fake-people.mjs` hold what the scripted provider says on a date and in a made-up person's chat.
 - `dev-build.mjs` makes the local copy of the main site.
 - `set-addresses.mjs` replaces the placeholder web addresses after deployment.

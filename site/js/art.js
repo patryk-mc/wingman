@@ -39,6 +39,8 @@ const LOOKS = {
 /** The looks a visitor can choose for themselves. */
 export const MY_LOOKS = ["riley", "sam", "ines", "arjun", "noor", "tomas", "lena", "kai", "maya"];
 const COLOURS = ["#2f5d46", "#46647a", "#6d5273", "#96465a", "#94692a", "#4f5f3c"];
+/** The same colours made light, to write on. */
+const TINTS = ["#cfdcd3", "#d3dbdf", "#dfd2dd", "#ead2cd", "#e6d0b9", "#dcdfca"];
 
 const HAIR = {
   curls: {
@@ -197,6 +199,23 @@ export class Art {
 
   static disc(profile) {
     return Art.buddy(profile);
+  }
+
+  /** The first letter of a real person's name, in their colour. */
+  static letter(profile) {
+    const node = document.createElement("span");
+    node.className = "art letter";
+    node.setAttribute("aria-hidden", "true");
+    node.setAttribute("style", `--back:${COLOURS[Art.number(profile.id) % COLOURS.length]}`);
+    node.textContent = [...profile.name][0]?.toUpperCase() ?? "";
+    return node;
+  }
+
+  /** A light colour for the visitor's messages and another for the other person's: [yours, theirs]. */
+  static tints(profile) {
+    const mine = LOOKS[Art.myLook()].back;
+    const theirs = Art.hasFace(profile) ? LOOKS[profile.id].back : TINTS[Art.number(profile.id) % TINTS.length];
+    return [mine, theirs === mine ? TINTS.find((tint) => tint !== mine) : theirs];
   }
 
   /**

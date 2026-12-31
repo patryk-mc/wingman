@@ -5,7 +5,7 @@
 | Part | Folder | What it is | Hosting |
 |---|---|---|---|
 | Main site | `site/` | The page visitors use. Static files, no build step | Cloudflare Pages |
-| Square | `workers/square/` | Published profiles, the list, yes signals, what a matched pair shares, the pair's plan | Cloudflare Worker with a D1 database |
+| Square | `workers/square/` | Published profiles, the list, yes signals, what a matched pair shares, the pair's plan and their messages | Cloudflare Worker with a D1 database |
 | AI relay | `workers/relay/` | Sends visitors' AI requests to Cloudflare Workers AI with our token, up to a daily limit | Cloudflare Worker with a Durable Object counter |
 | Café | `cafe/` | Juniper Café, a fictional second site with its own agent, table list and booking | Cloudflare Pages |
 | Profile kit | `kit/profile/` | Builds the two profile files so anyone can host their own | Any static host |
@@ -30,11 +30,30 @@ There are four agents in play:
 1. Page code compares the visitor's dealbreakers with the profile's published facts. No AI, nothing sent.
 2. The visitor presses "Send my wingman" on the person's card and the page shows its own permission card. No other agent is called before the visitor allows it. The files of a profile hosted elsewhere are read earlier, when the visitor presses "Look at this profile".
 3. Page code downloads the profile's two files once and runs the catfish check on them. The runtime is then given those same checked files.
-4. A fresh engine, with no memory of earlier dates, runs one turn. On a date the wingman's only tool is the call to the approved profile, once.
-5. The profile's agent answers. Page code runs the catfish check on the answer before the wingman reads it.
-6. The wingman writes five fixed lines. The page shows a report only if the profile's agent was really called and really answered.
+4. A fresh engine, with no memory of earlier dates, runs five rounds. Each is one message to our wingman, whose only tool is one call to the approved profile. The runtime asks for consent before every call and allows a partner one call per message, so the permission card says "up to 5 messages" and page code counts them.
+5. The profile's agent answers each time. Page code runs the catfish check on the answer before the wingman reads it. The conversation so far goes into the next round's message.
+6. A round without an answer ends the date. The page shows what was said until then, and no report.
+7. After the fifth round the wingman writes six fixed lines. The page shows a report only if the profile's agent was really called and really answered in every round.
 
-All of this is in `site/js/date.js`.
+The guard and the order are in `site/js/date.js`. The rounds, prompts and limits are in `site/js/date-script.js`.
+
+### What one date may use
+
+| Limit | Value |
+|---|---|
+| Rounds, and contacts with the other profile | 5 |
+| Model calls, both wingmen together | 16. A normal date makes 11: two in each round and one for the report |
+| Tokens | 40,000, estimated at four characters each. A normal date with the scripted model sends about 6,500 |
+| One question, one answer | 500 and 900 characters |
+| Time | 75 seconds a step, 4 minutes in all |
+
+## How two people write to each other
+
+It opens only after both said yes. `site/js/messages.js` holds the messages, `site/js/chat-ui.js` draws them, and `site/js/chat-rules.js` has the limits, which the square uses too: 500 characters a message, the last 200 messages of a pair, 20 messages a minute from one person.
+
+- **Two real people:** the messages go through the square, with the same owner token as everything else. The square checks the mutual yes on every request. The page asks for new ones every 4 seconds while the chat is open, every 15 seconds for other matches, and once a minute while the tab is hidden. They are kept in the page's memory only, never in `localStorage`. No file that talks to an AI reads them.
+- **Someone made up:** their wingman answers, through the same guard as a date (`DateNight.message`). One permission card covers 20 messages in that visit, with at most 50 model calls and 60,000 estimated tokens. This chat is kept in `localStorage` and never sent to the square.
+- **The end:** "Unmatch", "Block and delete", or deleting a profile removes the messages for both. The other person only sees that the match has ended. Cancelling a plan keeps the match and the messages.
 
 ## How the wingman leads
 
@@ -84,12 +103,15 @@ All of this is in `site/js/date.js`.
 | `js/ai-choice.js` | The first popup, the remembered choice, and whether the chat is on the page |
 | `js/activity.js` | "Behind the scenes": the runtime's real events in plain words. Never shows another agent's words, because it hears them before the catfish check |
 | `js/ui.js` | Draws the page from that state. Profile text is always set as text, never as HTML |
-| `js/date.js` | One date: permission, catfish check, the call, proof, the report |
+| `js/date.js` | One date: permission, catfish check, the calls, proof, the report. Also passes messages to a made-up person's wingman |
+| `js/date-script.js` | The five rounds, every message our wingman's model gets on a date, and the limits |
+| `js/messages.js`, `js/chat-ui.js`, `js/chat-rules.js` | Two people writing to each other: the messages, the drawing, the limits |
+| `js/el.js` | Makes an element, with text as text |
 | `js/catfish.js` | The catfish check: patterns for manipulation, and structure rules for profile files |
 | `js/dealbreakers.js` | The fixed dealbreaker list and the check against published facts |
 | `js/plan-rules.js` | Time slots, areas and the plan rules |
 | `js/calendar-file.js` | The calendar file for a booked date, made in the browser |
-| `js/report.js` | The five-line report format and its parser |
+| `js/report.js` | The six-line report format and its parser |
 | `js/profile-template.js` | The fixed template every profile is built from. Also used by the square and the kit |
 | `js/demo-data.js` | The twenty-five fictional people |
 | `js/config.js` | The square's address and the venue list |
@@ -116,4 +138,5 @@ Same shape as `site/`: `index.html`, `site.js`, `site-actions.js`, `juniper_cafe
 | `README.md` | How to run everything locally |
 | `dev-build.mjs` | Makes `.dev/site`, a copy of the main site that points at local addresses |
 | `fake-provider.mjs` | A scripted stand-in for the AI model, for local runs with no key |
+| `fake-date.mjs`, `fake-people.mjs` | What it says on a date and in a made-up person's chat, for each fictional person |
 | `set-addresses.mjs`, `addresses.json` | Change the four web addresses in every file that names them |

@@ -1,5 +1,8 @@
 // Every database query the square makes. All values go in as bound parameters.
 
+/** For a query that has a yes as "mine": nobody of the pair blocked the other. */
+const NOT_BLOCKED = "NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.from_id = mine.from_id AND b.to_id = mine.to_id) OR (b.from_id = mine.to_id AND b.to_id = mine.from_id))";
+
 export class Store {
   /** :param db: A D1 database binding. */
   constructor(db) {
@@ -35,9 +38,11 @@ export class Store {
     await this.db.prepare("UPDATE profiles SET fields = ? WHERE id = ?").bind(JSON.stringify(fields), id).run();
   }
 
-  /** Delete a profile with every yes, shared preference and plan to or from it. */
+  /** Delete a profile with every message, yes, block, shared preference and plan to or from it. */
   async deleteProfile(id) {
     await this.db.batch([
+      this.db.prepare("DELETE FROM messages WHERE a_id = ? OR b_id = ?").bind(id, id),
+      this.db.prepare("DELETE FROM blocks WHERE from_id = ? OR to_id = ?").bind(id, id),
       this.db.prepare("DELETE FROM claims WHERE a_id = ? OR b_id = ?").bind(id, id),
       this.db.prepare("DELETE FROM plans WHERE a_id = ? OR b_id = ?").bind(id, id),
       this.db.prepare("DELETE FROM prefs WHERE from_id = ? OR to_id = ?").bind(id, id),
@@ -66,16 +71,21 @@ export class Store {
       .run();
   }
 
-  /** True when both people said yes to each other. */
+  /** True when both people said yes to each other and neither blocked the other. */
   async isMutual(a, b) {
     const row = await this.db
       .prepare(
         "SELECT 1 AS found FROM yeses mine JOIN yeses theirs ON theirs.from_id = mine.to_id AND theirs.to_id = mine.from_id " +
-          "WHERE mine.from_id = ? AND mine.to_id = ?",
+          `WHERE mine.from_id = ? AND mine.to_id = ? AND ${NOT_BLOCKED}`,
       )
       .bind(a, b)
       .first();
     return row !== null;
+  }
+
+  /** True when the first person blocked the second. */
+  async hasBlocked(from, to) {
+    return (await this.db.prepare("SELECT 1 AS found FROM blocks WHERE from_id = ? AND to_id = ?").bind(from, to).first()) !== null;
   }
 
   /** The people who share a mutual yes with this profile, as [{id, fields}]. */
@@ -84,7 +94,7 @@ export class Store {
       .prepare(
         "SELECT p.id, p.fields FROM yeses mine " +
           "JOIN yeses theirs ON theirs.from_id = mine.to_id AND theirs.to_id = mine.from_id " +
-          "JOIN profiles p ON p.id = mine.to_id WHERE mine.from_id = ? ORDER BY p.id",
+          `JOIN profiles p ON p.id = mine.to_id WHERE mine.from_id = ? AND ${NOT_BLOCKED} ORDER BY p.id`,
       )
       .bind(id)
       .all();
@@ -222,6 +232,68 @@ export class Store {
       .bind(...Store.pair(from, to))
       .run();
     await this.dropClaim(from, to);
+  }
+
+  /**
+   * Save one message and drop the pair's oldest above the limit. The mutual yes and the
+   * sender's rate are checked in the same statement, so a match that ends at this moment
+   * gets no message, and many requests at once can't pass the limit.
+   *
+   * :param key: Made by the sender's page. The same key again adds nothing.
+   * :param limits: {kept, perMinute}.
+   * :return: The saved message as messages() gives it, or null when it was not saved.
+   */
+  async addMessage(from, to, key, body, now, limits) {
+    const [a, b] = Store.pair(from, to);
+    await this.db.batch([
+      this.db
+        .prepare(
+          "INSERT INTO messages (a_id, b_id, from_id, key, body, sent_at) SELECT ?, ?, ?, ?, ?, ? " +
+            "WHERE EXISTS (SELECT 1 FROM yeses mine JOIN yeses theirs ON theirs.from_id = mine.to_id AND theirs.to_id = mine.from_id " +
+            `WHERE mine.from_id = ? AND mine.to_id = ? AND ${NOT_BLOCKED}) ` +
+            "AND (SELECT COUNT(*) FROM messages WHERE from_id = ? AND sent_at > ?) < ? ON CONFLICT DO NOTHING",
+        )
+        .bind(a, b, from, key, body, now, from, to, from, now - 60_000, limits.perMinute),
+      this.db
+        .prepare("DELETE FROM messages WHERE a_id = ? AND b_id = ? AND id <= (SELECT id FROM messages WHERE a_id = ? AND b_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?)")
+        .bind(a, b, a, b, limits.kept),
+    ]);
+    const row = await this.db
+      .prepare("SELECT id, from_id, body, sent_at FROM messages WHERE from_id = ? AND key = ? AND a_id = ? AND b_id = ?")
+      .bind(from, key, a, b)
+      .first();
+    return row ? Store.message(row, from) : null;
+  }
+
+  /** A pair's messages after one id, oldest first, as {id, mine, text, at} seen by from. */
+  async messages(from, to, after) {
+    const { results } = await this.db
+      .prepare("SELECT id, from_id, body, sent_at FROM messages WHERE a_id = ? AND b_id = ? AND id > ? ORDER BY id")
+      .bind(...Store.pair(from, to), after)
+      .all();
+    return results.map((row) => Store.message(row, from));
+  }
+
+  static message(row, from) {
+    return { id: row.id, mine: row.from_id === from, text: row.body, at: row.sent_at };
+  }
+
+  /**
+   * End a match for both people: their messages, both yeses, shared preferences and plan go.
+   *
+   * :param blockedAt: When from also blocks to, or 0 for no block.
+   */
+  async endMatch(from, to, blockedAt = 0) {
+    const [a, b] = Store.pair(from, to);
+    const both = [from, to, to, from];
+    await this.db.batch([
+      ...(blockedAt ? [this.db.prepare("INSERT INTO blocks (from_id, to_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(from, to, blockedAt)] : []),
+      this.db.prepare("DELETE FROM yeses WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)").bind(...both),
+      this.db.prepare("DELETE FROM prefs WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)").bind(...both),
+      this.db.prepare("DELETE FROM messages WHERE a_id = ? AND b_id = ?").bind(a, b),
+      this.db.prepare("DELETE FROM claims WHERE a_id = ? AND b_id = ?").bind(a, b),
+      this.db.prepare("DELETE FROM plans WHERE a_id = ? AND b_id = ?").bind(a, b),
+    ]);
   }
 
   /** Two ids in the order the plans table keeps them. */

@@ -12,8 +12,8 @@ Dating apps own your profile and decide who you see. Here a profile is two small
 
 1. **Make a profile.** Type five short answers, or paste the message we give you into the AI assistant you already use and paste its answer back.
 2. **Pick private dealbreakers** from a fixed list. They stay in your browser.
-3. **See who they are, then send your wingman.** Each person has a card. "Send my wingman" is the only thing that starts a date. One permission card names who will be contacted. Your wingman asks three or four questions in one call, the other person's wingman answers from their public profile, and you get the conversation plus a short report.
-4. **Say yes.** The other person is told only if they say yes too.
+3. **See who they are, then send your wingman.** Each person has a card. "Send my wingman" is the only thing that starts a date. One permission card names who will be contacted. The two wingmen talk for five rounds, the other one answering from its person's public profile, and you get the conversation plus a short report.
+4. **Say yes.** The other person is told only if they say yes too. Then you can write to each other. No AI gets the messages of two real people. A made-up person's wingman answers for them, and the page says so.
 5. **Plan.** Each of you chooses which free times, budget and area to share. The planner asks the café's agent for free tables and proposes one plan. Code checks it. You both approve, and the table is booked in the café's own window.
 
 A published profile gets a public link to share. Whoever opens it sees that person's card and can send their own wingman.
@@ -25,7 +25,7 @@ The demo people and the café are fictional and labelled so. A made-up match ans
 | Part | Folder | What it does |
 |---|---|---|
 | Main site | `site/` | Static page. Network `wingman` with two agents: `wingman` (reads only) and `planner` (plans, books, sends a yes) |
-| Square | `workers/square/` | Cloudflare Worker with a D1 database. Hosts profiles, the list, yes signals, what a matched pair chose to share, and their plan |
+| Square | `workers/square/` | Cloudflare Worker with a D1 database. Hosts profiles, the list, yes signals, what a matched pair chose to share, their plan and their messages |
 | AI relay | `workers/relay/` | Cloudflare Worker that passes visitors' model calls to Cloudflare Workers AI, up to a daily limit. A visitor can use their own key instead |
 | Café | `cafe/` | A second agentified site, Juniper Café. Shares its free tables with any site and its booking only with the main site |
 | Profile kit | `kit/profile/` | Build and host your own profile anywhere |
@@ -34,8 +34,8 @@ The demo people and the café are fictional and labelled so. A made-up match ans
 
 - **Dealbreakers** are compared with a profile's published facts by page code. They are never put into a model request or a tool result.
 - **Catfish check.** Before another profile's agent runs, plain code reads its files. A profile with tools, links, actions or text that tries to instruct our wingman is stopped with a warning. The answer is checked the same way before our model reads it.
-- **Proof the date happened.** A report is shown only if the chosen profile's agent was really called and really answered in that turn. Otherwise the page says the date didn't happen.
-- **One date, one permission.** Each date runs on a fresh engine with no memory of earlier dates. It may contact the one approved profile once and nothing else.
+- **Proof the date happened.** A report is shown only if the chosen profile's agent was really called and really answered in every round. Otherwise the page says the date didn't happen, or where it broke off.
+- **One date, one permission.** Each date runs on a fresh engine with no memory of earlier dates. It may contact the one approved profile five times, as the card says, and nothing else.
 - **Plan rules.** A plan must fall in a time both people shared, at a public venue, inside opening hours and within the lower budget, or it is refused.
 - **Only one action can't be undone:** sending a yes. It always asks first.
 

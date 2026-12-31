@@ -1,9 +1,11 @@
-// The square: a list of public profiles, plus yes signals, shared date preferences and plans.
+// The square: a list of public profiles, plus yes signals, shared date preferences, plans, and
+// the messages of two people who both said yes.
 // Profile text is untrusted, so only the output of ProfileTemplate.clean is ever stored
 // or served.
 import { ProfileTemplate } from "../../../site/js/profile-template.js";
 import { Catfish } from "../../../site/js/catfish.js";
 import { DEMO_PROFILES } from "../../../site/js/demo-data.js";
+import { CHAT, ChatRules } from "../../../site/js/chat-rules.js";
 import { PlanRules, TIME_SLOTS } from "../../../site/js/plan-rules.js";
 import { Security } from "./security.js";
 import { Store } from "./store.js";
@@ -23,6 +25,10 @@ const CORS = {
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
+
+/** What belongs to one pair. Only our own site's pages may read these answers. */
+const PAIR_PATH = /^\/matches\/([^/]+)\/([^/]+)(?:\/(messages|block))?$/;
+const NO_MATCH = "You can only write to each other after a mutual yes.";
 
 const DEMO = new Map();
 for (const profile of DEMO_PROFILES) {
@@ -51,6 +57,17 @@ export class Square {
    * :return: A Response that always carries the CORS headers.
    */
   async handle(request, env) {
+    const response = await this.answer(request, env);
+    if (PAIR_PATH.test(new URL(request.url).pathname)) {
+      response.headers.delete("Access-Control-Allow-Origin");
+      if (env.SITE_ORIGIN) {
+        response.headers.set("Access-Control-Allow-Origin", new URL(env.SITE_ORIGIN).origin);
+      }
+    }
+    return response;
+  }
+
+  async answer(request, env) {
     try {
       return await this.route(request, new Store(env.DB), env.SITE_ORIGIN);
     } catch (error) {
@@ -108,6 +125,17 @@ export class Square {
     const person = Square.personIn(url.pathname);
     if (request.method === "GET" && person !== null && site) {
       return Square.toPersonPage(person, site);
+    }
+    const [, from, to, part = ""] = url.pathname.match(PAIR_PATH) || [];
+    switch (from && `${request.method} ${part}`) {
+      case "GET messages":
+        return this.readMessages(request, from, to, url, store);
+      case "POST messages":
+        return this.sendMessage(request, from, to, store);
+      case "POST block":
+        return this.block(request, from, to, store);
+      case "DELETE ":
+        return this.unmatch(request, from, to, store);
     }
     const file = url.pathname.match(/^\/p\/([^/]+)\/([^/]+)$/);
     if (request.method === "GET" && file) {
@@ -244,6 +272,9 @@ export class Square {
     if (!(await store.profile(to))) {
       throw new HttpError(404, "No such profile.");
     }
+    if (await store.hasBlocked(from, to)) {
+      throw new HttpError(409, "You blocked this person.");
+    }
     await store.addYes(from, to, this.now());
     return Square.json({ ok: true, mutual: await store.isMutual(from, to) });
   }
@@ -363,6 +394,58 @@ export class Square {
     return Square.json({ ok: true });
   }
 
+  // Messages between two people who both said yes. from is always the caller. Someone who was
+  // blocked or unmatched gets the same answer as someone who never matched.
+
+  async readMessages(request, from, to, url, store) {
+    await Square.requireOwner(request, from, store);
+    await Square.requireMutual(from, to, store, NO_MATCH);
+    const after = Number(url.searchParams.get("after") ?? 0);
+    if (!Number.isSafeInteger(after) || after < 0) {
+      throw new HttpError(400, "after must be the id of a message.");
+    }
+    return Square.json({ messages: await store.messages(from, to, after) });
+  }
+
+  async sendMessage(request, from, to, store) {
+    const { text, key } = await Square.readBody(request);
+    await Square.requireOwner(request, from, store);
+    await Square.requireMutual(from, to, store, NO_MATCH);
+    const clean = ChatRules.clean(text);
+    const problem = ChatRules.problem(clean);
+    if (problem) {
+      throw new HttpError(400, problem);
+    }
+    if (typeof key !== "string" || !/^[a-z0-9-]{8,40}$/i.test(key)) {
+      throw new HttpError(400, "The message needs a key.");
+    }
+    const message = await store.addMessage(from, to, key, clean, this.now(), CHAT);
+    if (!message) {
+      await Square.requireMutual(from, to, store, NO_MATCH);
+      throw new HttpError(429, "That's a lot of messages at once. Wait a minute and try again.");
+    }
+    return Square.json({ message: message }, 201);
+  }
+
+  /** End the match. The other person's page then only says that it has ended. */
+  async unmatch(request, from, to, store) {
+    await Square.requireOwner(request, from, store);
+    await Square.requireMutual(from, to, store, "There is no match to end.");
+    await store.endMatch(from, to);
+    return Square.json({ ok: true });
+  }
+
+  /** End the match for good. It holds on every device, because it is kept here. */
+  async block(request, from, to, store) {
+    await Square.requireOwner(request, from, store);
+    Square.requireId(to);
+    if (from === to || !(await store.profile(to))) {
+      throw new HttpError(404, "No such profile.");
+    }
+    await store.endMatch(from, to, this.now());
+    return Square.json({ ok: true });
+  }
+
   // Checks
 
   /** Refuse anything that is not shaped like a profile id. */
@@ -389,10 +472,10 @@ export class Square {
   }
 
   /** Refuse unless both said yes. The message never says which yes is missing. */
-  static async requireMutual(from, to, store) {
+  static async requireMutual(from, to, store, reason = "You can only plan a date after a mutual yes.") {
     Square.requireId(to);
     if (!(await store.isMutual(from, to))) {
-      throw new HttpError(409, "You can only plan a date after a mutual yes.");
+      throw new HttpError(409, reason);
     }
   }
 

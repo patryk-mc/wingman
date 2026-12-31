@@ -42,7 +42,8 @@
     <a class="ai-row" href="#settings" data-view-link="settings"><span>AI model settings</span> <span class="ai-now"></span></a>
     <details class="assistant-note">
       <summary>What gets sent to the AI</summary>
-      <p>Your messages, the public profiles your wingman reads and where your matches and plans stand. Your own profile too, so your wingman can compare, and on a date both wingmen's questions and answers. Never the dealbreakers you tick.</p>
+      <p>Your messages, the public profiles your wingman reads and where your matches and plans stand. Your own profile too, so your wingman can compare, and on a date both wingmen's questions and answers. Never the dealbreakers you tick, and never what you and a real match write to each other.</p>
+      <p>If you write to someone made up, your messages go to the AI too, because their wingman answers.</p>
       <p>On the free option that goes to Cloudflare Workers AI. With your own key it goes to your provider instead. Both wingmen on a date run in your browser. You confirm anything that cannot be undone before it happens.</p>
     </details>
   </section>
@@ -83,6 +84,9 @@
       <section id="plan-section" data-view-name="plan" aria-labelledby="plan-heading">
         <h1 id="plan-heading" class="view-title">The plan</h1>
         <div id="plan"></div>
+        <!-- What two people who both said yes write to each other (js/chat-ui.js). -->
+        <div id="message-people" class="message-people"></div>
+        <div id="message-room"></div>
       </section>
 
       <section id="you" data-view-name="you" aria-labelledby="you-heading">
@@ -138,12 +142,12 @@
           <li>
             <div id="how-talk" class="how-art" aria-hidden="true"></div>
             <h2>The wingmen talk first</h2>
-            <p>You see each person first. If you send it, yours asks their wingman a few questions and tells you if it's worth a coffee.</p>
+            <p>You see each person first. If you send it, yours talks to theirs for five rounds, then tells you what fits, what might not, and if it's worth a coffee.</p>
           </li>
           <li>
             <div id="how-meet" class="how-art" aria-hidden="true"></div>
             <h2>You both say yes</h2>
-            <p>Your wingman finds a time that suits you both and asks the café for a table. Then you go.</p>
+            <p>Now you can write to each other. Your wingman finds a time that suits you both and asks the café for a table. Then you go.</p>
           </li>
         </ol>
         <details id="how-details" class="fold">
@@ -151,11 +155,13 @@
           <dl class="facts">
             <div><dt>Who it's for</dt><dd>Anyone 18 or over. It's a demo for the Open Agentic Web Challenge, so the people and the café are made up. We don't check who anyone is, and we can't promise that a date is safe or that a match will work.</dd></div>
             <div><dt>The other wingman</dt><dd>It runs in your browser from what that person published. It isn't them, and it knows nothing else. You only get a verdict if it was reached and answered.</dd></div>
-            <div><dt>The AI</dt><dd>The free one is Cloudflare Workers AI. It runs an open model, and this site pays for it up to a daily limit. It gets your messages, your profile, the profiles your wingman reads and what the wingmen say to each other. You can <a href="#settings" data-view-link="settings">use your own key</a> instead.</dd></div>
+            <div><dt>The AI</dt><dd>The free one is Cloudflare Workers AI. It runs an open model, and this site pays for it up to a daily limit. It gets your messages, your profile, the profiles your wingman reads what the wingmen say to each other, and what you write to someone made up. It never gets messages between two real people. You can <a href="#settings" data-view-link="settings">use your own key</a> instead.</dd></div>
             <div><dt>Your dealbreakers</dt><dd>They stay in your browser. The page compares them itself, and the AI never gets them. Free times, budgets and opening hours are also checked by the page.</dd></div>
             <div><dt>The catfish check</dt><dd>Before your wingman reads someone's profile or answers, the page looks for text written to trick it. It can miss things, and it can't tell you who somebody is.</dd></div>
+            <div><dt>Writing to each other</dt><dd>It opens only after you both said yes. With a real person it's just the two of you, and either can unmatch, or block the other, which deletes the messages. Someone made up can't write, so their wingman answers, and that chat stays in your browser.</dd></div>
             <div><dt>What our server keeps</dt><dd>
               <p>Published profiles, and who said yes to whom. We can see a one-sided yes, but the other person can't.</p>
+              <p>The messages between you and a real match, up to the last 200, until one of you unmatches, blocks the other or deletes their profile. Our server can read them. We also keep who blocked whom.</p>
               <p>For a real match, the times, budget and area you share are kept until the date is booked or cancelled, or for about seven days. The plan, both approvals and the booking reference are kept for about seven days.</p>
               <p>To limit misuse, we count published profiles for about two days, and free AI calls until the next day's first call. Both are counted per scrambled (hashed) network address.</p>
             </dd></div>

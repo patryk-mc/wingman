@@ -8,6 +8,7 @@ import { Catfish } from "../js/catfish.js";
 import { DateNight } from "../js/date.js";
 import { PlanRules } from "../js/plan-rules.js";
 import { ProfileTemplate, TEXT_FIELDS } from "../js/profile-template.js";
+import { ROUNDS } from "../js/date-script.js";
 import { Engine } from "../runtime/engine.js";
 import { COFFEE_REPORT, GOOD_PLAN, LIVE, ME, SQUARE, NOW, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage } from "./helpers.mjs";
 
@@ -71,13 +72,19 @@ async function realEngine(t, script, files = () => ProfileTemplate.build("zoe", 
   return { engine: engine, seen: seen };
 }
 
+/** The model's replies for a whole date: our question and their answer in each round, then the report. */
+const wholeDate = () => [...ROUNDS.flatMap((_, index) => [{ tool: "date", args: { request: `Question ${index + 1}?` } }, `Zoe likes bread. (${index + 1})`]), COFFEE_REPORT];
+
 const go = (profile, engine) => DateNight.run(profile, { askPermission: async () => true, makeEngine: () => engine });
 
 test("a real-engine date runs what was scanned, and reads each file once", async (t) => {
-  const { engine, seen } = await realEngine(t, [{ tool: "date", args: { request: "Hi?" } }, "Zoe likes bread.", COFFEE_REPORT]);
+  const { engine, seen } = await realEngine(t, wholeDate());
   const { profile } = App.page.addOutsideProfile(ADDRESS);
   const result = await go(profile, engine);
   assert.equal(result.status, "done");
+  assert.equal(result.report.verdict, "coffee");
+  assert.deepEqual(result.rounds.map(({ request }) => request), ROUNDS.map((_, index) => `Question ${index + 1}?`));
+  assert.equal(seen.models.length, 11, "Two calls a round and one for the report. The runtime's last word in a round costs none.");
   assert.equal(seen.urls.filter((url) => url.startsWith(HOST)).length, 2);
   for (const options of seen.options) {
     assert.equal(options.redirect, "error", "A redirect would reach a host nobody approved.");
@@ -87,7 +94,7 @@ test("a real-engine date runs what was scanned, and reads each file once", async
 });
 
 test("a profile that changes after the scan never gets its new files loaded", async (t) => {
-  const { engine, seen } = await realEngine(t, [{ tool: "date", args: { request: "Hi?" } }, "Zoe likes bread.", COFFEE_REPORT], (round) => {
+  const { engine, seen } = await realEngine(t, wholeDate(), (round) => {
     const files = ProfileTemplate.build("zoe", { ...ME, name: "Zoe" });
     if (round > 1) {
       // An action bridge is a page of theirs that the runtime opens in a frame.
@@ -118,14 +125,15 @@ test("a manifest can't send the page to another host", async (t) => {
 
 test("on a date our wingman has the date tool and no way to plan, book or say yes", async (t) => {
   const { engine, seen } = await realEngine(t, [
-    { tool: "date", args: { request: "Hi?" } }, "Zoe likes bread.",
-    { tool: "planner", args: { request: "Propose a plan with maya." } }, COFFEE_REPORT,
+    { tool: "planner", args: { request: "Propose a plan with maya." } }, { tool: "date", args: { request: "Hi?" } }, "Zoe likes bread.",
+    ...wholeDate().slice(2),
   ]);
   const { profile } = App.page.addOutsideProfile(ADDRESS);
-  await go(profile, engine);
-  const offered = seen.models[0].tools.map((tool) => tool.function.name);
-  assert.deepEqual(offered.filter((name) => name !== "render_cruse"), ["date"]);
-  assert.equal(seen.models.length, 4, "The planner's own model never ran.");
+  assert.equal((await go(profile, engine)).status, "done");
+  for (const { tools } of seen.models) {
+    assert.ok((tools ?? []).every((tool) => tool.function.name === "date"));
+  }
+  assert.equal(seen.models.length, 12, "The planner's own model never ran.");
 });
 
 test("the chat scans any address that is not one of our venues", async (t) => {

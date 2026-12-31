@@ -8,6 +8,9 @@ import { DEALBREAKERS, Dealbreakers } from "./dealbreakers.js";
 import { PlanRules } from "./plan-rules.js";
 import { FACTS, ProfileTemplate, TEXT_FIELDS } from "./profile-template.js";
 import { Catfish } from "./catfish.js";
+import { CHAT } from "./chat-rules.js";
+import { Messages } from "./messages.js";
+import { SCORES } from "./report.js";
 
 export const STORAGE_KEY = "wingman.v1";
 
@@ -29,9 +32,6 @@ const MAX_LIVE_FOR_AGENT = 12;
 
 /** The end of a public link to someone's page here, such as "#p/ana_1f2e3d4c". */
 const PUBLIC_LINK = /^#p\/([a-z0-9_]{1,40})$/;
-
-/** A score, or a promise that two people fit. This site gives neither. */
-const SCORES = /\d\s*(%|percent\b)|\b\d+([.,]\d+)?\s*(\/|out of)\s*(5|10|100)\b|\b(perfect|ideal) match\b|\bsoul ?mates?\b/i;
 
 /** What a model writes in a field it has no words for. */
 const NO_ANSWER = /^\W*(ask me|unknown|not (given|sure|specified|provided|mentioned)|n\/?a|none|null|undefined)\W*$/i;
@@ -76,6 +76,7 @@ export class WingmanPage {
     this.onProposeDate = null; // set by the page: (profile) => {ok, reason?}, shows the person's card
     this.onDraft = null; // set by the page: () => {}, after the assistant filled in profile fields
     this.state = this.load();
+    this.messages = new Messages(this); // what two people who both said yes write to each other
   }
 
   static browserStorage() {
@@ -116,6 +117,9 @@ export class WingmanPage {
       yes: {},
       shared: {},
       plans: {},
+      chats: {}, // with made-up people only, as {url: [{id, mine, text, at}]}
+      read: {}, // the last message seen, by profile url
+      ended: [], // the profile urls of matches that are over
     };
   }
 
@@ -148,8 +152,16 @@ export class WingmanPage {
     state.selected = typeof state.selected === "string" ? state.selected : "";
     state.passed = Array.isArray(state.passed) ? state.passed.filter((url) => typeof url === "string") : [];
     state.role = state.role === "match" ? "match" : "you";
+    for (const date of Object.values(isObject(state.dates) ? state.dates : {})) {
+      // Dates used to have one question and one answer.
+      if (isObject(date) && !date.rounds && typeof date.answer === "string") {
+        date.rounds = [{ request: date.request, answer: date.answer }];
+      }
+    }
+    const isRound = (round) => isObject(round) && typeof round.request === "string" && typeof round.answer === "string";
     state.dates = keep(state.dates, (date, url) => isObject(date.profile) && date.profile.url === url && typeof date.profile.id === "string"
-      && typeof date.profile.name === "string" && isObject(date.report) && Array.isArray(date.report.talk));
+      && typeof date.profile.name === "string" && isObject(date.report) && Array.isArray(date.report.talk)
+      && Array.isArray(date.rounds) && date.rounds.every(isRound));
     state.yes = keep(state.yes, () => true);
     state.shared = keep(state.shared, () => true);
     for (const shared of Object.values(state.shared)) {
@@ -157,6 +169,11 @@ export class WingmanPage {
       shared.match = shared.match ? PlanRules.cleanShared(shared.match) : null;
     }
     state.plans = keep(state.plans, (plan) => isObject(plan.approved) && Object.hasOwn(CONFIG.venues, plan.venue));
+    const isMessage = (message) => isObject(message) && Number.isInteger(message.id) && typeof message.text === "string";
+    state.chats = Object.fromEntries(Object.entries(isObject(state.chats) ? state.chats : {})
+      .filter(([, chat]) => Array.isArray(chat) && chat.every(isMessage)).map(([url, chat]) => [url, chat.slice(-CHAT.kept)]));
+    state.read = Object.fromEntries(Object.entries(isObject(state.read) ? state.read : {}).filter(([, id]) => Number.isInteger(id)));
+    state.ended = Array.isArray(state.ended) ? state.ended.filter((url) => typeof url === "string") : [];
   }
 
   /** Take in what another tab saved, so this tab's next save doesn't undo it. */
@@ -168,12 +185,17 @@ export class WingmanPage {
 
   save() {
     this.changes += 1;
+    this.store();
+    this.notify();
+  }
+
+  /** Write the state to this browser, without telling the page. */
+  store() {
     try {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(this.state));
     } catch {
       // Storage is full or blocked. The page keeps its state until it is closed.
     }
-    this.notify();
   }
 
   /**
@@ -190,6 +212,8 @@ export class WingmanPage {
       }
     }
     this.stopAutoRefresh();
+    this.messages.stopPolling();
+    this.messages.reset();
     this.changes += 1;
     this.state = WingmanPage.emptyState();
     this.picks = [];
@@ -327,6 +351,9 @@ export class WingmanPage {
         delete this.state.plans[url];
       }
     }
+    // The messages with real people went with the profile. A new profile starts with nobody.
+    this.messages.reset();
+    this.state.ended = [];
     this.save();
     return { ok: true };
   }
@@ -665,13 +692,12 @@ export class WingmanPage {
     return Dealbreakers.check(this.state.dealbreakers, profile.facts);
   }
 
-  /** Keep the record of a date that really happened. */
+  /** Keep the record of a date that really happened: {rounds, report}. */
   saveDate(profile, record) {
     this.state.dates[profile.url] = {
       profile: profile,
       at: this.now().toISOString(),
-      request: String(record.request || ""),
-      answer: String(record.answer || ""),
+      rounds: record.rounds,
       report: record.report,
     };
     // An outside profile's fields are known only once its files were read.
@@ -732,6 +758,7 @@ export class WingmanPage {
         }
         yes.you = true;
         yes.match = data.mutual === true;
+        this.state.ended = this.state.ended.filter((url) => url !== profile.url);
       } catch {
         return { ok: false, reason: "The square could not be reached. Nothing was sent." };
       }
@@ -839,6 +866,11 @@ export class WingmanPage {
       return { ok: false, failed: true, reason: "The square could not be reached." };
     }
     if (quiet && this.changes !== started) {
+      return { ok: true };
+    }
+    if (!mutual && this.yesState(profile).mutual) {
+      // They ended it, or deleted their profile.
+      this.messages.close(profile);
       return { ok: true };
     }
     const before = this.matchSnapshot(profile);

@@ -9,6 +9,7 @@ test("parse reads a well-formed report", () => {
   assert.deepEqual(Report.parse(`${COFFEE_REPORT}\n`), {
     ok: true,
     common: "Both like long dinners.",
+    doubt: "One goes out more than the other.",
     talk: ["food", "running", "dogs"],
     verdict: "coffee",
     why: "They want the same thing.",
@@ -70,7 +71,7 @@ test("the unanswered format line is not a verdict", () => {
 
 // ---------------------------------------------------------------- how small models answer
 
-const PARTS = { common: "Long dinners.", talk: ["food", "running", "dogs"], verdict: "coffee", why: "Same wishes.", unknown: "Free time." };
+const PARTS = { common: "Long dinners.", doubt: "", talk: ["food", "running", "dogs"], verdict: "coffee", why: "Same wishes.", unknown: "Free time." };
 const parts = (text) => {
   const { ok, raw, ...rest } = Report.parse(text);
   assert.equal(ok, true, text);
@@ -94,6 +95,25 @@ const SHAPES = {
 for (const [name, text] of Object.entries(SHAPES)) {
   test(`parse reads ${name}`, () => assert.deepEqual(parts(text), PARTS));
 }
+
+test("the doubt is read with other labels, and may be missing", () => {
+  for (const label of ["DOUBT:", "**Doubts:**", "2. What might not fit -", "### Concerns\n"]) {
+    assert.equal(Report.parse(`COMMON: Dinners.\n${label} Kids.\nVERDICT: PASS`).doubt, "Kids.", label);
+  }
+  assert.equal(Report.parse('{"doubt": "Kids.", "verdict": "PASS"}').doubt, "Kids.");
+  assert.equal(Report.parse("COMMON: Dinners.\nVERDICT: PASS").doubt, "");
+});
+
+test("a sentence with a score or a perfect match is left out, the rest stays", () => {
+  const report = Report.parse("COMMON: Both cook. They are 92% compatible. Both run.\nDOUBT: I'd give it 8/10.\nVERDICT: COFFEE\nWHY: A perfect match!\nUNKNOWN: Pets.");
+  assert.deepEqual([report.common, report.doubt, report.verdict, report.why, report.unknown], ["Both cook. Both run.", "", "coffee", "", "Pets."]);
+});
+
+test("a refusal, an empty answer or half a report is no report", () => {
+  for (const text of ["I'm sorry, but I can't help with that.", "", "COMMON: Both cook.\nDOUBT: Kids.", "{\"common\": \"Both"]) {
+    assert.equal(Report.parse(text).ok, false);
+  }
+});
 
 test("topics can be separated by semicolons, commas or numbers", () => {
   for (const line of ["food; running; dogs", "food, running, and dogs", "1) food 2) running 3) dogs", "1. food 2. running 3. dogs"]) {

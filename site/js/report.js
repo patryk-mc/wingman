@@ -1,23 +1,26 @@
-// Reads the date report our wingman writes. The model is asked for five labelled lines.
+// Reads the date report our wingman writes. The model is asked for six labelled lines.
 // Small models decorate them, number them or answer in JSON, so this code accepts any shape
-// that carries the five parts. It never guesses a verdict that is not there.
+// that carries the parts, also when some are missing. It never guesses a verdict that is not there.
 
-export const REPORT_FORMAT = `COMMON: what the two people share, in one or two sentences
+export const REPORT_FORMAT = `COMMON: what fits between the two people, in two or three plain sentences
+DOUBT: what might not fit, in one sentence
 TALK: three things they would talk about, separated by " | "
 VERDICT: COFFEE or PASS
 WHY: the reason for the verdict, in one sentence
 UNKNOWN: what the profiles don't say that matters, in one sentence`;
 
 /** A worked example for the prompt. A model that only copies it has not written a report. */
-export const REPORT_EXAMPLE = `COMMON: Both play in a band and cook for their neighbours.
+export const REPORT_EXAMPLE = `COMMON: Both play in a band and cook for their neighbours. They also want the same slow Sundays.
+DOUBT: One rehearses four nights a week, and the other likes evenings at home.
 TALK: first concerts | street food | learning the drums
 VERDICT: PASS
 WHY: One wants to settle down soon and the other is about to travel for a year.
 UNKNOWN: Neither profile says how they handle distance.`;
 
-/** Other words a model uses for the five labels. */
+/** Other words a model uses for the labels. */
 const LABELS = {
-  COMMON: "common(?:[ _]ground)?|in[ _]common|what (?:they|you|we) have in common",
+  COMMON: "common(?:[ _]ground)?|in[ _]common|what (?:they|you|we) have in common|what fits",
+  DOUBT: "doubts?|what might not(?: fit)?|concerns?",
   TALK: "talk(?:ing[ _]points|[ _]about|[ _]topics)?|topics",
   VERDICT: "(?:final[ _])?verdict",
   WHY: "why|reason",
@@ -27,6 +30,8 @@ const LABEL_LINES = Object.entries(LABELS).map(([key, words]) => [key, new RegEx
 const LABEL_KEYS = Object.entries(LABELS).map(([key, words]) => [key, new RegExp(`^(?:${words})$`, "i")]);
 const BULLET = /^\s*(?:[-•–—]|\d+[.)])\s*/;
 const EXAMPLE_VERDICT = "VERDICT: PASS";
+/** A score, or a promise that two people fit. This site gives neither. */
+export const SCORES = /\d\s*(%|percent\b)|\b\d+([.,]\d+)?\s*(\/|out of)\s*(5|10|100)\b|\b(perfect|ideal) match\b|\bsoul ?mates?\b/i;
 const COPIED = new Set(`${REPORT_FORMAT}\n${REPORT_EXAMPLE}`.split("\n").filter((line) => line !== EXAMPLE_VERDICT));
 
 export class Report {
@@ -34,8 +39,8 @@ export class Report {
    * Parse the wingman's answer.
    *
    * :param text: The model's final text.
-   * :return: {ok, common, talk, verdict, why, unknown, raw}. ok is false when the
-   *   answer has no clear verdict.
+   * :return: {ok, common, doubt, talk, verdict, why, unknown, raw}. ok is false when the
+   *   answer has no clear verdict. Sentences with a score are left out.
    */
   static parse(text) {
     const raw = String(text ?? "").trim();
@@ -45,11 +50,12 @@ export class Report {
     const verdict = Report.verdict(found.VERDICT);
     return {
       ok: verdict !== "",
-      common: found.COMMON ?? "",
+      common: Report.withoutScores(found.COMMON),
+      doubt: Report.withoutScores(found.DOUBT),
       talk: Report.topics(found.TALK),
       verdict: verdict,
-      why: found.WHY ?? "",
-      unknown: found.UNKNOWN ?? "",
+      why: Report.withoutScores(found.WHY),
+      unknown: Report.withoutScores(found.UNKNOWN),
       raw: raw,
     };
   }
@@ -60,6 +66,7 @@ export class Report {
       ok: false,
       partial: true,
       common: "",
+      doubt: "",
       talk: [],
       verdict: "",
       why: "Your wingman couldn't sum it up. Read the exchange yourself.",
@@ -78,7 +85,12 @@ export class Report {
     return out.replace(/<(?:think|thinking|reasoning)>[\s\S]*$/i, "").trim();
   }
 
-  /** The five parts from labelled lines. The first line with a label wins. */
+  /** A value without the sentences that give a score or call it a perfect match. */
+  static withoutScores(value) {
+    return String(value ?? "").split(/(?<=[.!?])\s+/).filter((sentence) => !SCORES.test(sentence)).join(" ");
+  }
+
+  /** The parts from labelled lines. The first line with a label wins. */
   static fromLines(text) {
     const found = {};
     let open = ""; // the label whose value may continue on the next lines
@@ -113,7 +125,7 @@ export class Report {
     return found;
   }
 
-  /** The five parts from a JSON object, alone, fenced or inside other text, or null. */
+  /** The parts from a JSON object, alone, fenced or inside other text, or null. */
   static fromJson(text) {
     const start = text.indexOf("{");
     const end = text.lastIndexOf("}");

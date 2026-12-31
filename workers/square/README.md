@@ -2,11 +2,11 @@
 
 The square is where Wingman profiles live. It is a Cloudflare Worker with a D1 database.
 
-It lists public profiles and serves each one as a tiny agent network that any site can load. It also records who said yes to whom, and holds the date preferences two people share after they match, and their plan.
+It lists public profiles and serves each one as a tiny agent network that any site can load. It also records who said yes to whom, and holds the date preferences two people share after they match, their plan and their messages.
 
 ## Endpoints
 
-Every answer is JSON unless noted, and every answer can be read from any site (`Access-Control-Allow-Origin: *`). There are no cookies. An owner proves who they are with `Authorization: Bearer <ownerToken>`. Errors look like `{"error": "..."}`.
+Every answer is JSON unless noted, and can be read from any site (`Access-Control-Allow-Origin: *`). The routes under `/matches/<me>/<them>` are the exception: only our own site (`SITE_ORIGIN`) can read those. There are no cookies. An owner proves who they are with `Authorization: Bearer <ownerToken>`. Errors look like `{"error": "..."}`.
 
 | Request | Token | Answer |
 |---|---|---|
@@ -32,6 +32,12 @@ Every answer is JSON unless noted, and every answer can be read from any site (`
 | `POST /plan/claim` with `{from, to}` | `from` | `{ok: true}`. Needs both approvals. Holds the booking for the caller for 10 minutes |
 | `PUT /plan/booking` with `{from, to, reference}` | `from` | `{ok: true}`. Needs both approvals and the caller's claim. Deletes both people's preferences for the pair |
 | `DELETE /plan?from=<id>&to=<id>` | `from` | `{ok: true}`. Deletes the plan and both people's preferences for the pair |
+| `GET /matches/<me>/<them>/messages?after=<id>` | `me` | `{messages: [{id, mine, text, at}]}`, oldest first, only those newer than `after` |
+| `POST /matches/<me>/<them>/messages` with `{text, key}` | `me` | 201 `{message}`. `key` is a random id for this message, 8 to 40 letters, digits or dashes. Sending the same key again adds nothing |
+| `DELETE /matches/<me>/<them>` | `me` | `{ok: true}`. Unmatch: deletes both yeses, the messages, and what the two planned |
+| `POST /matches/<me>/<them>/block` | `me` | `{ok: true}`. The same, and `them` can't match with `me` or write to them again |
+
+Messages need a mutual yes, which is checked on every request. A message is text of at most 500 characters. One person can send 20 a minute, and a pair keeps its last 200. When there is no mutual yes the answer is always the same 409, whether the two never matched, one of them unmatched, or one blocked the other. So nobody can find out from it that they were blocked.
 
 A plan is `{slot, date, time, venue, pricePerPerson}`. Other fields are dropped, and a field with the wrong shape is a 400. The square doesn't know what a venue is or check the plan against the preferences: each person's page does that before it offers the plan for approval.
 
@@ -46,9 +52,9 @@ A listed profile is `{id, url, list, fictional, name, age, city, about, cares, l
 | 400 | Something in the request is missing or wrong |
 | 403 | The owner token is missing or wrong |
 | 404 | No such profile or path |
-| 409 | The two people have not both said yes, or the plan was changed, is already booked, lacks an approval or is being booked by the other person |
+| 409 | The two people have not both said yes, the caller blocked the other person, or the plan was changed, is already booked, lacks an approval or is being booked by the other person |
 | 413 | The body is over 20 KB |
-| 429 | More than 20 profiles published from one address today |
+| 429 | More than 20 profiles published from one address today, or more than 20 messages from one person in a minute |
 
 The demo list comes from `site/js/demo-data.js`, not from the database. Nobody can add to it.
 
@@ -58,6 +64,8 @@ The demo list comes from `site/js/demo-data.js`, not from the database. Nobody c
 - **Yes signals.** The server can see a one-sided yes. The other person can't: no endpoint reveals it until both have said yes. A yes to a fictional person is not stored.
 - **Date preferences people chose to share** (times, budget, area). They are deleted when planning ends. After 7 days they are no longer served, and a daily job deletes them.
 - **The plan of a matched pair**, who approved it and the booking reference. A cancelled plan is deleted at once. Otherwise it goes the same way as preferences, 7 days after it was proposed or booked.
+- **The messages of a matched pair**, as plain text, so whoever runs this server can read them. They go when either person unmatches, blocks the other or deletes their profile. They are never sent to an AI.
+- **Who blocked whom**, until one of the two profiles is deleted.
 - **Who of a matched pair is booking right now**, and since when. It goes when the plan is booked, changed or cancelled, or with the daily job after 7 days.
 - **A SHA-256 hash of each owner token.**
 - **A publish count per hashed IP address and day**, for the rate limit. The daily job deletes counts older than two days.
@@ -67,7 +75,7 @@ The demo list comes from `site/js/demo-data.js`, not from the database. Nobody c
 - Private dealbreakers. They never reach the square.
 - Raw IP addresses.
 - Raw owner tokens. A lost token can't be recovered.
-- Anything about a deleted profile. Deleting it also deletes its yeses, shared preferences and plans. Copies of its public files can stay in caches for up to a minute.
+- Anything about a deleted profile. Deleting it also deletes its yeses, shared preferences, plans, messages and blocks. Copies of its public files can stay in caches for up to a minute.
 
 The IP hash hides the address from a casual look, but it is not strong anonymity. Someone with the database could guess addresses and compare hashes. That is one reason the counts are deleted.
 
