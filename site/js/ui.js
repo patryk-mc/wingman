@@ -103,7 +103,10 @@ export class PageUi {
     const demo = selected && WingmanPage.isDemo(selected);
     const role = demo ? page.state.role : "you";
     const matchName = selected ? selected.name : "your match";
+    const noProfile = Boolean(ProfileTemplate.problem(page.state.me.fields));
     PageUi.mount("role-switch", [
+      // A first-time visitor can skip the profile form and go straight to a date.
+      noProfile ? el("button", { type: "button", class: "primary", text: "Try it now with a sample profile", onclick: PageUi.quickStart }) : null,
       el("p", { class: "demo-note", text: "Demo mode: the people in the square are made up, so you can play both sides. Switch to see what your match sees." }),
       el("div", { class: "role-buttons", role: "group", "aria-label": "Who you are playing" }, [
         el("button", { type: "button", class: role === "you" ? "on" : "", "aria-pressed": String(role === "you"), text: "You", onclick: () => PageUi.setRole("you") }),
@@ -215,6 +218,12 @@ export class PageUi {
     PageUi.drawn.profile = ""; // replace unsaved typing too
     App.page.setMyFields(SAMPLE_ME);
     PageUi.say("profile", "Sample profile loaded. Riley is made up; change anything you like.");
+  }
+
+  /** Load the sample profile and bring the date button into view. */
+  static quickStart() {
+    PageUi.useSample();
+    document.getElementById("date-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   static readAnswer(text) {
