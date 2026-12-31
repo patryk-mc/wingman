@@ -1,0 +1,99 @@
+# 2. Architecture
+
+## The five parts
+
+| Part | Folder | What it is | Hosting |
+|---|---|---|---|
+| Main site | `site/` | The page visitors use. Static files, no build step | Cloudflare Pages |
+| Square | `workers/square/` | Published profiles, the list, yes signals, what a matched pair shares, the pair's plan | Cloudflare Worker with a D1 database |
+| AI relay | `workers/relay/` | Sends visitors' AI requests to Google's Gemini API with our key, up to a daily limit | Cloudflare Worker with a Durable Object counter |
+| Café | `cafe/` | Juniper Café, a fictional second site with its own agent, table list and booking | Cloudflare Pages |
+| Profile kit | `kit/profile/` | Builds the two profile files so anyone can host their own | Any static host |
+
+## Where the agents run
+
+Every agent runs inside the visitor's browser, in the organisers' runtime (`site/runtime/`). A profile or a café on the web is only a set of files: an agent's instructions plus what it may do. The browser downloads those files and runs that agent itself. Our servers never run an agent.
+
+There are four agents in play:
+
+| Agent | Defined in | Can do |
+|---|---|---|
+| `wingman` | `site/wingman.hocon` | Read the profile list, a profile and the match state. Call the selected profile (the `date` link slot). Hand work to `planner` |
+| `planner` | `site/wingman.hocon` | Read the match state, propose a plan, record a booking, send a yes. Call the café's agent |
+| A profile's wingman | The profile's own network file, built from `site/js/profile-template.js` | Answer questions from the public profile. No tools |
+| `juniper_host` | `cafe/juniper_cafe.hocon` | Give café facts, list free tables, book a table |
+
+`*.hocon` is the source. `*.network.json` is built from it and must be rebuilt after any change (see [03-run-and-test.md](03-run-and-test.md)).
+
+## How a date connects two agents
+
+1. Page code compares the visitor's dealbreakers with the profile's published facts. No AI, nothing sent.
+2. The page shows its own permission card. Nothing is fetched from the profile's address before the visitor allows it.
+3. Page code downloads the profile's two files once and runs the catfish check on them. The runtime is then given those same checked files.
+4. A fresh engine, with no memory of earlier dates, runs one turn. On a date the wingman's only tool is the call to the approved profile, once.
+5. The profile's agent answers. Page code runs the catfish check on the answer before the wingman reads it.
+6. The wingman writes five fixed lines. The page shows a report only if the profile's agent was really called and really answered.
+
+All of this is in `site/js/date.js`.
+
+## How planning connects two sites
+
+1. Both people say yes and share what they choose.
+2. The page sends a planning message into the chat. `wingman` hands it to `planner`.
+3. `planner` calls the café's agent. The runtime shows its standard consent card first.
+4. The café's agent reads free tables through the café's own code (`cafe/bridge/bridge-actions.js`, shared with any site) and answers.
+5. `planner` proposes one plan. `PlanRules.check` in `site/js/plan-rules.js` accepts or refuses it.
+6. Both approve. For real people the plan goes through the square, and each browser re-checks it.
+7. Booking runs in the café's own window (`cafe/bridge/booking-window.js`). The café allows it only from the main site's exact address.
+
+## The AI model
+
+- **Free option, the default:** the browser sends requests to the relay with no key. The relay adds our Gemini key and forwards them. When the daily allowance runs out, or Google refuses, the relay answers with a normal reply asking the visitor to use their own key. It never answers with an error status, because the organisers' checker reads that as "site down".
+- **Own key:** the visitor pastes a key in "AI model settings". It goes from their browser straight to their provider and never reaches our servers.
+- Settings are in `workers/relay/wrangler.jsonc`: provider address, model name, reply length, daily limits.
+
+## File map
+
+### `site/`
+
+| File | What it holds |
+|---|---|
+| `index.html`, `styles.css`, `assistant.css` | The page and its styles |
+| `site.js` | Starts the runtime, the greeting, the "say yes" dialog words |
+| `site-actions.js` | The six actions agents can call: `list_profiles`, `read_profile`, `get_match_state` (read), `propose_plan`, `record_booking` (write), `send_yes` (can't be undone, always asks) |
+| `wingman.hocon` | The two agents' instructions. Source of `wingman.network.json` |
+| `agent-manifest.json` | What the site publishes about itself: networks, AI route, allowed partners, actions |
+| `js/app.js` | The page object `WingmanPage`: all state and rules, no DOM. Saved in `localStorage` under `wingman.v1` |
+| `js/ui.js` | Draws the page from that state. Profile text is always set as text, never as HTML |
+| `js/date.js` | One date: permission, catfish check, the call, proof, the report |
+| `js/catfish.js` | The catfish check: patterns for manipulation, and structure rules for profile files |
+| `js/dealbreakers.js` | The fixed dealbreaker list and the check against published facts |
+| `js/plan-rules.js` | Time slots, areas and the plan rules |
+| `js/report.js` | The five-line report format and its parser |
+| `js/profile-template.js` | The fixed template every profile is built from. Also used by the square and the kit |
+| `js/demo-data.js` | The nine fictional people |
+| `js/config.js` | The square's address and the venue list |
+| `runtime/` | The organisers' runtime. Never edit |
+| `tests/` | Unit tests, hostile-input tests, and the organisers' template tests filled in for this site |
+| `_headers`, `404.html` | Cloudflare Pages settings |
+
+### `workers/square/`
+
+`src/index.js` (entry), `src/square.js` (routes), `src/store.js` (database queries), `src/security.js` (tokens, hashing), `schema.sql` (tables), `test/`. Its README lists every route.
+
+### `workers/relay/`
+
+`src/index.js` (entry and the daily counter), `src/relay.js` (all the logic), `wrangler.jsonc` (settings), `test/`. Its README explains each setting.
+
+### `cafe/`
+
+Same shape as `site/`: `index.html`, `site.js`, `site-actions.js`, `juniper_cafe.hocon`, `agent-manifest.json`, `js/`, `runtime/`, `tests/`. Plus `bridge/`, which is what other sites may call.
+
+### `scripts/`
+
+| File | What it does |
+|---|---|
+| `README.md` | How to run everything locally |
+| `dev-build.mjs` | Makes `.dev/site`, a copy of the main site that points at local addresses |
+| `fake-provider.mjs` | A scripted stand-in for the AI model, for local runs with no key |
+| `set-addresses.mjs`, `addresses.json` | Change the four web addresses in every file that names them |
