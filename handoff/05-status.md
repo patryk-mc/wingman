@@ -19,7 +19,7 @@ Last updated 31 December 2026.
 
 | Item | State |
 |---|---|
-| A real AI model | Never run. Every test used the scripted stand-in. The relay is set up for Gemini (`gemini-3.5-flash-lite`), but no key has been used yet |
+| A real AI model | Never run. Every test used the scripted stand-in. The relay is set up for Cloudflare Workers AI (`@cf/openai/gpt-oss-20b`), but no token has been used yet |
 | Deployment | Nothing is live. Needs Patryk's Cloudflare login |
 | Visual redesign | Done and in the repo. Screenshots were checked in headless Chrome only: no Safari, Firefox or real phone yet |
 | Devpost rules | Known only from summaries. Someone should read `/rules` and `/updates` in a browser |
@@ -29,8 +29,8 @@ Last updated 31 December 2026.
 ## What might need tuning once a real model runs
 
 - **Following the script.** The wingman must call the date exactly once and answer in five fixed lines (see `REPORT_FORMAT` in `site/js/report.js` and the prompt in `site/js/date.js`). If a model doesn't, the page says the date didn't happen. That is safe but a poor demo. The fix is wording, or a stronger model.
-- **The model's name.** If Gemini refuses `gemini-3.5-flash-lite`, change `UPSTREAM_MODEL` in `workers/relay/wrangler.jsonc`.
-- **Free-tier limits.** Gemini's free tier has limits per minute and per day, shared by every visitor. When they are hit the site shows "add your own key". For judging week, a paid key with a low spending cap is safer.
+- **The model.** If `@cf/openai/gpt-oss-20b` is refused or handles tool calls badly, change `UPSTREAM_MODEL` in `workers/relay/wrangler.jsonc`.
+- **The free allowance is small.** Workers AI gives 10,000 neurons a day on the free plan, shared by every visitor. That is roughly a few dozen dates, fewer if people also plan and book. When it is used up the site shows "add your own key" until midnight UTC. For judging week, the Workers Paid plan ($5 a month, then $0.011 per 1,000 neurons) removes that ceiling. Google's Gemini free tier was dropped because its terms don't allow it for apps offered in the EU.
 
 ## Known limits, accepted for now
 

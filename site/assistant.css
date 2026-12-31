@@ -151,7 +151,7 @@ body[data-drawer="open"] .assistant { visibility: visible; transform: none; }
 [data-ai="free"] .ai-free h3::after, [data-ai="own"] .ai-own h3::after { content: "In use"; padding: 2px 11px; border-radius: 999px; background: var(--ok); color: #fff; font: 700 0.78rem var(--text); }
 .ai-back { display: none; }
 [data-ai="own"] .ai-back { display: block; }
-/* The runtime names the model the site's file asks for. The relay answers with Gemini, as
+/* The runtime names the model the site's file asks for. The relay answers with Workers AI, as
    the free option says, so the runtime's line shows only for a visitor's own key. */
 [data-ai="free"] #ns-in-use { display: none; }
 #agent-app .ns-settings-advanced > summary { min-height: 44px; display: flex; align-items: center; }

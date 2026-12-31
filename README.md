@@ -24,7 +24,7 @@ The demo people and the café are fictional and labelled so. A "You / Your match
 |---|---|---|
 | Main site | `site/` | Static page. Network `wingman` with two agents: `wingman` (reads only) and `planner` (plans, books, sends a yes) |
 | Square | `workers/square/` | Cloudflare Worker with a D1 database. Hosts profiles, the list, yes signals, what a matched pair chose to share, and their plan |
-| AI relay | `workers/relay/` | Cloudflare Worker that passes visitors' model calls to Google's Gemini API (free tier), up to a daily limit. A visitor can use their own key instead |
+| AI relay | `workers/relay/` | Cloudflare Worker that passes visitors' model calls to Cloudflare Workers AI, up to a daily limit. A visitor can use their own key instead |
 | Café | `cafe/` | A second agentified site, Juniper Café. Shares its free tables with any site and its booking only with the main site |
 | Profile kit | `kit/profile/` | Build and host your own profile anywhere |
 
@@ -42,7 +42,7 @@ The demo people and the café are fictional and labelled so. A "You / Your match
 - In your browser: your draft profile, dealbreakers, reports and plans.
 - On the square: published profiles (public), yes signals, and what a matched pair chose to share until the date is booked or cancelled, or for about seven days (a daily job deletes them). A real pair's plan, both approvals and the booking reference are kept there too, until it is cancelled or for about seven days. We can see a one-sided yes; the other person can't. Also a hash of each owner token, and for about two days a publish count per hashed network address.
 - On the relay: a daily count of AI calls per hashed network address. It does not store messages.
-- At Google, on the free option: AI requests go through the relay to Google's Gemini API, and Google may use free-tier requests to improve its products. They contain profile text (the visitor's own and the other person's), the date's questions and answers, and chat messages with where matches and plans stand. Never dealbreakers.
+- At Cloudflare, on the free option: AI requests go through the relay to Cloudflare Workers AI, which runs an open model. They contain profile text (the visitor's own and the other person's), the date's questions and answers, and chat messages with where matches and plans stand. Never dealbreakers.
 - A visitor who uses their own AI key sends those requests to their own provider instead. The key goes only to that provider, never to our servers.
 
 ### What it does not do
