@@ -7,9 +7,9 @@ Last updated 31 December 2026.
 | Check | Result |
 |---|---|
 | Organisers' Stage 1 checker, main site and café, run locally with a scripted model | PASS for both |
-| Main site and café tests | 264 pass, 0 fail, 1 left open on purpose |
-| Square tests | 30 pass |
-| AI relay tests | 26 pass |
+| Main site and café tests | 316 pass, 0 fail, 1 left open on purpose |
+| Square tests | 35 pass |
+| AI relay tests | 35 pass |
 | Whole demo flow in a real browser, through to a booked table | Works |
 | Two real people in two separate browsers, through to a booked table | Works |
 | Catfish caught, invented date refused, manipulated answer withheld | Works |
