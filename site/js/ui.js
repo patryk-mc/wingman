@@ -327,7 +327,7 @@ export class PageUi {
     return profile.name.split(" ")[0];
   }
 
-  /** The first screen: the wingman, the others on the same wire, and one thing to do. */
+  /** The first screen: the wingman, the others on the same line, and one thing to do. */
   static renderHero() {
     const going = PageUi.step() > 1;
     PageUi.mount("hero-cta", [
@@ -340,12 +340,12 @@ export class PageUi {
       return;
     }
     PageUi.drawn.hero = true;
-    const birds = ["tomas", "maya"].map((id) => DEMO_PROFILES.find((profile) => profile.id === id));
+    const people = ["tomas", "maya"].map((id) => DEMO_PROFILES.find((profile) => profile.id === id));
     PageUi.mount("hero-wire", [Art.line([
       { art: Art.mine(), name: "Your wingman" },
-      ...birds.map((profile) => ({ art: Art.of(profile), name: `${profile.name}'s wingman` })),
+      ...people.map((profile) => ({ art: Art.of(profile), name: `${profile.name}'s wingman` })),
       { art: Art.cafe(), name: "Café's agent" },
-    ], ["done", "done", "done"], "Your wingman, two other people's wingmen and a café's agent, on one wire")]);
+    ], ["done", "done", "done"], "Your wingman, two other people's wingmen and a café's agent, on one line")]);
   }
 
   // ------------------------------------------------------------ the wingman
@@ -692,7 +692,7 @@ export class PageUi {
   /** What other people's wingmen would learn about the visitor. */
   static profileCard(fields, published) {
     return el("div", { class: "me" }, [
-      Art.you(),
+      Art.you(fields.name),
       el("div", { class: "me-text" }, [
         PageUi.nameplate({ name: fields.name, city: fields.city }),
         ...PageUi.prompts(fields),
@@ -971,7 +971,7 @@ export class PageUi {
     PageUi.mount("date", parts);
   }
 
-  /** The wire between the wingmen, the step a running date is at, and what they say. */
+  /** The line between the wingmen, the step a running date is at, and what they say. */
   static board(profile) {
     const outcome = PageUi.last?.url === profile.url ? PageUi.last.outcome : null;
     const date = App.page.dateWith(profile);
@@ -990,7 +990,7 @@ export class PageUi {
     }[phase];
     const links = phase === "flagged" && outcome?.where !== "answer" ? ["done", "stop"] : DATE_LINES[phase];
     const parts = [Art.line([
-      { art: Art.you(), name: "You" },
+      { art: Art.you(App.page.state.me.fields.name), name: "You" },
       { art: Art.mine(), name: "Your wingman" },
       { art: Art.of(phase === "flagged" ? { ...profile, flagged: true } : profile), name: `${name}'s wingman` },
     ], links, said || PageUi.stage)];
@@ -1311,7 +1311,7 @@ export class PageUi {
     const text = words(venue ? CAFE_AGENT : `${profile?.name || "the other person"}'s wingman`);
     return [
       Art.line([
-        { art: Art.you(), name: "You" },
+        { art: Art.you(App.page.state.me.fields.name), name: "You" },
         { art: Art.mine(), name: venue ? "Your planner" : "Your wingman" },
         venue || !profile ? { art: Art.cafe(), name: "Café's agent" } : { art: Art.of(profile), name: `${PageUi.firstName(profile)}'s wingman` },
       ], links, text),
@@ -1319,7 +1319,7 @@ export class PageUi {
     ];
   }
 
-  /** Draw the wire to the café in the plan, and the same wire at the top of the chat. */
+  /** Draw the line to the café in the plan, and the same line at the top of the chat. */
   static renderContact() {
     const { phase, venue } = PageUi.contact;
     if (typeof window !== "undefined") {
@@ -1439,7 +1439,7 @@ export class PageUi {
     const name = PageUi.firstName(profile);
     const booked = plan.status === "booked";
     const parts = [
-      el("div", { class: "ticket-birds", "aria-hidden": "true" }, [Art.mine(), Art.of(profile), Art.cafe()]),
+      el("div", { class: "ticket-people", "aria-hidden": "true" }, [Art.mine(), Art.of(profile), Art.cafe()]),
       el("p", { class: "label", text: booked ? `Your first date with ${name} is booked` : `First date with ${name}` }),
       el("h2", { class: "when", text: PageUi.day(plan.date) }),
       el("dl", {}, [
