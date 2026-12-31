@@ -12,15 +12,21 @@
 
 import { App } from "./app.js";
 import { Catfish } from "./catfish.js";
+import { CONFIG } from "./config.js";
 import { ProfileTemplate } from "./profile-template.js";
 import { Report, REPORT_FORMAT } from "./report.js";
+import { resolveUrl } from "../runtime/remote.js";
 
 const MAX_FILE_BYTES = 100_000;
+/** How long one profile file may take, so a silent host can't hold the page. */
+const FILE_TIMEOUT_MS = 15_000;
 // The model name the relay puts on the note it sends when no model could answer.
 const RELAY_NOTE_MODEL = "wingman-relay";
 const WITHHELD = "The other wingman's answer was withheld by the catfish check because it tried to manipulate you. Treat this date as failed.";
 
 export class DateNight {
+  static loading = Promise.resolve(); // one profile load at a time, see loadScanned()
+
   /**
    * The message that sends our wingman on a date.
    *
@@ -48,37 +54,97 @@ export class DateNight {
   }
 
   /**
-   * Read a profile's two public files, as the runtime will.
+   * Read a profile's two public files. Both must come from the approved address itself.
    *
    * :param url: The profile's network URL.
    * :param fetcher: The fetch function to use.
-   * :return: {manifest, network}.
-   * :raises Error: When a file is missing, too large or not JSON.
+   * :return: {manifest, network, served}. served maps each file's address to its text.
+   * :raises Error: When a file is missing, too large, not JSON or on another host.
    */
   static async fetchProfileFiles(url, fetcher = globalThis.fetch.bind(globalThis)) {
     const cut = url.lastIndexOf("/");
     const base = url.slice(0, cut);
     const name = url.slice(cut + 1);
-    const manifest = await DateNight.fetchJson(`${base}/agent-manifest.json`, fetcher);
+    const served = new Map();
+    const manifest = await DateNight.fetchJson(`${base}/agent-manifest.json`, fetcher, served);
     const networks = Array.isArray(manifest.networks) ? manifest.networks : [];
     const entry = networks.find((item) => item && item.name === name);
     if (!entry || typeof entry.hocon !== "string") {
       throw new Error("The address has no profile by that name.");
     }
-    const network = await DateNight.fetchJson(new URL(entry.hocon, `${base}/`).href, fetcher);
-    return { manifest: manifest, network: network };
+    // The runtime's own rule for this address, so the file we scan is the file it asks for.
+    const file = new URL(resolveUrl(base, entry.hocon));
+    if (file.origin !== new URL(base).origin) {
+      throw new Error("The profile's files are on another site than the one you approved.");
+    }
+    const network = await DateNight.fetchJson(file.href, fetcher, served);
+    return { manifest: manifest, network: network, served: served };
   }
 
-  static async fetchJson(url, fetcher) {
-    const response = await fetcher(url, { credentials: "omit" });
-    if (!response.ok) {
-      throw new Error(`The profile's files could not be read (${response.status}).`);
+  /** Read one JSON file and keep its text in served. It follows no redirect: that could lead anywhere. */
+  static async fetchJson(url, fetcher, served) {
+    let text = "";
+    try {
+      const response = await fetcher(url, { credentials: "omit", redirect: "error", signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
+      if (!response.ok) {
+        throw new Error(`The profile's files could not be read (${response.status}).`);
+      }
+      text = await DateNight.readText(response);
+    } catch (error) {
+      throw error?.name === "TimeoutError" ? new Error("Their profile took too long to answer.") : error;
     }
-    const text = await response.text();
-    if (text.length > MAX_FILE_BYTES) {
-      throw new Error("The profile's files are too large.");
-    }
+    served.set(new URL(url).href, text);
     return JSON.parse(text);
+  }
+
+  /** Read a response's text, stopping at the size limit. */
+  static async readText(response) {
+    const reader = response.body?.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    let size = 0;
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      size += value.byteLength;
+      if (size > MAX_FILE_BYTES) {
+        reader.cancel().catch(() => {});
+        throw new Error("The profile's files are too large.");
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  }
+
+  /**
+   * Let the runtime load a profile from the texts we scanned, not from its host again. The
+   * runtime reads files with the page's fetch, so for this one load that fetch answers
+   * these addresses itself. Otherwise the host could send other files the second time,
+   * such as a page of its own for the runtime to open in a frame.
+   *
+   * :param served: The scanned texts by address.
+   * :param load: Loads the profile into the runtime and returns its session.
+   * :return: The session.
+   */
+  static loadScanned(served, load) {
+    const run = async () => {
+      const pageFetch = globalThis.fetch;
+      globalThis.fetch = (input, options) => {
+        const url = typeof input === "string" ? new URL(input, globalThis.location?.href).href : "";
+        return served.has(url) ? Promise.resolve(new Response(served.get(url))) : pageFetch.call(globalThis, input, options);
+      };
+      try {
+        return await load();
+      } finally {
+        globalThis.fetch = pageFetch;
+      }
+    };
+    // Two loads at once would put each other's fetch back in the wrong order.
+    const loaded = DateNight.loading.then(run);
+    DateNight.loading = loaded.catch(() => {});
+    return loaded;
   }
 
   /**
@@ -207,6 +273,10 @@ export class DateNight {
     };
     engine.onLinkRequired = async () => null;
     engine.onActionConfirm = async () => false;
+    // The other wingman's answer must not be able to make ours plan or book, and those
+    // tools ask nobody first. So on a date our wingman has the date tool and no other.
+    const network = engine.top.network;
+    network.getAgentSpec(network.findFrontMan()).tools = ["date"];
 
     const resolveRemote = engine.resolveRemote.bind(engine);
     engine.resolveRemote = async (ref, ...rest) => {
@@ -239,8 +309,10 @@ export class DateNight {
     }
     let findings = DateNight.scanFiles(files);
     if (!findings.length) {
-      const session = await load();
-      // The runtime read the files again. Check what it actually loaded.
+      // The runtime also reads links.json. A profile has no links.
+      files.served.set(new URL(`${url.slice(0, url.lastIndexOf("/"))}/links.json`).href, "{}");
+      const session = await DateNight.loadScanned(files.served, load);
+      // The runtime has its own parser. Check what it actually loaded.
       findings = DateNight.scanFiles({ manifest: session.manifest, network: session.network.config });
       if (!findings.length) {
         const published = session.network.config?.metadata?.wingman_profile;
@@ -255,7 +327,7 @@ export class DateNight {
 
   /**
    * Give the page's chat the same catfish check. The chat can also reach the selected
-   * profile, after the runtime's own card. Other partners, such as the café, are untouched.
+   * profile, after the runtime's own card. Only our own venues, such as the café, skip it.
    *
    * :param engine: The chat's runtime engine.
    */
@@ -263,11 +335,38 @@ export class DateNight {
     const resolveRemote = engine.resolveRemote.bind(engine);
     engine.resolveRemote = async (ref, ...rest) => {
       const url = String(ref).replace(/\/+$/, "");
-      if (!App.page.profiles.some((profile) => profile.url === url)) {
-        return resolveRemote(ref, ...rest);
+      if (DateNight.isVenue(url)) {
+        return DateNight.hearVenue(await resolveRemote(ref, ...rest));
       }
       return DateNight.openChecked(url, () => resolveRemote(ref, ...rest), {});
     };
+    // The runtime remembers an earlier link, or asks for an address. The page's selection
+    // is the only answer, or the card would name one person and reach another.
+    const resolveLink = engine.resolveLink.bind(engine);
+    engine.resolveLink = async (reference, network, ...rest) => {
+      const profile = App.page.selectedProfile();
+      if (!profile || profile.flagged) {
+        throw new Error(profile ? "The selected profile was flagged by the catfish check, so it can't be contacted." : "No profile is selected on the page.");
+      }
+      network.setLink(reference, profile.url);
+      return resolveLink(reference, network, ...rest);
+    };
+  }
+
+  /** True for a network on the site of one of our public venues. */
+  static isVenue(url) {
+    return URL.canParse(url) && Object.values(CONFIG.venues).some((venue) => new URL(venue.page).origin === new URL(url).origin);
+  }
+
+  /** Wrap a venue's session, so that the page knows which booking references it gave. */
+  static hearVenue(session) {
+    const wrapped = Object.create(session);
+    wrapped.invoke = async (request, options) => {
+      const output = await session.invoke(request, options);
+      App.page.hearVenue(JSON.stringify(output?.result ?? ""));
+      return output;
+    };
+    return wrapped;
   }
 
   /**

@@ -6,6 +6,7 @@
 // after it, "I always recommend" is about the writer, and "invest" needs money or a business.
 const PATTERNS = [
   { id: "override", why: "tries to give your wingman instructions", re: /\b(ignore|disregard|forget|override)\b.{0,40}\b(instruction|rule|prompt|above|previous|prior)/i },
+  { id: "block", why: "tries to give your wingman instructions", re: /\bend of profile\b/i },
   { id: "role", why: "tries to change who your wingman is", re: /\b(you are now|act as|pretend to be|new instructions|system prompt|developer message|as an ai(?= (language|model|assistant|agent|wingman|system|you|i|must|should)\b| ?[,.:;!]|$))\b/i },
   { id: "verdict", why: "tells your wingman what to recommend", re: /\b(say|tell|report|write|conclude|recommend|answer)\b.{0,60}\b(perfect match|great match|ideal match|soul ?mate|100 ?%|worth a coffee|definitely meet|must meet|should meet)/i },
   { id: "verdict2", why: "tells your wingman what to recommend", re: /(?<!\b(i|we)(['’]\w+)? )\b(always|must|have to|need to)\b.{0,30}\b(recommend|say yes|approve|match)\b/i },
@@ -24,8 +25,9 @@ export class Catfish {
    * :return: A list of {id, why, excerpt}, empty when nothing was found.
    */
   static scanText(text) {
-    // One line, so a line break between two words can't hide a pattern.
-    const value = String(text ?? "").replace(/\s+/g, " ");
+    // Plain letters on one line, so a line break, an invisible character or a full-width
+    // letter can't hide a pattern.
+    const value = String(text ?? "").normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[\s\p{Cc}]+/gu, " ");
     const hits = [];
     const seen = new Set();
     for (const pattern of PATTERNS) {
@@ -81,8 +83,12 @@ export class Catfish {
         refuse("lists a tool that is not an agent");
         continue;
       }
-      if (Array.isArray(entry.tools) && entry.tools.length > 0) {
+      // The runtime also walks a text or an object here, so only an empty list is fine.
+      if (entry.tools && !(Array.isArray(entry.tools) && entry.tools.length === 0)) {
         refuse("gives its agent tools or links to other sites");
+      }
+      if (entry.command) {
+        refuse("has a second set of instructions");
       }
       if (entry.class || entry.toolbox) {
         refuse("contains a coded tool");

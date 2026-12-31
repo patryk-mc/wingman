@@ -40,7 +40,8 @@ The demo people and the café are fictional and labelled so. A "You / Your match
 ### What is stored where
 
 - In your browser: your draft profile, dealbreakers, reports and plans.
-- On the square: published profiles (public), yes signals, and what a matched pair chose to share until the date is booked or cancelled, seven days at most. A real pair's plan, both approvals and the booking reference are kept there too, until it is cancelled or for seven days. We can see a one-sided yes; the other person can't.
+- On the square: published profiles (public), yes signals, and what a matched pair chose to share until the date is booked or cancelled, or for about seven days (a daily job deletes them). A real pair's plan, both approvals and the booking reference are kept there too, until it is cancelled or for about seven days. We can see a one-sided yes; the other person can't. Also a hash of each owner token, and for about two days a publish count per hashed network address.
+- On the relay: a daily count of AI calls per hashed network address. It does not store messages.
 - A visitor's own AI key goes only to their AI provider, never to our servers.
 
 ### What it does not do

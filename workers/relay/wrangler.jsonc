@@ -3,7 +3,8 @@
   "name": "wingman-relay",
   "main": "src/index.js",
   "compatibility_date": "2026-09-01",
-  "observability": { "enabled": true },
+  // Invocation logs keep request headers, with the visitor's IP address. Leave them off.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "vars": {
     "UPSTREAM_URL": "https://openrouter.ai/api/v1",
     "ALLOWED_MODELS": "alibaba/qwen3.8-flash",

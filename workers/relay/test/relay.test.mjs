@@ -209,6 +209,22 @@ test("a counter failure gives the allowance reply, not free calls", async () => 
   assert.equal(calls.length, 0);
 });
 
+test("moving around inside one IPv6 network doesn't escape the visitor cap", async () => {
+  env.PER_VISITOR_DAILY_CAP = "1";
+  await from("2001:db8:0:7::1");
+  await assertAllowance(await from("2001:db8::7:1:2:3:4"), /cap reached: visitor/);
+  assert.equal(await (await from("2001:db8:0:8::1")).text(), SSE);
+});
+
+test("too many messages, or messages that name files, are refused", async () => {
+  const text = { role: "user", content: "x" };
+  await assertBadRequest(await chat({ messages: Array(101).fill(text) }), /too many/);
+  const file = { role: "user", content: [{ type: "file", file: { file_data: "https://x.example/big.pdf" } }] };
+  await assertBadRequest(await chat({ messages: [file] }), /plain text/);
+  assert.equal((await chat({ messages: [text, { role: "assistant", content: null, tool_calls: [] }] })).status, 200);
+  assert.equal(calls.length, 1);
+});
+
 test("the total cap covers all visitors", async () => {
   env.DAILY_REQUEST_CAP = "2";
   await from("192.0.2.1");

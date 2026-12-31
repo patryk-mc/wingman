@@ -3,7 +3,7 @@
 // and the date flow (js/date.js). Text from profiles is always set as text, never as
 // HTML, because it is written by other people.
 
-import { App, WingmanPage } from "./app.js";
+import { App, STORAGE_KEY, WingmanPage } from "./app.js";
 import { Catfish } from "./catfish.js";
 import { DateNight } from "./date.js";
 import { DEALBREAKERS } from "./dealbreakers.js";
@@ -56,6 +56,12 @@ export class PageUi {
     page.onChange(PageUi.render);
     PageUi.render();
     page.refreshProfiles().then(PageUi.render);
+    // Another tab may publish or delete the profile. Its owner token must not be lost.
+    globalThis.addEventListener("storage", (event) => {
+      if (event.key === STORAGE_KEY) {
+        page.reload();
+      }
+    });
   }
 
   static render() {
@@ -460,7 +466,7 @@ export class PageUi {
         ? `You said yes. ${profile.name} is told nothing unless they say yes too. Switch to “Your match” to play their side.`
         : `You said yes. ${profile.name} is told nothing unless they say yes too.` }));
       if (!WingmanPage.isDemo(profile)) {
-        parts.push(el("button", { type: "button", class: "quiet", text: "Check whether it's mutual", onclick: () => App.page.refreshMatch(profile.id) }));
+        parts.push(el("button", { type: "button", class: "quiet", text: "Check whether it's mutual", onclick: () => PageUi.checkMutual(profile) }));
       }
     } else {
       parts.push(el("button", { type: "button", text: `Say yes to meeting ${profile.name}`, onclick: () => PageUi.sayYes(profile, "you") }));
@@ -472,6 +478,11 @@ export class PageUi {
 
   static async sayYes(profile, as) {
     const result = await App.page.sayYes(profile.id, as);
+    PageUi.say("yes", result.ok ? "" : result.reason);
+  }
+
+  static async checkMutual(profile) {
+    const result = await App.page.refreshMatch(profile.id);
     PageUi.say("yes", result.ok ? "" : result.reason);
   }
 
@@ -605,7 +616,7 @@ export class PageUi {
     area.value = preset.area;
     return el("form", { class: "share-form", onsubmit: (event) => PageUi.share(event, profile, role) }, [
       el("h3", { text: role === "match" ? `Choose what ${profile.name} shares` : "Choose what you share for planning" }),
-      el("p", { class: "small", text: "Only what you tick here is shared with the other person's wingman, and only for this plan. It is deleted when the plan is confirmed or cancelled." }),
+      el("p", { class: "small", text: "Only what you tick here is shared with the other person's wingman, and only for this plan. It is deleted when the date is booked or cancelled, or after about seven days for a real match. The planner's AI model sees the times you share in common, the lower budget and both areas." }),
       el("fieldset", {}, [el("legend", { text: "When you're free" }), times]),
       el("label", {}, [el("span", { text: "Budget per person" }), budget]),
       el("label", {}, [el("span", { text: "Area" }), area]),
@@ -633,8 +644,10 @@ export class PageUi {
     document.getElementById("assistant")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  // The visitor's own message must not carry another person's words, so it has one word of
+  // their name at most.
   static askPlan(profile, time) {
-    PageUi.sendToChat(`Plan my first date with ${profile.name} (profile id ${profile.id}). We are both free on ${time.label}, ${time.date}, between ${time.from} and ${time.to} (slot ${time.slot}). Ask the café what is free then for two and what it costs, then propose a plan.`);
+    PageUi.sendToChat(`Plan my first date with ${profile.name.split(" ")[0]} (profile id ${profile.id}). We are both free on ${time.label}, ${time.date}, between ${time.from} and ${time.to} (slot ${time.slot}). Ask the café what is free then for two and what it costs, then propose a plan.`);
   }
 
   static async askBooking(profile, plan) {
@@ -647,7 +660,7 @@ export class PageUi {
       }
       plan = now;
     }
-    PageUi.sendToChat(`Book the plan with ${profile.name} (profile id ${profile.id}): a table for two at ${plan.venueName} on ${plan.date} at ${plan.time}. Then record the café's booking reference.`);
+    PageUi.sendToChat(`Book the plan with ${profile.name.split(" ")[0]} (profile id ${profile.id}): a table for two at ${plan.venueName} on ${plan.date} at ${plan.time}. Then record the café's booking reference.`);
   }
 
   /** Who has approved a plan with a real match. */
