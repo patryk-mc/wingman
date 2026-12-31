@@ -780,7 +780,7 @@ export class PageUi {
   static aiNote() {
     return globalThis.__nsweb?.engine?.publisherFundedLLM === false
       ? "Your profile, theirs, and the questions and answers go to the AI provider whose key you added."
-      : "Your profile, theirs, and the questions and answers go to Google's Gemini API, the free AI this site pays for. Google may use free-tier requests to improve its products.";
+      : "Your profile, theirs, and the questions and answers go to Cloudflare Workers AI, the free AI this site pays for.";
   }
 
   static async goOnDate(profile) {

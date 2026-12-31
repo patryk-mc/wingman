@@ -32,7 +32,7 @@ Two things catch people out:
 
 ## Use the real AI model locally
 
-The scripted stand-in gives sensible but canned answers. To use Gemini instead, follow "Use the real AI model" in [../scripts/README.md](../scripts/README.md). The key goes only in `workers/relay/.dev.vars`.
+The scripted stand-in gives sensible but canned answers. To use Cloudflare Workers AI instead, follow "Use the real AI model" in [../scripts/README.md](../scripts/README.md). The key goes only in `workers/relay/.dev.vars`.
 
 ## Tests
 

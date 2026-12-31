@@ -6,12 +6,14 @@
   // Invocation logs keep request headers, with the visitor's IP address. Leave them off.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "vars": {
-    "UPSTREAM_URL": "https://generativelanguage.googleapis.com/v1beta/openai",
+    // Cloudflare Workers AI, through its OpenAI-style address. Replace ACCOUNT_ID with the
+    // Cloudflare account id that `wrangler whoami` prints. The id is not a secret.
+    "UPSTREAM_URL": "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1",
     "ALLOWED_MODELS": "alibaba/qwen3.8-flash",
-    // The site asks for its own model name. Every call is sent to this Gemini model instead.
-    "UPSTREAM_MODEL": "gemini-3.5-flash-lite",
-    // This model always thinks first. "minimal" keeps that short and cheap.
-    "REASONING_EFFORT": "minimal",
+    // The site asks for its own model name. Every call is sent to this Workers AI model instead.
+    "UPSTREAM_MODEL": "@cf/openai/gpt-oss-20b",
+    // This model thinks first. "low" keeps that short and cheap.
+    "REASONING_EFFORT": "low",
     "MAX_TOKENS": "2000",
     "MAX_BODY_BYTES": "120000",
     "DAILY_REQUEST_CAP": "4000",

@@ -25,7 +25,7 @@ This folder tells a new person, or their AI agent, everything needed to understa
 | Live café | Not deployed yet. Planned: `https://wingman-cafe.pages.dev` |
 | Live AI relay | Not deployed yet. Planned: `https://wingman-relay.<account>.workers.dev` |
 | Live square | Not deployed yet. Planned: `https://wingman-square.<account>.workers.dev` |
-| Gemini API keys (free tier) | Google AI Studio |
+| The free AI | Cloudflare Workers AI, on Patryk's Cloudflare account. Its free allowance is 10,000 "neurons" a day |
 | Hackathon page | Open Agentic Web Challenge on Devpost. Read `/rules` and `/updates` there in a browser |
 
 The four live addresses are placeholders until deployment. `scripts/addresses.json` holds the current values, and `scripts/set-addresses.mjs` changes them everywhere at once.

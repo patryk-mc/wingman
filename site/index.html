@@ -136,7 +136,7 @@
         <li><strong>Code decides, AI explains.</strong> Dealbreakers, free times, budget, opening hours and the safety rules are checked by code on this page.</li>
         <li><strong>Catfish check.</strong> Every other profile is treated as untrusted. Its files and its answers are scanned before your wingman reads them.</li>
         <li><strong>No report without a date.</strong> A report is shown only when the other wingman was really reached and answered.</li>
-        <li><strong>Which AI.</strong> The free option is Google's Gemini API, paid for by this site up to a daily limit. It gets profile text and the date's questions and answers, never your dealbreakers. Google may use free-tier requests to improve its products. You can <a href="#assistant">use your own key</a> instead.</li>
+        <li><strong>Which AI.</strong> The free option is Cloudflare Workers AI, which runs an open model, paid for by this site up to a daily limit. It gets profile text and the date's questions and answers, never your dealbreakers. You can <a href="#assistant">use your own key</a> instead.</li>
         <li><strong>Open source.</strong> <a href="https://github.com/patryk-mc/wingman">github.com/patryk-mc/wingman</a></li>
         <li class="long"><strong>What our server stores:</strong> public profile text, yes signals (we can see a one-sided yes; the other person can't), the date preferences you chose to share with a real match, until the date is booked or cancelled or about seven days pass, and that match's plan, approvals and booking reference, for about seven days. To limit misuse it also counts, per scrambled (hashed) network address, profiles published, for about two days, and free AI calls, until the next day's first call. Never your dealbreakers.</li>
       </ul>
@@ -169,8 +169,8 @@
         <summary>AI model settings <span class="ai-now"></span></summary>
         <div class="ai-options">
           <div class="ai-option ai-free">
-            <h3>Free: this site pays (Google Gemini)</h3>
-            <p>No key needed. Requests go through our relay to Google's Gemini API, up to a daily limit. Google may use free-tier requests to improve its products.</p>
+            <h3>Free: this site pays (Cloudflare Workers AI)</h3>
+            <p>No key needed. Requests go through our relay to Cloudflare Workers AI, which runs an open model, up to a daily limit.</p>
             <p class="ai-back small">To come back to this, choose your setup under “Saved setup”, press “Delete setup” in the advanced settings, then open this page in a new tab.</p>
           </div>
           <div class="ai-option ai-own">
@@ -184,7 +184,7 @@
     <details class="assistant-note">
       <summary>What gets sent to the AI</summary>
       <p>Your messages, the public profiles your wingman reads and where your matches and plans stand. On a date, also your own profile and both wingmen's questions and answers. Never the dealbreakers you tick.</p>
-      <p>On the free option that goes to Google's Gemini API, and Google may use free-tier requests to improve its products. With your own key it goes to your provider instead. Both wingmen on a date run in your browser. You confirm anything that cannot be undone before it happens.</p>
+      <p>On the free option that goes to Cloudflare Workers AI. With your own key it goes to your provider instead. Both wingmen on a date run in your browser. You confirm anything that cannot be undone before it happens.</p>
     </details>
   </section>
 </body>

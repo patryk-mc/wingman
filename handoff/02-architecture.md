@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Main site | `site/` | The page visitors use. Static files, no build step | Cloudflare Pages |
 | Square | `workers/square/` | Published profiles, the list, yes signals, what a matched pair shares, the pair's plan | Cloudflare Worker with a D1 database |
-| AI relay | `workers/relay/` | Sends visitors' AI requests to Google's Gemini API with our key, up to a daily limit | Cloudflare Worker with a Durable Object counter |
+| AI relay | `workers/relay/` | Sends visitors' AI requests to Cloudflare Workers AI with our token, up to a daily limit | Cloudflare Worker with a Durable Object counter |
 | Café | `cafe/` | Juniper Café, a fictional second site with its own agent, table list and booking | Cloudflare Pages |
 | Profile kit | `kit/profile/` | Builds the two profile files so anyone can host their own | Any static host |
 
@@ -48,7 +48,7 @@ All of this is in `site/js/date.js`.
 
 ## The AI model
 
-- **Free option, the default:** the browser sends requests to the relay with no key. The relay adds our Gemini key and forwards them. When the daily allowance runs out, or Google refuses, the relay answers with a normal reply asking the visitor to use their own key. It never answers with an error status, because the organisers' checker reads that as "site down".
+- **Free option, the default:** the browser sends requests to the relay with no key. The relay adds our Cloudflare token and forwards them to Workers AI. When the daily allowance runs out, or Cloudflare refuses, the relay answers with a normal reply asking the visitor to use their own key. It never answers with an error status, because the organisers' checker reads that as "site down".
 - **Own key:** the visitor pastes a key in "AI model settings". It goes from their browser straight to their provider and never reaches our servers.
 - Settings are in `workers/relay/wrangler.jsonc`: provider address, model name, reply length, daily limits.
 
