@@ -427,6 +427,21 @@ test("one IP can publish twenty profiles a day", async () => {
   assert.equal((await attempt("192.0.2.1")).status, 201);
 });
 
+test("moving around inside one IPv6 network doesn't escape the publish limit", async () => {
+  const attempt = (ip) => call("POST", "/profiles", { body: { fields: FIELDS, adult: true }, ip });
+  for (let i = 0; i < 20; i += 1) {
+    assert.equal((await attempt(`2001:db8:0:7::${(i + 1).toString(16)}`)).status, 201);
+  }
+  assert.equal((await attempt("2001:db8::7:1:2:3:4")).status, 429);
+  assert.equal((await attempt("2001:db8:0:8::1")).status, 201);
+});
+
+test("a plan on a date that doesn't exist is refused", async () => {
+  const [a, b] = await mutualPair();
+  const plan = { slot: "sat_morning", date: "2027-02-31", time: "10:30", venue: "juniper", pricePerPerson: 9 };
+  assert.equal((await call("PUT", "/plan", { body: { from: a.id, to: b.id, plan }, token: a.ownerToken })).status, 400);
+});
+
 test("unknown ids, files and paths are 404 JSON", async () => {
   const paths = ["/p/nobody/agent-manifest.json", "/p/maya/other.json", "/p/maya/constructor", "/p/MAYA/links.json", "/p/a'%20OR%201=1/links.json", "/nope"];
   for (const path of paths) {

@@ -2,6 +2,8 @@
   "name": "wingman-square",
   "main": "src/index.js",
   "compatibility_date": "2026-09-18",
+  // Invocation logs keep request headers, with the visitor's IP address. Leave them off.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "d1_databases": [
     {
       "binding": "DB",

@@ -707,6 +707,7 @@ class AgentifiedSiteTest {
     AgentifiedSiteTest.press("plan", "Approve as Maya");
     AgentifiedSiteTest.press("role-switch", "You");
     AgentifiedSiteTest.clearFocus();
+    App.page.hearVenue(`Booked. Reference ${booking.reference}.`);
     const receipt = await dispatchToolCall(ctx, entry, booking, null, []);
     assert.equal(receipt.result.ok, true, receipt.result.reason);
     assert.deepEqual(AgentifiedSiteTest.focusedIds(), []);

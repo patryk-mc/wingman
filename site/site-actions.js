@@ -118,7 +118,7 @@ class SiteActions {
   }
 
   static recordBooking(args) {
-    return App.page.recordBooking(args);
+    return App.page.recordBooking(args, true);
   }
 
   static sendYesAction() {

@@ -70,7 +70,9 @@ If the reply has `"model":"wingman-relay"`, it is the allowance reply, not a mod
 - A call counts even if the provider then fails. Refused calls do not count.
 - Visitors are counted by a SHA-256 hash of IP address and date. The address itself is not
   stored. Old counts are deleted on the first call of the next day.
-- People who share an IP address share the visitor cap.
+- People who share an IP address share the visitor cap. An IPv6 visitor is counted by /64, the
+  block one connection gets.
+- A request may have at most 100 messages, all plain text.
 - The relay drops body fields it does not know, and tools that are not the caller's own
   functions, because providers charge extra for tools such as web search.
 - Anyone can call the relay, since its address is public. Set a spending limit on the
@@ -91,5 +93,5 @@ The catch is that an outage looks like a used-up allowance. The real reason is o
 Worker's log. Message contents and keys are never logged.
 
 Bad requests still get a 400 with a short text: a body that is not JSON, has no messages or
-is too large, or a model that is not allowed. An error the provider sends inside a stream
-that has already started is passed through unchanged.
+is too large, has too many messages or non-text ones, or a model that is not allowed. An
+error the provider sends inside a stream that has already started is passed through unchanged.

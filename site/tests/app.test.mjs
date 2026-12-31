@@ -802,6 +802,7 @@ test("no agent-facing read and no site action's result contains the dealbreakers
     if (name === "record_booking") {
       await page.approvePlan("maya");
       await page.approvePlan("maya", "match");
+      page.hearVenue("Your reference is JUN-AB12.");
     }
     const result = await actions.get(name).execute(args);
     assert.notEqual(result.ok, false, `${name}: ${result.reason}`);

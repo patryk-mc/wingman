@@ -13,6 +13,8 @@ const DEFAULTS = {
 
 const FORWARDED_FIELDS = ["messages", "tools", "tool_choice", "temperature", "top_p", "stop", "stream_options"];
 const HEADERS_TIMEOUT_MS = 25_000;
+// The runtime sends at most 24 messages of history, plus its steps in one turn.
+const MAX_MESSAGES = 100;
 const CORS = { "Access-Control-Allow-Origin": "*" };
 
 /** A request the relay refuses. Its message is shown to the visitor. */
@@ -108,6 +110,12 @@ async function readBody(request, config) {
     throw new BadRequest("The request body must be JSON.");
   }
   if (!Array.isArray(input?.messages)) throw new BadRequest("The request body must have a messages list.");
+  if (input.messages.length > MAX_MESSAGES) throw new BadRequest("This request has too many messages.");
+  // A list of parts can name files and images, which providers fetch and charge extra for.
+  // The site's agents send only text.
+  if (!input.messages.every((message) => typeof (message?.content ?? "") === "string")) {
+    throw new BadRequest("Messages must be plain text.");
+  }
   if (!config.models.includes(input.model)) throw new BadRequest("This model is not available on this site.");
 
   const body = { model: config.upstreamModel || input.model, stream: true, max_tokens: config.maxTokens };
@@ -126,9 +134,25 @@ async function readBody(request, config) {
   return body;
 }
 
+/**
+ * The part of an IP address that stands for one connection. One home or phone gets a whole
+ * IPv6 /64, so counting full IPv6 addresses would limit nobody.
+ */
+function ipKey(ip) {
+  if (!ip.includes(":") || ip.includes(".")) {
+    return ip;
+  }
+  const [head, tail] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const middle = tail === undefined ? [] : Array(Math.max(0, 8 - left.length - right.length)).fill("0");
+  const groups = [...left, ...middle, ...right].slice(0, 4);
+  return `${groups.map((group) => Number.parseInt(group, 16).toString(16)).join(":")}::/64`;
+}
+
 /** A visitor's key for one day: a hash, so the IP address is never stored. */
 async function visitorKey(request, day) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ip = ipKey(request.headers.get("CF-Connecting-IP") || "unknown");
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${day}`));
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

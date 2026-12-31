@@ -15,6 +15,22 @@ export class Security {
     return Security.toHex(new Uint8Array(digest));
   }
 
+  /**
+   * The part of an IP address that stands for one connection. One home or phone gets a
+   * whole IPv6 /64, so counting full IPv6 addresses would limit nobody.
+   */
+  static ipKey(ip) {
+    if (!ip.includes(":") || ip.includes(".")) {
+      return ip;
+    }
+    const [head, tail] = ip.split("::");
+    const left = head ? head.split(":") : [];
+    const right = tail ? tail.split(":") : [];
+    const middle = tail === undefined ? [] : Array(Math.max(0, 8 - left.length - right.length)).fill("0");
+    const groups = [...left, ...middle, ...right].slice(0, 4);
+    return `${groups.map((group) => Number.parseInt(group, 16).toString(16)).join(":")}::/64`;
+  }
+
   static toHex(bytes) {
     return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   }

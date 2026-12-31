@@ -23,7 +23,7 @@ export class SavedBookings {
     try {
       const list = JSON.parse(localStorage.getItem(SavedBookings.KEY) || "[]");
       if (Array.isArray(list)) {
-        saved = list;
+        saved = list.filter((booking) => booking && typeof booking === "object");
       }
     } catch {
       // Storage is blocked or holds something else: use only what is in memory.

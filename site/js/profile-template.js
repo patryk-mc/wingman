@@ -42,11 +42,16 @@ export class ProfileTemplate {
    */
   static cleanText(value, max) {
     return (typeof value === "string" || typeof value === "number" ? String(value) : "")
-      .replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
+      // Invisible characters, except the two joiners that emoji and some scripts need.
+      .replace(/(?![\u200c\u200d])\p{Cf}/gu, "")
       .replace(/[<>{}`]/g, "")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, max);
+      .slice(0, max)
+      // The cut can leave half an emoji or a space. Cleaning twice must change nothing.
+      .replace(/[\ud800-\udbff]$/, "")
+      .trim();
   }
 
   /**

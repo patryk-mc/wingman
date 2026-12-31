@@ -157,7 +157,7 @@ export class Square {
 
     const now = this.now();
     const day = new Date(now).toISOString().slice(0, 10);
-    const ipDayHash = await Security.sha256(`${request.headers.get("CF-Connecting-IP") || "unknown"}|${day}`);
+    const ipDayHash = await Security.sha256(`${Security.ipKey(request.headers.get("CF-Connecting-IP") || "unknown")}|${day}`);
     if (!(await store.countPublish(ipDayHash, PUBLISHES_PER_DAY, now))) {
       throw new HttpError(429, "That's enough new profiles for today. Try again tomorrow.");
     }
@@ -384,7 +384,7 @@ export class Square {
     const { slot, date, time, venue, pricePerPerson } = input && typeof input === "object" ? input : {};
     const good =
       typeof slot === "string" && Object.hasOwn(TIME_SLOTS, slot) &&
-      typeof date === "string" && /^\d{4}-\d\d-\d\d$/.test(date) && !Number.isNaN(Date.parse(date)) &&
+      PlanRules.isDate(date) &&
       typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
       typeof venue === "string" && /^[a-z0-9_]{1,40}$/.test(venue) &&
       typeof pricePerPerson === "number" && pricePerPerson >= 0 && pricePerPerson <= 200;

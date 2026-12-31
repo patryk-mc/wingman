@@ -41,6 +41,7 @@ export class DailyCounter extends DurableObject {
 
 export default {
   fetch(request, env) {
-    return handleRequest(request, env, env.COUNTER.getByName("daily"));
+    // Reached only when a call is counted, so a counter that fails gives the allowance reply.
+    return handleRequest(request, env, { take: (...args) => env.COUNTER.getByName("daily").take(...args) });
   },
 };

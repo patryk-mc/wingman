@@ -73,6 +73,12 @@ export class PlanRules {
     return typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) && time >= from && time < to;
   }
 
+  /** True for a real calendar date as "YYYY-MM-DD". JavaScript turns 31 February into 3 March. */
+  static isDate(date) {
+    const parsed = typeof date === "string" && /^\d{4}-\d\d-\d\d$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
+    return !!parsed && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+  }
+
   /** Whole days from today's calendar date to "YYYY-MM-DD", negative when it has passed. */
   static daysAhead(date, today) {
     return (Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000;
@@ -97,7 +103,7 @@ export class PlanRules {
       return refuse("That time doesn't suit both people.");
     }
     const slot = TIME_SLOTS[plan.slot];
-    if (!/^\d{4}-\d\d-\d\d$/.test(String(plan.date)) || new Date(`${plan.date}T00:00:00Z`).getUTCDay() !== slot.day) {
+    if (!PlanRules.isDate(plan.date) || new Date(`${plan.date}T00:00:00Z`).getUTCDay() !== slot.day) {
       return refuse(`The date must be a ${slot.label.split(" ")[0]}.`);
     }
     const ahead = PlanRules.daysAhead(plan.date, today);
@@ -109,6 +115,10 @@ export class PlanRules {
     }
     if (!PlanRules.timeWithin(plan.time, slot.from, slot.to)) {
       return refuse(`The time must be between ${slot.from} and ${slot.to}.`);
+    }
+    const clock = `${String(today.getHours()).padStart(2, "0")}:${String(today.getMinutes()).padStart(2, "0")}`;
+    if (ahead === 0 && plan.time <= clock) {
+      return refuse("That time has passed.");
     }
     if (!venue || venue.public !== true) {
       return refuse("The venue must be a public place.");

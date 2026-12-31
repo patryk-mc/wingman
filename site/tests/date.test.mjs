@@ -32,7 +32,18 @@ class FakeEngine {
     this.consent = [];
     this.returned = null; // what the date tool gave the model
     this.prompt = "";
-    this.top = { network: { setLink: (slot, url) => { this.log.push("setLink"); this.linked[slot] = url; } } };
+    this.front = { tools: ["website_get_match_state", "date", "planner"] };
+    this.top = {
+      network: {
+        setLink: (slot, url) => { this.log.push("setLink"); this.linked[slot] = url; },
+        findFrontMan: () => "wingman",
+        getAgentSpec: () => this.front,
+      },
+    };
+  }
+
+  async resolveLink(slot) {
+    return this.linked[slot];
   }
 
   resetHistory() {
