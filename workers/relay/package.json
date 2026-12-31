@@ -1,0 +1,9 @@
+{
+  "name": "wingman-relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8799",
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Juniper Café is a fictional café made for the Wingman demo. See its hours, menu and free tables for two, and make a demo booking.">
+    <title>Juniper Café (fictional demo)</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="js/app.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <p class="notice" id="notice">Juniper Café is a fictional café made for the Wingman demo. Bookings here are not real.</p>
+    <header>
+      <span class="brand">Juniper Café</span>
+      <nav aria-label="Page">
+        <a href="#menu">Menu</a>
+        <a href="#book">Book a table</a>
+        <a href="#assistant">Ask the café</a>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <h1>Coffee, cake and a table for two</h1>
+        <p>A small café in the fictional Old town.</p>
+        <p><strong>Open:</strong> <span id="hours">Every day, 09:00 to 20:00</span></p>
+      </section>
+
+      <section id="menu" class="panel" aria-labelledby="menu-heading">
+        <h2 id="menu-heading">Menu</h2>
+        <ul id="menu-list" class="menu"></ul>
+        <p id="typical-spend" class="note"></p>
+      </section>
+
+      <section id="book" class="panel" aria-labelledby="book-heading">
+        <h2 id="book-heading">Book a table for two</h2>
+        <p class="note">This is a demo. Your booking stays in this browser and nobody receives it.</p>
+        <form id="booking-form" novalidate>
+          <label for="date">Date</label>
+          <input id="date" name="date" type="date" required aria-describedby="date-error">
+          <p id="date-error" class="field-error" role="alert"></p>
+
+          <h3 id="times-heading">Free tables for two</h3>
+          <div id="times" class="times" role="group" aria-labelledby="times-heading" aria-describedby="time-error" tabindex="-1"></div>
+          <p id="time-error" class="field-error" role="alert"></p>
+
+          <p>Party size: 2. Every table here is for two.</p>
+
+          <label for="first-name">First name</label>
+          <input id="first-name" name="firstName" type="text" autocomplete="given-name" maxlength="30" required aria-describedby="first-name-error">
+          <p id="first-name-error" class="field-error" role="alert"></p>
+
+          <button type="submit">Book this table</button>
+        </form>
+        <p id="confirmation" class="confirmation" role="status" tabindex="-1" hidden></p>
+        <div id="my-bookings" hidden>
+          <h3>Demo bookings in this browser</h3>
+          <ul id="booking-list"></ul>
+        </div>
+      </section>
+
+      <section id="assistant" class="assistant panel" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask Juniper Café</h2>
+        <p>Ask about the menu, prices and opening hours, see which tables are free on a date, or book one.</p>
+        <p class="assistant-note">Your messages, and the café facts and free times the assistant reads, go to the LLM provider you choose in the settings below. Your first name does not: you type it in the page, not in the chat. You confirm a booking before it happens.</p>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <div data-ns-slot="settings"></div>
+        </div>
+      </section>
+    </main>
+    <footer>Juniper Café does not exist. It has no phone number, address or email.</footer>
+  </body>
+</html>

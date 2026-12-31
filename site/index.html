@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wingman: dating without the dating app</title>
+  <meta name="description" content="You own your profile. Your AI wingman meets other people's wingmen and reports back. No app in the middle.">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assistant.css">
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="top">
+    <p class="brand">Wingman</p>
+    <h1>Dating without the dating app.</h1>
+    <p class="lede">You own your profile, like a personal website. Your AI wingman meets other people's wingmen and tells you who's worth a coffee. No company sits in the middle.</p>
+    <p class="fine">A demo for the Open Agentic Web Challenge. The people in the square and the café are made up. Wingman doesn't verify who anyone is and doesn't promise a date is safe or a match will work.</p>
+    <nav aria-label="On this page">
+      <a href="#you">1. Your profile</a>
+      <a href="#square-section">2. The square</a>
+      <a href="#date-section">3. The date</a>
+      <a href="#plan-section">4. The plan</a>
+      <a href="#assistant">Ask your wingman</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="demo" aria-label="Demo mode">
+      <div id="role-switch"></div>
+    </section>
+
+    <section id="you" aria-labelledby="you-heading">
+      <h2 id="you-heading">1. Your profile</h2>
+      <p>Your AI assistant already knows you. Let it write your profile.</p>
+      <div id="profile-maker"></div>
+      <h3>Your private dealbreakers</h3>
+      <div id="dealbreakers"></div>
+    </section>
+
+    <section id="square-section" aria-labelledby="square-heading">
+      <h2 id="square-heading">2. The square</h2>
+      <p>Public profiles. Each one is a small agent file on the web, with its own wingman. Pick someone.</p>
+      <div id="square"></div>
+    </section>
+
+    <section id="date-section" aria-labelledby="date-heading">
+      <h2 id="date-heading">3. The date</h2>
+      <p>Your wingman asks theirs a few questions. You get a report.</p>
+      <div id="date"></div>
+    </section>
+
+    <section id="plan-section" aria-labelledby="plan-heading">
+      <h2 id="plan-heading">4. The plan</h2>
+      <p>If you both say yes, each of you chooses what to share, and the wingmen plan a first date with a café's agent.</p>
+      <div id="plan"></div>
+    </section>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask your wingman</h2>
+      <p>Ask who's in the square, where things stand, or to plan and book a first date.</p>
+      <p class="assistant-note">Your messages and this page's public data go to an AI model. This site pays for a daily allowance, so you need no key; you can use your own key in the settings below. Both wingmen on a date run in your browser. You confirm anything that cannot be undone before it happens.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+
+    <section id="how" aria-labelledby="how-heading">
+      <h2 id="how-heading">How it works, honestly</h2>
+      <ul>
+        <li><strong>Open.</strong> A profile is two small public files. Host yours anywhere with the <a href="https://github.com/patryk-mc/wingman/tree/main/kit/profile">profile kit</a>, and it still works with everyone else's.</li>
+        <li><strong>Their wingman is their published instructions</strong>, run in your browser on the model this page uses. It is not the person, and it only knows what they published.</li>
+        <li><strong>Code decides, AI explains.</strong> Dealbreakers, free times, budget, opening hours and the safety rules are checked by code on this page.</li>
+        <li><strong>Catfish check.</strong> Every other profile is treated as untrusted. Its files and its answers are scanned before your wingman reads them.</li>
+        <li><strong>No report without a date.</strong> A report is shown only when the other wingman was really reached and answered.</li>
+        <li><strong>What our server stores:</strong> public profile text, yes signals (we can see a one-sided yes; the other person can't), and the date preferences you chose to share, until planning ends. Never your dealbreakers.</li>
+        <li><strong>Open source.</strong> <a href="https://github.com/patryk-mc/wingman">github.com/patryk-mc/wingman</a></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

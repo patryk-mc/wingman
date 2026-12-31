@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "wingman"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

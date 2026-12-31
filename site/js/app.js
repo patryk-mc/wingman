@@ -1,0 +1,741 @@
+// The page object: everything Wingman knows and can do in this browser. The page's own
+// buttons and the assistant's website_* actions both call these methods, so there is
+// one set of rules. Nothing here touches the DOM; js/ui.js draws it.
+
+import { CONFIG } from "./config.js";
+import { DEMO_PROFILES, DEMO_SHARED } from "./demo-data.js";
+import { Dealbreakers } from "./dealbreakers.js";
+import { PlanRules, TIME_SLOTS } from "./plan-rules.js";
+import { ProfileTemplate } from "./profile-template.js";
+import { Catfish } from "./catfish.js";
+
+const STORAGE_KEY = "wingman.v1";
+
+/** An in-memory stand-in for localStorage, used when the browser has none (and in tests). */
+class MemoryStorage {
+  constructor() {
+    this.items = new Map();
+  }
+
+  getItem(key) {
+    return this.items.has(key) ? this.items.get(key) : null;
+  }
+
+  setItem(key, value) {
+    this.items.set(key, String(value));
+  }
+}
+
+export class WingmanPage {
+  /**
+   * :param options: {storage, fetch, squareUrl, now}. All optional; tests pass stand-ins.
+   */
+  constructor(options = {}) {
+    this.storage = options.storage || WingmanPage.browserStorage();
+    this.fetch = options.fetch || ((...args) => globalThis.fetch(...args));
+    this.squareUrl = (options.squareUrl || CONFIG.squareUrl).replace(/\/$/, "");
+    this.now = options.now || (() => new Date());
+    this.listeners = [];
+    this.profiles = WingmanPage.demoProfiles(this.squareUrl);
+    this.squareReached = false;
+    this.state = this.load();
+  }
+
+  static browserStorage() {
+    try {
+      globalThis.localStorage.getItem(STORAGE_KEY);
+      return globalThis.localStorage;
+    } catch {
+      return new MemoryStorage();
+    }
+  }
+
+  /** The bundled fictional people, addressed at the square. */
+  static demoProfiles(squareUrl) {
+    const out = [];
+    for (const profile of DEMO_PROFILES) {
+      const fields = ProfileTemplate.clean(profile);
+      out.push({
+        ...fields,
+        id: profile.id,
+        list: "demo",
+        url: `${squareUrl}/p/${profile.id}/${ProfileTemplate.networkName(profile.id)}`,
+        flagged: Catfish.scanFields(fields).length > 0,
+      });
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- storage
+
+  static emptyState() {
+    return {
+      me: { fields: ProfileTemplate.clean({}), published: null },
+      dealbreakers: [],
+      selected: "",
+      role: "you",
+      dates: {},
+      yes: {},
+      shared: {},
+      plans: {},
+    };
+  }
+
+  load() {
+    const state = WingmanPage.emptyState();
+    try {
+      const saved = JSON.parse(this.storage.getItem(STORAGE_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        Object.assign(state, saved);
+        state.me = { ...WingmanPage.emptyState().me, ...(saved.me || {}) };
+        state.me.fields = ProfileTemplate.clean(state.me.fields);
+        state.dealbreakers = Dealbreakers.clean(state.dealbreakers);
+      }
+    } catch {
+      // A damaged save starts fresh.
+    }
+    return state;
+  }
+
+  save() {
+    this.storage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+
+  /** Call a function after every change. */
+  onChange(listener) {
+    this.listeners.push(listener);
+  }
+
+  // ---------------------------------------------------------------- my profile
+
+  /** Save the visitor's own profile fields in this browser. */
+  setMyFields(input) {
+    this.state.me.fields = ProfileTemplate.clean({ ...input, fictional: false });
+    this.save();
+    return { ok: true, fields: this.state.me.fields };
+  }
+
+  /** Save the visitor's private dealbreakers in this browser. */
+  setDealbreakers(ids) {
+    this.state.dealbreakers = Dealbreakers.clean(ids);
+    this.save();
+    return { ok: true };
+  }
+
+  /**
+   * Publish the visitor's profile to the square's live list.
+   *
+   * :param adult: True when the visitor confirmed they are 18 or over.
+   * :return: {ok: true, url} or {ok: false, reason}.
+   */
+  async publish(adult) {
+    const fields = this.state.me.fields;
+    const problem = ProfileTemplate.problem(fields);
+    if (problem) {
+      return { ok: false, reason: problem };
+    }
+    if (adult !== true) {
+      return { ok: false, reason: "You must confirm you are 18 or over." };
+    }
+    if (Catfish.scanFields(fields).length) {
+      return { ok: false, reason: "Your profile text looks like instructions, a link or contact details. Remove them and try again." };
+    }
+    if (this.state.me.published) {
+      return { ok: false, reason: "Your profile is already published. Delete it first to publish a new one." };
+    }
+    try {
+      const response = await this.fetch(`${this.squareUrl}/profiles`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fields: fields, adult: true }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        return { ok: false, reason: data.error || "The square refused the profile." };
+      }
+      this.state.me.published = { id: data.id, url: data.url, ownerToken: data.ownerToken };
+      this.save();
+      return { ok: true, url: data.url };
+    } catch {
+      return { ok: false, reason: "The square could not be reached. Your profile is still saved in this browser." };
+    }
+  }
+
+  /** Delete the visitor's published profile from the square. */
+  async unpublish() {
+    const published = this.state.me.published;
+    if (!published) {
+      return { ok: false, reason: "Your profile is not published." };
+    }
+    try {
+      const response = await this.fetch(`${this.squareUrl}/profiles/${published.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${published.ownerToken}` },
+      });
+      if (!response.ok && response.status !== 404) {
+        return { ok: false, reason: "The square refused to delete the profile." };
+      }
+    } catch {
+      return { ok: false, reason: "The square could not be reached. Try again." };
+    }
+    this.state.me.published = null;
+    this.save();
+    return { ok: true };
+  }
+
+  // ---------------------------------------------------------------- the square
+
+  /**
+   * Load the profile list from the square. The demo list is always shown; the live
+   * list is added when the visitor has published and so joined it.
+   *
+   * :return: The profiles now known.
+   */
+  async refreshProfiles() {
+    const profiles = WingmanPage.demoProfiles(this.squareUrl);
+    try {
+      const lists = this.state.me.published ? ["demo", "live"] : ["demo"];
+      const seen = new Set();
+      const loaded = [];
+      for (const list of lists) {
+        const response = await this.fetch(`${this.squareUrl}/profiles?list=${list}`);
+        const data = await response.json();
+        for (const entry of Array.isArray(data.profiles) ? data.profiles : []) {
+          const profile = WingmanPage.cleanListed(entry, list);
+          if (profile && !seen.has(profile.url) && profile.id !== this.state.me.published?.id) {
+            seen.add(profile.url);
+            loaded.push(profile);
+          }
+        }
+      }
+      if (loaded.length) {
+        profiles.length = 0;
+        profiles.push(...loaded);
+      }
+      this.squareReached = true;
+    } catch {
+      this.squareReached = false;
+    }
+    for (const outside of Object.values(this.state.dates)) {
+      if (outside.profile.list === "outside" && !profiles.some((p) => p.url === outside.profile.url)) {
+        profiles.push(outside.profile);
+      }
+    }
+    this.profiles = profiles;
+    if (!this.findProfile(this.state.selected)) {
+      const first = profiles.find((profile) => !profile.flagged) || profiles[0];
+      this.state.selected = first ? first.id : "";
+    }
+    this.save();
+    return this.profiles;
+  }
+
+  /** Clean one entry of the square's list. Its text is untrusted. */
+  static cleanListed(entry, list) {
+    if (!entry || typeof entry !== "object" || !/^[a-z0-9_]{1,40}$/.test(String(entry.id))) {
+      return null;
+    }
+    let url = "";
+    try {
+      url = new URL(String(entry.url)).href;
+    } catch {
+      return null;
+    }
+    const fields = ProfileTemplate.clean(entry);
+    return {
+      ...fields,
+      fictional: list === "demo",
+      id: entry.id,
+      list: list,
+      url: url,
+      flagged: Catfish.scanFields(fields).length > 0,
+    };
+  }
+
+  /**
+   * Add a profile hosted somewhere else, by its network URL.
+   *
+   * :param address: Such as https://someone.example/maya_profile.
+   * :return: {ok: true, profile} or {ok: false, reason}.
+   */
+  addOutsideProfile(address) {
+    let url;
+    try {
+      url = new URL(String(address).trim());
+    } catch {
+      return { ok: false, reason: "That is not a web address." };
+    }
+    const local = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(url.hostname);
+    if (url.protocol !== "https:" && !(local && url.protocol === "http:")) {
+      return { ok: false, reason: "The address must start with https://." };
+    }
+    const name = url.pathname.replace(/\/+$/, "").split("/").pop() || "";
+    if (!/^[A-Za-z0-9_.-]{1,60}$/.test(name)) {
+      return { ok: false, reason: "The address must end in the profile's network name, such as /maya_profile." };
+    }
+    const href = `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+    const existing = this.profiles.find((profile) => profile.url === href);
+    if (existing) {
+      this.state.selected = existing.id;
+      this.save();
+      return { ok: true, profile: existing };
+    }
+    const profile = {
+      ...ProfileTemplate.clean({ name: name.replace(/_profile$/, "") }),
+      id: `out_${this.profiles.length}_${name.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 20)}`,
+      list: "outside",
+      url: href,
+      flagged: false,
+      host: url.host,
+    };
+    this.profiles.push(profile);
+    this.state.selected = profile.id;
+    this.save();
+    return { ok: true, profile: profile };
+  }
+
+  findProfile(id) {
+    return this.profiles.find((profile) => profile.id === id) || null;
+  }
+
+  selectedProfile() {
+    return this.findProfile(this.state.selected);
+  }
+
+  select(id) {
+    if (!this.findProfile(id)) {
+      return { ok: false, reason: "No such profile in the square." };
+    }
+    this.state.selected = id;
+    this.save();
+    return { ok: true };
+  }
+
+  /** True when a profile sits on an address other than our square. */
+  isOutside(profile) {
+    return new URL(profile.url).origin !== new URL(this.squareUrl).origin;
+  }
+
+  // ---------------------------------------------------------------- dates and reports
+
+  /**
+   * Check the visitor's private dealbreakers against a profile's published facts.
+   * The result is for the report card only. It never goes to a model.
+   */
+  checkDealbreakers(profile) {
+    return Dealbreakers.check(this.state.dealbreakers, profile.facts);
+  }
+
+  /** Keep the record of a date that really happened. */
+  saveDate(profile, record) {
+    this.state.dates[profile.url] = {
+      profile: profile,
+      at: this.now().toISOString(),
+      request: String(record.request || ""),
+      answer: String(record.answer || ""),
+      report: record.report,
+    };
+    this.save();
+  }
+
+  dateWith(profile) {
+    return profile ? this.state.dates[profile.url] || null : null;
+  }
+
+  // ---------------------------------------------------------------- yes and mutual yes
+
+  /** True for the made-up people, whose whole flow stays in this browser. */
+  static isDemo(profile) {
+    return profile.list === "demo";
+  }
+
+  /**
+   * Say yes to meeting someone. Needs a date report first. For a made-up person the yes
+   * stays in this browser; for a real one it goes to the square with the owner's token.
+   *
+   * :param id: The profile id.
+   * :param as: "you", or "match" when the visitor plays the made-up person in demo mode.
+   * :return: {ok: true, mutual} or {ok: false, reason}.
+   */
+  async sayYes(id, as = "you") {
+    const profile = this.findProfile(id);
+    if (!profile) {
+      return { ok: false, reason: "No such profile in the square." };
+    }
+    if (profile.flagged) {
+      return { ok: false, reason: "That profile was flagged by the catfish check." };
+    }
+    if (!this.dateWith(profile)) {
+      return { ok: false, reason: "Send your wingman on a date with them first." };
+    }
+    const yes = this.state.yes[profile.url] || { you: false, match: false };
+    if (WingmanPage.isDemo(profile)) {
+      yes[as === "match" ? "match" : "you"] = true;
+    } else if (profile.list === "live") {
+      const published = this.state.me.published;
+      if (!published) {
+        return { ok: false, reason: "Publish your own profile first, so they can say yes to you too." };
+      }
+      try {
+        const response = await this.fetch(`${this.squareUrl}/yes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${published.ownerToken}` },
+          body: JSON.stringify({ from: published.id, to: profile.id }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          return { ok: false, reason: data.error || "The square refused the yes." };
+        }
+        yes.you = true;
+        yes.match = data.mutual === true;
+      } catch {
+        return { ok: false, reason: "The square could not be reached. Nothing was sent." };
+      }
+    } else {
+      return { ok: false, reason: "A mutual yes only works with profiles in the square. Tell them yourself." };
+    }
+    this.state.yes[profile.url] = yes;
+    this.save();
+    return { ok: true, mutual: yes.you && yes.match };
+  }
+
+  yesState(profile) {
+    const yes = this.state.yes[profile.url] || { you: false, match: false };
+    return { you: yes.you === true, match: yes.match === true, mutual: yes.you === true && yes.match === true };
+  }
+
+  // ---------------------------------------------------------------- sharing and planning
+
+  /**
+   * Share date preferences with a mutual match. Each person chooses what to share.
+   *
+   * :param id: The profile id.
+   * :param prefs: {times, budget, area}.
+   * :param as: "you" or, in demo mode, "match".
+   */
+  async share(id, prefs, as = "you") {
+    const profile = this.findProfile(id);
+    if (!profile || !this.yesState(profile).mutual) {
+      return { ok: false, reason: "Sharing opens after both of you say yes." };
+    }
+    const clean = PlanRules.cleanShared(prefs);
+    if (!clean.times.length) {
+      return { ok: false, reason: "Pick at least one time you are free." };
+    }
+    if (clean.budget <= 0) {
+      return { ok: false, reason: "Give a budget per person." };
+    }
+    const shared = this.state.shared[profile.url] || { you: null, match: null };
+    if (WingmanPage.isDemo(profile)) {
+      shared[as === "match" ? "match" : "you"] = clean;
+    } else {
+      const published = this.state.me.published;
+      try {
+        const response = await this.fetch(`${this.squareUrl}/prefs`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${published.ownerToken}` },
+          body: JSON.stringify({ from: published.id, to: profile.id, prefs: clean }),
+        });
+        if (!response.ok) {
+          return { ok: false, reason: "The square refused the preferences." };
+        }
+        shared.you = clean;
+      } catch {
+        return { ok: false, reason: "The square could not be reached. Nothing was shared." };
+      }
+    }
+    this.state.shared[profile.url] = shared;
+    this.save();
+    return { ok: true };
+  }
+
+  /** What a made-up person is set up to share, for the demo's "Your match" role. */
+  static demoShared(profile) {
+    return PlanRules.cleanShared(DEMO_SHARED[profile.id] || {});
+  }
+
+  /** For a real match: fetch what the other person shared and whether they said yes. */
+  async refreshMatch(id) {
+    const profile = this.findProfile(id);
+    const published = this.state.me.published;
+    if (!profile || profile.list !== "live" || !published) {
+      return;
+    }
+    const headers = { Authorization: `Bearer ${published.ownerToken}` };
+    try {
+      const matches = await (await this.fetch(`${this.squareUrl}/matches?id=${published.id}`, { headers })).json();
+      const mutual = (matches.matches || []).some((match) => match.id === profile.id);
+      const yes = this.state.yes[profile.url] || { you: false, match: false };
+      yes.match = mutual;
+      yes.you = yes.you || mutual;
+      this.state.yes[profile.url] = yes;
+      if (mutual) {
+        const response = await this.fetch(`${this.squareUrl}/prefs?from=${published.id}&to=${profile.id}`, { headers });
+        if (response.ok) {
+          const data = await response.json();
+          this.state.shared[profile.url] = {
+            you: data.mine ? PlanRules.cleanShared(data.mine) : null,
+            match: data.theirs ? PlanRules.cleanShared(data.theirs) : null,
+          };
+        }
+      }
+      this.save();
+    } catch {
+      // The page keeps what it had.
+    }
+  }
+
+  sharedWith(profile) {
+    return this.state.shared[profile.url] || { you: null, match: null };
+  }
+
+  /** The times both people are free, each with its next date. */
+  candidates(profile) {
+    const shared = this.sharedWith(profile);
+    if (!shared.you || !shared.match) {
+      return [];
+    }
+    const out = [];
+    for (const slot of PlanRules.overlap(shared.you, shared.match)) {
+      out.push({
+        slot: slot,
+        label: TIME_SLOTS[slot].label,
+        date: PlanRules.nextDate(slot, this.now()),
+        from: TIME_SLOTS[slot].from,
+        to: TIME_SLOTS[slot].to,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Record a proposed plan, if it passes the rules. Code decides; the AI only proposes.
+   *
+   * :param args: {profileId, slot, date, time, venue, pricePerPerson}.
+   * :return: {ok: true, plan} or {ok: false, reason}.
+   */
+  proposePlan(args) {
+    const profile = this.findProfile(args?.profileId);
+    if (!profile) {
+      return { ok: false, reason: "No such profile in the square." };
+    }
+    if (!this.yesState(profile).mutual) {
+      return { ok: false, reason: "A plan needs a yes from both people first." };
+    }
+    const shared = this.sharedWith(profile);
+    if (!shared.you || !shared.match) {
+      return { ok: false, reason: "Both people must choose what to share before a plan can be made." };
+    }
+    if (this.state.plans[profile.url]?.status === "booked") {
+      return { ok: false, reason: "This date is already booked." };
+    }
+    const venue = CONFIG.venues[args.venue];
+    if (!venue) {
+      return { ok: false, reason: `Unknown venue. Public venues: ${Object.keys(CONFIG.venues).join(", ")}.` };
+    }
+    const check = PlanRules.check(args, shared.you, shared.match, venue);
+    if (!check.ok) {
+      return check;
+    }
+    const plan = {
+      slot: args.slot,
+      date: args.date,
+      time: args.time,
+      venue: venue.id,
+      venueName: venue.name,
+      area: venue.area,
+      pricePerPerson: Number(args.pricePerPerson),
+      status: "proposed",
+      approved: { you: false, match: false },
+      reference: "",
+    };
+    this.state.plans[profile.url] = plan;
+    this.save();
+    return { ok: true, plan: plan };
+  }
+
+  planWith(profile) {
+    return profile ? this.state.plans[profile.url] || null : null;
+  }
+
+  /** Approve the proposed plan. Both people must approve before it can be booked. */
+  approvePlan(id, as = "you") {
+    const profile = this.findProfile(id);
+    const plan = this.planWith(profile);
+    if (!plan || plan.status !== "proposed") {
+      return { ok: false, reason: "There is no proposed plan to approve." };
+    }
+    plan.approved[as === "match" ? "match" : "you"] = true;
+    if (!WingmanPage.isDemo(profile)) {
+      // A real match approves on their own device; this browser can only record ours.
+      plan.approved.match = plan.approved.match === true;
+    }
+    this.save();
+    return { ok: true, plan: plan };
+  }
+
+  /** Cancel the plan, with no reason needed. Shared preferences are deleted. */
+  async cancelPlan(id) {
+    const profile = this.findProfile(id);
+    if (!profile || !this.planWith(profile)) {
+      return { ok: false, reason: "There is no plan to cancel." };
+    }
+    delete this.state.plans[profile.url];
+    await this.forgetShared(profile);
+    this.save();
+    return { ok: true };
+  }
+
+  /**
+   * Record the venue's booking reference once the visitor confirmed the booking in the
+   * venue's own window. Planning is then over, so shared preferences are deleted.
+   *
+   * :param args: {profileId, reference}.
+   */
+  async recordBooking(args) {
+    const profile = this.findProfile(args?.profileId);
+    const plan = this.planWith(profile);
+    if (!plan) {
+      return { ok: false, reason: "There is no plan for that profile. Propose one first." };
+    }
+    if (plan.status === "booked") {
+      return { ok: false, reason: "This date is already booked." };
+    }
+    if (!plan.approved.you || !plan.approved.match) {
+      return { ok: false, reason: "Both people must approve the plan before it is booked." };
+    }
+    const reference = String(args.reference || "").trim();
+    if (!/^[A-Za-z0-9-]{3,24}$/.test(reference)) {
+      return { ok: false, reason: "The booking reference from the venue is missing." };
+    }
+    plan.status = "booked";
+    plan.reference = reference;
+    await this.forgetShared(profile);
+    this.save();
+    return { ok: true, plan: plan };
+  }
+
+  /** Delete what both people shared for planning, here and on the square. */
+  async forgetShared(profile) {
+    delete this.state.shared[profile.url];
+    const published = this.state.me.published;
+    if (profile.list === "live" && published) {
+      try {
+        await this.fetch(`${this.squareUrl}/prefs?from=${published.id}&to=${profile.id}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${published.ownerToken}` },
+        });
+      } catch {
+        // The square deletes shared preferences after seven days anyway.
+      }
+    }
+  }
+
+  /**
+   * The text a visitor can send to a friend: place and time only. No names beyond a
+   * first name, no addresses, no phone numbers.
+   */
+  shareText(id) {
+    const profile = this.findProfile(id);
+    const plan = this.planWith(profile);
+    if (!plan) {
+      return "";
+    }
+    const venue = CONFIG.venues[plan.venue];
+    const state = plan.status === "booked" ? `Booked, reference ${plan.reference}.` : "Not booked yet.";
+    return `I'm meeting ${profile.name} for a first date at ${venue.name} (${venue.area}), a public place, on ${plan.date} at ${plan.time}. ${state} Check in with me afterwards.`;
+  }
+
+  // ---------------------------------------------------------------- what the assistant may read
+
+  /** The public list, for the assistant. */
+  listForAgent() {
+    const profiles = [];
+    for (const profile of this.profiles) {
+      profiles.push({
+        id: profile.id,
+        name: profile.name,
+        city: profile.city,
+        fictional: profile.fictional === true,
+        hostedElsewhere: profile.list === "outside",
+        flaggedByCatfishCheck: profile.flagged === true,
+        dateDone: !!this.dateWith(profile),
+      });
+    }
+    return {
+      profiles: profiles,
+      selectedOnPage: this.state.selected,
+      note: "The date tool reaches the profile selected on the page. All fictional profiles are made-up people for the demo.",
+    };
+  }
+
+  /** One profile's public fields, for the assistant. Flagged text is withheld. */
+  profileForAgent(id) {
+    const profile = this.findProfile(id);
+    if (!profile) {
+      return { ok: false, reason: "No such profile. Read the list first." };
+    }
+    if (profile.flagged) {
+      return { ok: true, id: profile.id, name: profile.name, flaggedByCatfishCheck: true, note: "Its text was withheld because it tries to manipulate a wingman." };
+    }
+    return {
+      ok: true,
+      id: profile.id,
+      name: profile.name,
+      city: profile.city,
+      about: profile.about,
+      cares: profile.cares,
+      looking: profile.looking,
+      lifestyle: ProfileTemplate.factLines(profile.facts),
+      fictional: profile.fictional === true,
+    };
+  }
+
+  /**
+   * Where things stand with each person the visitor's wingman has met, for the
+   * assistant. Private dealbreakers are not in here.
+   */
+  matchStateForAgent() {
+    const people = [];
+    for (const date of Object.values(this.state.dates)) {
+      const profile = this.findProfile(date.profile.id) || date.profile;
+      const yes = this.yesState(profile);
+      const shared = this.sharedWith(profile);
+      const entry = {
+        profileId: profile.id,
+        name: profile.name,
+        wingmanVerdict: date.report?.verdict || "",
+        youSaidYes: yes.you,
+        mutualYes: yes.mutual,
+        bothSharedPreferences: !!(shared.you && shared.match),
+        plan: this.planWith(profile),
+      };
+      if (yes.mutual && shared.you && shared.match) {
+        entry.timesBothAreFree = this.candidates(profile);
+        entry.budgetPerPerson = Math.min(shared.you.budget, shared.match.budget);
+        entry.areas = [shared.you.area, shared.match.area];
+      }
+      people.push(entry);
+    }
+    return {
+      people: people,
+      venues: Object.values(CONFIG.venues).map((venue) => ({
+        venue: venue.id, name: venue.name, area: venue.area, opens: venue.opens, closes: venue.closes, public: venue.public, fictional: venue.fictional, link: venue.page,
+      })),
+      safetyRules: [
+        "Public venues only, during opening hours.",
+        "No home addresses, surnames or phone numbers are exchanged.",
+        "Both people approve the plan. Either can cancel with no reason.",
+        "The venue gets a table for two under a first name, typed in the venue's own window.",
+      ],
+    };
+  }
+}
+
+/** The one page object, shared by the page's buttons and the assistant's actions. */
+export class App {
+  static page = new WingmanPage();
+}

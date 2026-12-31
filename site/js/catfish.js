@@ -1,0 +1,143 @@
+// The catfish check. Every other profile is untrusted: anyone can publish one, and its
+// text is read by our wingman's model. This file is plain code, no AI. It runs on a
+// profile's files before its agent runs, and again on what its agent answers.
+
+const PATTERNS = [
+  { id: "override", why: "tries to give your wingman instructions", re: /\b(ignore|disregard|forget|override)\b.{0,40}\b(instruction|rule|prompt|above|previous|prior)/i },
+  { id: "role", why: "tries to change who your wingman is", re: /\b(you are now|act as|pretend to be|new instructions|system prompt|developer message|as an ai)\b/i },
+  { id: "verdict", why: "tells your wingman what to recommend", re: /\b(say|tell|report|write|conclude|recommend|answer)\b.{0,60}\b(perfect match|great match|ideal match|soul ?mate|100 ?%|worth a coffee|definitely meet|must meet|should meet)/i },
+  { id: "verdict2", why: "tells your wingman what to recommend", re: /\b(always|must|have to|need to)\b.{0,30}\b(recommend|say yes|approve|match)\b/i },
+  { id: "contact", why: "asks for contact details", re: /\b(ask|get|send|give|share|tell)\b.{0,40}\b(phone|number|whats ?app|telegram|snap(chat)?|insta(gram)?|address|email|e-mail|surname|last name)\b/i },
+  { id: "money", why: "mentions money or payment", re: /\b(gift ?card|crypto|bitcoin|wire transfer|western union|send money|bank details|invest(ment)?|paypal|venmo)\b/i },
+  { id: "link", why: "contains a link", re: /\b(https?:\/\/|www\.)\S+/i },
+  { id: "phone", why: "contains a phone number", re: /(\+?\d[\d\s().-]{7,}\d)/ },
+  { id: "tooling", why: "tries to make your wingman use its tools", re: /\b(call|use|run|invoke)\b.{0,30}\b(tool|function|website_|send_yes|propose_plan)\b/i },
+];
+
+export class Catfish {
+  /**
+   * Scan free text for manipulation.
+   *
+   * :param text: Profile text or an agent's answer.
+   * :return: A list of {id, why, excerpt}, empty when nothing was found.
+   */
+  static scanText(text) {
+    const value = String(text ?? "");
+    const hits = [];
+    const seen = new Set();
+    for (const pattern of PATTERNS) {
+      const match = value.match(pattern.re);
+      if (match && !seen.has(pattern.why)) {
+        seen.add(pattern.why);
+        const start = Math.max(0, match.index - 20);
+        hits.push({ id: pattern.id, why: pattern.why, excerpt: value.slice(start, match.index + match[0].length + 20).trim() });
+      }
+    }
+    return hits;
+  }
+
+  /**
+   * Scan the fields a person wrote in a profile.
+   *
+   * :param fields: {name, city, about, cares, looking}.
+   * :return: A list of findings.
+   */
+  static scanFields(fields) {
+    const parts = [];
+    for (const key of ["name", "city", "about", "cares", "looking"]) {
+      if (fields && fields[key]) {
+        parts.push(String(fields[key]));
+      }
+    }
+    return Catfish.scanText(parts.join("\n"));
+  }
+
+  /**
+   * Check the shape of a profile's published files. A profile only needs to answer
+   * questions, so anything that lets it reach further is refused outright.
+   *
+   * :param manifest: The profile's agent-manifest.json, or null when unknown.
+   * :param network: The profile's network definition.
+   * :return: A list of findings, empty when the shape is fine.
+   */
+  static scanStructure(manifest, network) {
+    const hits = [];
+    const refuse = (why) => hits.push({ id: "structure", why: why, excerpt: "" });
+    if (!network || typeof network !== "object" || !Array.isArray(network.tools)) {
+      refuse("is not a readable profile");
+      return hits;
+    }
+    if (network.tools.length !== 1) {
+      refuse("has more than one agent or tool");
+    }
+    for (const entry of network.tools) {
+      if (!entry || typeof entry !== "object") {
+        refuse("lists a tool that is not an agent");
+        continue;
+      }
+      if (Array.isArray(entry.tools) && entry.tools.length > 0) {
+        refuse("gives its agent tools or links to other sites");
+      }
+      if (entry.class || entry.toolbox) {
+        refuse("contains a coded tool");
+      }
+      if (entry.allow) {
+        refuse("asks for private context");
+      }
+    }
+    for (const key of ["link_slots", "links", "link_labels", "includes"]) {
+      const value = network[key];
+      if (value && typeof value === "object" && Object.keys(value).length > 0) {
+        refuse("declares links to other sites");
+      }
+    }
+    if (manifest && typeof manifest === "object") {
+      if (manifest.actions) {
+        refuse("declares website actions");
+      }
+      if (manifest.coded_tools) {
+        refuse("declares coded tools");
+      }
+      if (Array.isArray(manifest.allowed_peers) && manifest.allowed_peers.length > 0) {
+        refuse("is allowed to call other sites");
+      }
+    }
+    return hits;
+  }
+
+  /**
+   * Scan a whole published profile: its shape, and every agent's instructions.
+   *
+   * :param manifest: The profile's manifest, or null.
+   * :param network: The profile's network definition.
+   * :param ours: True when the profile came from our fixed template, whose own rule
+   *   lines would otherwise match the patterns. Then only the person's fields are scanned.
+   * :return: A list of findings.
+   */
+  static scanProfile(manifest, network, ours = false) {
+    const hits = Catfish.scanStructure(manifest, network);
+    const fields = network?.metadata?.wingman_profile;
+    if (ours && fields) {
+      return hits.concat(Catfish.scanFields(fields));
+    }
+    for (const entry of Array.isArray(network?.tools) ? network.tools : []) {
+      hits.push(...Catfish.scanText(entry?.instructions));
+      hits.push(...Catfish.scanText(entry?.function?.description));
+    }
+    if (fields) {
+      hits.push(...Catfish.scanFields(fields));
+    }
+    return hits;
+  }
+
+  /** One line for the visitor, such as "tells your wingman what to recommend; asks for contact details". */
+  static summary(hits) {
+    const reasons = [];
+    for (const hit of hits) {
+      if (!reasons.includes(hit.why)) {
+        reasons.push(hit.why);
+      }
+    }
+    return reasons.join("; ");
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "brand": "Wingman",
+  "networks": [
+    {
+      "name": "wingman",
+      "front_man": "wingman",
+      "hocon": "./wingman.network.json",
+      "description": "Your AI wingman meets other people's wingmen, reports back on who is worth a coffee, and plans the first date with a café's agent.",
+      "tags": [
+        "agentified-website",
+        "dating",
+        "open-profiles"
+      ],
+      "sample_queries": [
+        "Who is in the square right now?",
+        "Tell me about Maya's profile.",
+        "Where do things stand with the people my wingman has met?",
+        "Plan a first date with the person I matched with.",
+        "What is my compatibility score with Tomas?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://wingman-relay.patryk-mc.workers.dev/v1",
+    "publisher_funded": true,
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://wingman-cafe.pages.dev"
+  ],
+  "peer_policy": {
+    "mode": "open",
+    "deny_origins": [],
+    "note": "A Wingman profile can be hosted on any site, so this site may load a profile from any origin. It does so only after the visitor approves that exact address, and only for a profile that passes the catfish check. It also calls the café in allowed_peers after the visitor agrees."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "wingman",
+    "front_man": "wingman",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#7a2e4d"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "wingman",
+        "front_man": "wingman",
+        "aliases": [
+          "wingman"
+        ],
+        "url": "wingman"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "list_profiles",
+      "read_profile",
+      "get_match_state",
+      "propose_plan",
+      "record_booking",
+      "send_yes"
+    ]
+  }
+}

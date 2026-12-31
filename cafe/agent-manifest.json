@@ -1,0 +1,78 @@
+{
+  "brand": "Juniper Café Assistant",
+  "networks": [
+    {
+      "name": "juniper_cafe",
+      "front_man": "juniper_host",
+      "hocon": "./juniper_cafe.network.json",
+      "description": "Ask about our menu, prices and opening hours, see which tables for two are free, and book one. We are a fictional café for a demo.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "What is on the menu, and what does a coffee date for two usually cost?",
+        "Which tables for two are free tomorrow afternoon?",
+        "Is the café open on Sunday evening?",
+        "Book a table for two at 14:00 a week from today.",
+        "Can you book a table for six and take a deposit?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "juniper_cafe",
+    "front_man": "juniper_host",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#2c4a3e"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "juniper_cafe",
+        "front_man": "juniper_host",
+        "aliases": [
+          "juniper_cafe",
+          "juniper_host"
+        ],
+        "url": "juniper_cafe"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_cafe_info",
+      "get_open_tables",
+      "book_table"
+    ]
+  }
+}

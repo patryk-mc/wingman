@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "wingman-relay",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+  "observability": { "enabled": true },
+  "vars": {
+    "UPSTREAM_URL": "https://openrouter.ai/api/v1",
+    "ALLOWED_MODELS": "alibaba/qwen3.8-flash",
+    // OpenRouter lists this model as "qwen/...", not "alibaba/...".
+    "UPSTREAM_MODEL": "qwen/qwen3.8-flash",
+    "MAX_TOKENS": "700",
+    "MAX_BODY_BYTES": "120000",
+    "DAILY_REQUEST_CAP": "4000",
+    "PER_VISITOR_DAILY_CAP": "150",
+    "ALLOWANCE_MESSAGE": "Today's free allowance on this site is used up. To keep going, add your own key in AI model settings below."
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "COUNTER", "class_name": "DailyCounter" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DailyCounter"] }]
+}
