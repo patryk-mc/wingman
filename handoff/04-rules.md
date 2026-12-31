@@ -31,11 +31,11 @@ Each of these is true in the code and covered by tests. Keep them true.
 1. **Dealbreakers never leave the browser.** They are in no AI request, no tool result, no request to the square, the café or a profile's host, and not in the "share with a friend" text.
 2. **A visitor's own AI key goes only to their provider.** Never to our relay, square or café.
 3. **Other people's text is untrusted.** Profile text and other agents' answers are always put on the page as text (`textContent`), never as HTML. They must never be able to make our agents call a tool.
-4. **Nothing is fetched from an outside profile's address before the visitor allows it**, and plain code checks the profile's files before its agent runs.
-5. **A report appears only if the date really happened.**
+4. **Nothing is fetched from an outside profile's address before the visitor presses "Look at this profile"**, plain code checks the files before anything from them is shown, and its agent runs only after the permission card.
+5. **A report appears only if the date really happened**, and only "Send my wingman" starts a date. The chat can't.
 6. **Only a profile's owner can change it, delete it or say yes from it.** A one-sided yes is never revealed to the other person.
 7. **The page loads nothing from other servers.** No CDN scripts, web fonts or remote images. This is our own rule: a visitor's browser should contact only the addresses the page names.
-8. **Honest wording.** No "safe", "verified", "perfect match" or scores. Fictional people and the café are labelled fictional. The text about what the server stores must match what `workers/square` actually stores.
+8. **Plain, true wording.** No "safe", "verified", "perfect match" or scores. Fictional people and the café are labelled fictional. The text about what the server stores must match what `workers/square` actually stores.
 
 `site/tests/hostile.test.mjs` holds the tests that attack these. If a change breaks one, the change is wrong, not the test.
 

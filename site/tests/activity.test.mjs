@@ -68,7 +68,7 @@ test("this site's tools have friendly names, others show their own", () => {
   for (const tool of ["website_list_profiles", "propose_date", "something_new"]) {
     trace.end(trace.start("tool", { parent: ours, tool, toolKind: "website" }));
   }
-  assert.deepEqual(texts(), ["Read who is in the square", "Opened the permission card", "Used the tool something_new"]);
+  assert.deepEqual(texts(), ["Read who is in the square", "Showed someone's card", "Used the tool something_new"]);
   assert.ok(rows().every((row) => read(row, "tag") === "Code"));
 });
 

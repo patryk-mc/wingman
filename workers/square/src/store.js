@@ -30,6 +30,11 @@ export class Store {
     return result.meta.changes > 0;
   }
 
+  /** Replace the text of a published profile. Its id, token and place in the list stay. */
+  async updateProfile(id, fields) {
+    await this.db.prepare("UPDATE profiles SET fields = ? WHERE id = ?").bind(JSON.stringify(fields), id).run();
+  }
+
   /** Delete a profile with every yes, shared preference and plan to or from it. */
   async deleteProfile(id) {
     await this.db.batch([

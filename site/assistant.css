@@ -11,7 +11,8 @@
   border-radius: 20px 20px 0 0; background: var(--card); color: var(--ink);
   visibility: hidden; transform: translateY(100%); transition: transform 0.3s var(--ease), visibility 0.3s;
 }
-body[data-drawer="open"] .assistant { visibility: visible; transform: none; }
+/* Visible at once, because a hidden sheet can't take the keyboard. */
+body[data-drawer="open"] .assistant { visibility: visible; transform: none; transition: transform 0.3s var(--ease); }
 .scrim { position: fixed; inset: 0; z-index: 50; background: #1c171480; opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0.2s; }
 
 /* The bar on a phone. */
@@ -88,7 +89,7 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
 #ai-choice .ns-key-help { gap: 10px; padding: 0; border: 0; background: none; }
 #ai-choice .ns-key-help > :is(strong, p) { display: none; }
 #ai-choice .ns-key-help > a { order: 2; }
-#ai-choice .ns-or { display: none; }
+:is(#settings, #ai-choice) .ns-or { display: none; }
 @media (max-width: 480px) { #ai-choice .ns-key-help a > span[aria-hidden] { display: none; } }
 #ai-choice .ns-start-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 #ai-choice .ns-start-actions button { flex: 1 1 auto; }

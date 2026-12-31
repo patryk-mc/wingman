@@ -111,9 +111,10 @@ test("a long reason is cut between words at 160 characters", () => {
 });
 
 test("someone who left the list leaves the shortlist", async () => {
-  const { page } = makePage();
+  const { page, square } = makePage();
   page.profiles.push(WingmanPage.cleanListed(LIVE, "live"));
   page.setPicks({ picks: [pick(LIVE.id), pick("maya")] });
+  square.live = [];
   await page.refreshProfiles();
   assert.deepEqual(page.picks.map((one) => one.profileId), ["maya"]);
   const same = page.picks;
@@ -121,12 +122,26 @@ test("someone who left the list leaves the shortlist", async () => {
   assert.equal(page.picks, same, "An unchanged list is not a new one.");
 });
 
+test("people the visitor said no to stay off the shortlist, whatever the model does", () => {
+  const { page } = makePage();
+  page.setPicks({ picks: [pick("maya"), pick("tomas")] });
+  assert.deepEqual(page.pass("maya"), { ok: true });
+  assert.deepEqual(page.picks, [pick("tomas")], "They leave the picks at once.");
+  assert.equal(page.listForAgent().profiles.find((profile) => profile.id === "maya").notForMe, true);
+  assert.equal(page.setPicks({ picks: [pick("maya"), pick("lena")] }).ok, true);
+  assert.deepEqual(page.picks, [pick("lena")]);
+  refused(page.setPicks({ picks: [pick("maya")] }), /Not for me/);
+  assert.deepEqual(page.picks, [pick("lena")]);
+  page.unpass("maya");
+  assert.equal(page.setPicks({ picks: [pick("maya")] }).ok, true);
+});
+
 // ---------------------------------------------------------------- propose_date
 
-test("proposing a date selects the person, opens the card and returns at once", () => {
+test("proposing a date selects the person, shows their card and starts nothing", () => {
   const { page, square, asked } = readyPage();
   page.select("tomas");
-  assert.deepEqual(page.proposeDate("Maya"), { ok: true, status: "The permission card is open on the page. Nobody has been contacted yet." });
+  assert.deepEqual(page.proposeDate("Maya"), { ok: true, status: "Their card is on the page. No date has started and nobody has been contacted. The visitor starts it there with \"Send my wingman\"." });
   assert.deepEqual(asked, ["maya"]);
   assert.equal(page.state.selected, "maya");
   assert.deepEqual(square.requests, []);
@@ -145,7 +160,7 @@ test("a date is refused before the page is asked", () => {
   assert.deepEqual(unfinished.missing, ["looking"]);
   page.setMyFields(ME);
   page.onProposeDate = null;
-  refused(page.proposeDate("maya"), /can't open/);
+  refused(page.proposeDate("maya"), /can't show their card/);
   assert.deepEqual(asked, []);
   assert.equal(page.state.selected, "tomas");
 });
@@ -156,12 +171,12 @@ test("when the page refuses, the selection stays and only a public reason comes 
   page.select("tomas");
   const answers = [
     [() => ({ ok: false, reason: "Another date is going on." }), /^Another date is going on\.$/],
-    [() => ({ ok: false, reason: `Dealbreaker: ${DEALBREAKERS.has_dog.label}` }), /^The page did not open/],
-    [() => ({ ok: false, reason: DEALBREAKERS.has_dog.label.toUpperCase() }), /^The page did not open/],
-    [() => ({ ok: false }), /^The page did not open/],
-    [() => undefined, /^The page did not open/],
-    [async () => ({ ok: true }), /^The page did not open/],
-    [() => { throw new Error("boom"); }, /^The page did not open/],
+    [() => ({ ok: false, reason: `Dealbreaker: ${DEALBREAKERS.has_dog.label}` }), /^The page did not show/],
+    [() => ({ ok: false, reason: DEALBREAKERS.has_dog.label.toUpperCase() }), /^The page did not show/],
+    [() => ({ ok: false }), /^The page did not show/],
+    [() => undefined, /^The page did not show/],
+    [async () => ({ ok: true }), /^The page did not show/],
+    [() => { throw new Error("boom"); }, /^The page did not show/],
   ];
   for (const [hook, reason] of answers) {
     page.onProposeDate = hook;
@@ -319,7 +334,7 @@ test("Here's me, Find me someone, Go on a date and What next work from the chat 
   const date = await chat(t, page, "Go on a date with Lena.");
   assert.deepEqual(date.called, ["website_list_profiles", "website_propose_date"]);
   assert.deepEqual(asked, ["lena"]);
-  assert.match(date.text, /permission card for Lena is open/);
+  assert.match(date.text, /Lena's card is on the page.*Send my wingman/);
 
   giveDate(page, "lena");
   assert.match((await chat(t, page, "What should I do next?")).text, /report on Lena/);

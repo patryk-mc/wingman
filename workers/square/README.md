@@ -13,10 +13,13 @@ Every answer is JSON unless noted, and every answer can be read from any site (`
 | `GET /` | no | One line of plain text |
 | `GET /profiles?list=demo` | no | `{profiles: [...]}`, the fictional people. This is the default list |
 | `GET /profiles?list=live` | no | `{profiles: [...]}`, published people, newest first, at most 100 |
+| `GET /profiles/<id>` | no | `{profile}`, one demo or published person. 404 once it is deleted. Shared links use this |
+| `GET /p/<id>`, `/p/<id>/` or `/p/<id>/<id>_profile` | no | 302 to that person's page on our site (`SITE_ORIGIN` in `wrangler.jsonc`), also when they are gone, because the page says so. For people who open an agent address in a browser |
 | `GET /p/<id>/agent-manifest.json` | no | The profile's manifest |
 | `GET /p/<id>/<id>_profile.network.json` | no | The profile's agent network |
 | `GET /p/<id>/links.json` | no | `{"version":1,"networks":{}}` |
 | `POST /profiles` with `{fields, adult: true}` | no | 201 `{id, url, ownerToken}` |
+| `PUT /profiles/<id>` with `{fields}` | owner | `{ok: true}`. Changes the published text. The address stays the same |
 | `DELETE /profiles/<id>` | owner | `{ok: true}` |
 | `POST /yes` with `{from, to}` | `from` | `{ok: true, mutual}` |
 | `GET /matches?id=<id>` | `id` | `{matches: [{id, name, url}]}`, mutual yeses only |
@@ -36,7 +39,7 @@ An approval carries the plan the person saw. If the plan was replaced in the mea
 
 Only one of the two may book. Before the venue's window opens, the page claims the booking. While one person holds the claim, the other gets a 409, "Your match is booking the table right now." The holder may claim again. After 10 minutes the other person can take it over; until they do, the holder can still record a reference. A new, cancelled or booked plan ends the claim.
 
-A listed profile is `{id, url, list, fictional, name, city, about, cares, looking, facts, flagged}`. `flagged` is true when the catfish check finds a manipulation attempt in the text. Flagged profiles are still served, so the visitor's own wingman can refuse them.
+A listed profile is `{id, url, list, fictional, name, age, city, about, cares, looking, facts, flagged}`. `flagged` is true when the catfish check finds a manipulation attempt in the text. Flagged profiles are still served, so the visitor's own wingman can refuse them.
 
 | Status | Meaning |
 |---|---|

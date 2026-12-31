@@ -25,10 +25,11 @@ Never commit or push anything in `agentic-web`. It is not ours.
 | 8799 | AI relay |
 | 8790 | Scripted stand-in for the AI model |
 
-Two things catch people out:
+Three things catch people out:
 
 - The main site is served from `.dev/site`, a generated copy. After **every** change in `site/`, run `node scripts/dev-build.mjs ../agentic-web/skills/agentify-website` and reload.
 - The café shares its booking only with `http://127.0.0.1:8080`. Opening the main site as `localhost:8080` makes booking fail.
+- The square sends people who open a profile's agent address to the main site, so start it with `--var SITE_ORIGIN:http://127.0.0.1:8080`. Without that, a local square points at the planned live address.
 
 ## Use the real AI model locally
 
@@ -69,4 +70,4 @@ Each takes a few minutes and must end with `Result: PASS`. Locally it can't test
 
 ## Deploy
 
-Only Patryk deploys; it needs his Cloudflare login. The order is: create the D1 database and apply `workers/square/schema.sql`, deploy the two Workers, set the relay's key with `wrangler secret put PROVIDER_API_KEY`, deploy the two Pages sites, run `scripts/set-addresses.mjs` with the real addresses, rebuild both network files, redeploy, then run the checker on the live address.
+Only Patryk deploys; it needs his Cloudflare login. The order is: create the D1 database and apply `workers/square/schema.sql`, deploy the two Workers, set the relay's key with `wrangler secret put PROVIDER_API_KEY`, deploy the two Pages sites, run `scripts/set-addresses.mjs` with the real addresses (this also sets the square's `SITE_ORIGIN`), rebuild both network files, redeploy the sites and the square, then run the checker on the live address.

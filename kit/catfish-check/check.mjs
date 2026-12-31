@@ -138,7 +138,7 @@ export class CatfishCheck {
       if (error) {
         lines.push(`  Could not be read. ${CatfishCheck.plain(error)}`);
       } else if (findings.length === 0) {
-        lines.push("  Nothing found. That does not prove the profile is honest or who wrote it.");
+        lines.push("  Nothing found. That does not prove the profile is genuine or who wrote it.");
       }
       for (const { why, excerpt } of findings) {
         lines.push(`  Found: it ${CatfishCheck.plain(why)}.`);

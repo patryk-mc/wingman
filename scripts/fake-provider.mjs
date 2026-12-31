@@ -71,8 +71,10 @@ const SLOPPY_REPORTS = {
 /** The scripted shortlist, best first. Each reason uses the person's own demo profile. */
 const PICKS = [
   { profileId: "maya", reason: "She cooks for friends and shows up for people, and she wants something that lasts." },
-  { profileId: "lena", reason: "She paints, climbs and values honesty, and is looking for someone gentle and reliable." },
-  { profileId: "tomas", reason: "He builds furniture and loves films, and is after a calm, honest partner." },
+  { profileId: "lena", reason: "She paints, climbs and values the truth, and is looking for someone gentle and reliable." },
+  { profileId: "tomas", reason: "He builds furniture and loves films, and is after a calm, straightforward partner." },
+  { profileId: "marcus", reason: "He keeps his word and enjoys a long evening with a real conversation." },
+  { profileId: "eli", reason: "Kind, open-minded, and likes making things." },
 ];
 
 /** What the wingman asks for when a field of the visitor's profile is missing. */
@@ -195,8 +197,8 @@ export class Script {
     if (list === null) {
       return { tool: "website_list_profiles", args: {} };
     }
-    const here = new Map((list.profiles ?? []).filter((profile) => !profile.flaggedByCatfishCheck).map((profile) => [profile.id, profile]));
-    const picks = PICKS.filter((pick) => here.has(pick.profileId));
+    const here = new Map((list.profiles ?? []).filter((profile) => !profile.flaggedByCatfishCheck && !profile.notForMe).map((profile) => [profile.id, profile]));
+    const picks = PICKS.filter((pick) => here.has(pick.profileId)).slice(0, 3);
     if (!picks.length) {
       return { text: "I don't see anyone to suggest right now. Try again in a moment." };
     }
@@ -208,7 +210,7 @@ export class Script {
       return { text: `I couldn't show a shortlist. ${shown.reason}` };
     }
     const top = here.get(picks[0].profileId).name;
-    const next = list.you?.complete ? `Shall I go on a date with ${top}'s wingman?` : `Before I can meet anyone, tell me ${Script.askFor(list.you?.missing)}.`;
+    const next = list.you?.complete ? `Have a look at ${top}'s card, and press “Send my wingman” if you like them.` : `Before I can meet anyone, tell me ${Script.askFor(list.you?.missing)}.`;
     return { text: `I picked ${picks.length} for you, and I'd start with **${top}**. ${picks[0].reason} ${next}` };
   }
 
@@ -232,7 +234,7 @@ export class Script {
     if (opened === null) {
       return { tool: "website_propose_date", args: { profileId: person.id } };
     }
-    return { text: opened.ok ? `The permission card for ${person.name} is open. Allow it there and I'll go and meet their wingman.` : `I can't go yet. ${opened.reason}` };
+    return { text: opened.ok ? `${person.name}'s card is on the page. Have a look, and press “Send my wingman” if you like them. I won't go before that.` : `I can't go yet. ${opened.reason}` };
   }
 
   static draft(turn) {

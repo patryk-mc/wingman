@@ -42,6 +42,7 @@ export function memoryStorage(initial = {}) {
     items: items,
     getItem: (key) => (items.has(key) ? items.get(key) : null),
     setItem: (key, value) => items.set(key, String(value)),
+    removeItem: (key) => items.delete(key),
   };
 }
 
@@ -94,6 +95,11 @@ export class FakeSquare {
     if (route === "GET /profiles") {
       return Response.json({ profiles: request.query.list === "live" ? this.live : this.demo });
     }
+    const one = request.method === "GET" && request.path.match(/^\/profiles\/(\w+)$/)?.[1];
+    if (one) {
+      const profile = [...this.demo, ...this.live].find((person) => person?.id === one);
+      return profile ? Response.json({ profile: { list: "live", ...profile } }) : Response.json({ error: "No such profile." }, { status: 404 });
+    }
     if (route === "POST /profiles") {
       return Response.json({ id: "riley_0001", url: `${SQUARE}/p/riley_0001/riley_0001_profile`, ownerToken: this.token }, { status: 201 });
     }
@@ -101,6 +107,7 @@ export class FakeSquare {
       return Response.json({ error: "The owner token is missing or wrong." }, { status: 403 });
     }
     switch (route) {
+      case "PUT /profiles/riley_0001":
       case "DELETE /profiles/riley_0001":
         return Response.json({ ok: true });
       case "POST /yes":

@@ -78,6 +78,13 @@ export class AiChoice {
     }
   }
 
+  /** Forget the choice, so that the popup asks again. A saved key belongs to the runtime and stays. */
+  static forget() {
+    AiChoice.made = "";
+    AiChoice.write("localStorage", CHOICE_KEY, "");
+    AiChoice.write("sessionStorage", NEXT_KEY, "");
+  }
+
   static pickFree() {
     AiChoice.keep("free");
     document.body.classList.add("chat-arrives");

@@ -12,21 +12,24 @@ A dating profile today belongs to the app. On Wingman a profile is two small JSO
 
 The first screen is only the headline, the buttons and the faces, with no chat. The first press that needs the wingman opens a popup, "Which AI should your wingman use?": the free one, or the visitor's own key. After that the chat appears, on the left (a bar at the bottom on a phone), and what they asked for carries on. The choice is remembered in that browser and can be changed in "AI settings".
 
-1. **Makes a profile.** Five short answers: first name, city, what they're like, what they care about, what they're looking for. They can type them, or paste one message into the AI assistant they already use and paste its answer back. Optional facts (smoking, kids, pets, moving city, drinking) come from fixed lists. They can also tell the wingman in the chat. A first-time visitor can press "Find me someone worth a coffee" and is introduced as Riley, a made-up sample person.
+1. **Makes a profile.** Short answers: first name, age, city, what they're like, what they care about, what they're looking for. They can type them, or paste one message into the AI assistant they already use and paste its answer back. Optional facts (smoking, kids, pets, moving city, drinking) come from fixed lists. They can also tell the wingman in the chat. A first-time visitor can press "Find me someone worth a coffee" and is introduced as Riley, a made-up sample person.
 2. **Picks private dealbreakers** from a fixed list, such as "They smoke". These stay in the browser.
-3. **Asks the wingman to find someone.** It reads the public profiles and puts up to three people on the page, with a reason for each. The visitor can also choose anyone themselves. A permission card names who will be contacted. The visitor's wingman asks three or four questions in one message. The other profile's wingman answers from the public profile.
-4. **Reads the verdict.** Coffee or pass and why come first, with the yes button. Then what they have in common, three things to talk about, what it can't know, and the exchange itself. A separate line, worked out by code, says whether a dealbreaker was hit.
-5. **Says yes.** The other person is told only if they say yes too.
-6. **Shares and plans.** Each person marks the times they could go on a week grid (or presses "Weekends", "Weekday evenings" or "Any time"), and picks a budget and an area. If they have no time in common, the page lists the other person's times to pick from. A planner agent asks the café's agent for free tables and proposes one plan.
-7. **Approves and books.** Both approve. The café's own window opens, the visitor types a first name and confirms there. The booking reference is saved on the plan, with an "Add to calendar" button that downloads a calendar file.
+3. **Asks the wingman to find someone.** It reads the public profiles and puts up to three people on the page, with a reason for each. The visitor can also open anyone themselves.
+4. **Sees the person first.** Every person has a card: picture, first name, age, city, a short brief and "Clears your dealbreakers" when that is so. "Not for me" hides them from the picks in that browser. Only "Send my wingman" starts a date; the chat can open a card but never start one. A permission card then names who will be contacted. The visitor's wingman asks three or four questions in one message. The other profile's wingman answers from the public profile.
+5. **Reads the verdict.** Coffee or pass and why come first, with the yes button. Then what they have in common, three things to talk about, what it can't know, and the exchange itself. A separate line, worked out by code, says whether a dealbreaker was hit.
+6. **Says yes.** The other person is told only if they say yes too.
+7. **Shares and plans.** Each person marks the times they could go on a week grid (or presses "Weekends", "Weekday evenings" or "Any time"), and picks a budget and an area. If they have no time in common, the page lists the other person's times to pick from. A planner agent asks the café's agent for free tables and proposes one plan.
+8. **Approves and books.** One button, "Book it", approves the plan and opens the café's own window, already filled in. The visitor presses "Confirm booking" there and it closes itself. The booking reference is saved on the plan, with an "Add to calendar" button that downloads a calendar file.
+
+"Start the demo again", in the footer and in "AI settings", asks first, then clears the visitor's profile, dealbreakers, dates, plans and AI choice from that browser and shows the first screen again. It also deletes their published profile. An AI key they saved stays until they delete it.
 
 ## Three kinds of profile
 
 | Kind | How it behaves |
 |---|---|
-| Demo people | Nine fictional people, labelled fictional: Maya, Tomas, Ines, Arjun, Lena, Sam, Noor, Kai, and Alex. Alex is a catfish, and the catfish check catches him. Everything about them stays in the visitor's browser. A made-up match answers by itself, and the page says so, so a judge can finish the whole flow alone |
-| Real people on the square | Published through the page after ticking "I am 18 or over". Listed separately, never among the demo people. Their yes, shared choices and plan go through the square |
-| Profiles hosted elsewhere | Added by pasting the profile's address. Same permission card and catfish check. `kit/profile/` builds one |
+| Demo people | Twenty-five fictional people, labelled fictional, each with a drawn face. One of them, Alex, is a catfish, and the catfish check catches him. Everything about them stays in the visitor's browser. A made-up match answers by itself, and the page says so, so a judge can finish the whole flow alone |
+| Real people on the square | Published through the page after ticking "I am 18 or over". First name only. Every visitor sees them under "Real people", apart from the demo people. They have no drawn face; the card shows their wingman. Each has a public link, `/#p/<id>`, to copy or share. Only the browser that published can change or delete it. Their yes, shared choices and plan go through the square |
+| Profiles hosted elsewhere | Added under "Add someone who hosts their own profile". The page reads and checks the two files when the visitor presses "Look at this profile", then shows the card. Same permission card before a date. `kit/profile/` builds one |
 
 ## What "their wingman" really is
 

@@ -48,7 +48,7 @@ Sit next to them or share a screen. Read each task out, then stay quiet. If they
 |---|---|---|
 | 0 | "Open this link. What do you think it does?" | What they say before they click |
 | 1 | "Make a profile. First name only." | Whether they talk to the wingman or type into the form |
-| 2 | "Ask your wingman who you should meet, and send it on a date with one of the made-up people." | Whether they find it, and read the permission card |
+| 2 | "Ask your wingman who you should meet, and send it on a date with one of the made-up people." | Whether they read the person's card first, and then the permission card |
 | 3 | "Read the report. Would you go for the coffee?" | Whether they trust it, and which part they read first |
 | 4 | "Try Alex." | Whether they understand the warning |
 | 5 | "If you want to, publish your profile. If not, that's fine." | Whether they do, and what worries them |

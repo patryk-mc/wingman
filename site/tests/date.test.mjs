@@ -541,7 +541,7 @@ test("a published fact that is a list cannot hide from a dealbreaker", async () 
   App.page.setDealbreakers(["wants_kids"]);
   const { profile, hooks } = setUp("maya", (files) => { files.network.metadata.wingman_profile.facts.kids = ["wants"]; });
   const result = await DateNight.run(profile, hooks);
-  // Dropped (unknown), hit, or stopped are all honest. "Clear" is not.
+  // Dropped (unknown), hit, or stopped are all true. "Clear" is not.
   assert.notEqual(result.dealbreakers?.status, "clear");
 });
 

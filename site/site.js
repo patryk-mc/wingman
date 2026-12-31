@@ -19,7 +19,7 @@ export class AssistantMount {
   /**
    * The first chat message: what the assistant can do here.
    */
-  static GREETING = "Hi, I'm your wingman. Tell me to find you someone and I'll look around the square, meet their wingmen and come back with an honest verdict. The demo people here are made up.";
+  static GREETING = "Hi, I'm your wingman. Ask me to find you someone. You see them first, and if you like them I go and meet their wingman. The drawn people here are made up.";
 
   /**
    * The confirmation dialog's words for each irreversible action.

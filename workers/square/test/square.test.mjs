@@ -6,6 +6,7 @@ import { Square } from "../src/square.js";
 import { FakeD1 } from "./fake-d1.mjs";
 
 const ORIGIN = "https://square.example";
+const SITE = "https://wingman.example";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FIELDS = { name: "Rosa", city: "Lisbon", about: "Calm and curious.", cares: "Friends.", looking: "Someone kind." };
 const PREFS = { times: ["sat_morning", "sun_morning"], budget: 15, area: "Old town" };
@@ -16,7 +17,7 @@ let square;
 let nextIp;
 
 beforeEach(() => {
-  env = { DB: new FakeD1() };
+  env = { DB: new FakeD1(), SITE_ORIGIN: SITE };
   clock = Date.UTC(2027, 0, 4, 12);
   square = new Square(() => clock);
   nextIp = 1;
@@ -62,7 +63,7 @@ test("the demo list is the seeded people, with the catfish flagged", async () =>
   assert.deepEqual(data.profiles.map((p) => p.id), DEMO_PROFILES.map((p) => p.id));
   assert.deepEqual(data.profiles.filter((p) => p.flagged).map((p) => p.id), ["alex"]);
   const maya = data.profiles[0];
-  assert.deepEqual(Object.keys(maya), ["id", "url", "list", "fictional", "name", "city", "about", "cares", "looking", "facts", "flagged"]);
+  assert.deepEqual(Object.keys(maya), ["id", "url", "list", "fictional", "name", "age", "city", "about", "cares", "looking", "facts", "flagged"]);
   assert.equal(maya.url, `${ORIGIN}/p/maya/maya_profile`);
   assert.equal(maya.list, "demo");
   assert.ok(data.profiles.every((p) => p.fictional === true));
@@ -161,6 +162,71 @@ test("deleting a profile needs its token and removes its yeses and preferences",
   assert.equal(env.DB.rows("yeses").length, 0);
   assert.equal(env.DB.rows("prefs").length, 0);
   assert.deepEqual(await matches(b), []);
+});
+
+test("one person can be asked for by id, and a deleted one is a 404", async () => {
+  const a = await publish({ name: "Ana", age: 34 });
+  const { status, data } = await call("GET", `/profiles/${a.id}`);
+  assert.equal(status, 200);
+  assert.deepEqual([data.profile.id, data.profile.age, data.profile.list, data.profile.fictional, data.profile.url], [a.id, 34, "live", false, a.url]);
+  assert.equal(data.profile.ownerToken, undefined);
+  assert.equal((await call("GET", "/profiles/maya")).data.profile.list, "demo");
+  await call("DELETE", `/profiles/${a.id}`, { token: a.ownerToken });
+  assert.equal((await call("GET", `/profiles/${a.id}`)).status, 404);
+  assert.equal((await call("GET", "/profiles/nobody")).status, 404);
+});
+
+test("a profile address opened in a browser leads to the person's page, and agents still get the files", async () => {
+  const a = await publish({ name: "Ana" });
+  const target = (id) => `${SITE}/#p/${id}`;
+  for (const path of [new URL(a.url).pathname, `/p/${a.id}/`, `/p/${a.id}`]) {
+    const answer = await call("GET", path);
+    assert.deepEqual([answer.status, answer.headers.get("Location")], [302, target(a.id)], path);
+  }
+  assert.equal((await call("GET", `/p/${a.id}/agent-manifest.json`)).status, 200);
+  assert.equal((await call("GET", `/p/${a.id}/${a.id}_profile.network.json`)).status, 200);
+  assert.equal((await call("GET", `/p/${a.id}/other_profile`)).status, 404);
+  await call("DELETE", `/profiles/${a.id}`, { token: a.ownerToken });
+  assert.equal((await call("GET", new URL(a.url).pathname)).headers.get("Location"), target(a.id), "The page says that they are gone.");
+  assert.equal((await call("GET", `/p/${a.id}/agent-manifest.json`)).status, 404);
+});
+
+test("the redirect only ever goes to our own site, whatever the id", async () => {
+  for (const id of ["%2F%2Fevil.example", "https:evil.example", "@evil.example", "%0d%0aX-Bad:1", "a%23b", "%E0%A4%A", "a?x=//evil.example"]) {
+    const { status, headers } = await call("GET", `/p/${id}`);
+    const target = new URL(headers.get("Location"));
+    assert.deepEqual([status, target.origin, target.pathname, target.search], [302, SITE, "/", ""], id);
+    assert.match(target.hash, /^#p\/[\w%.~!*'()-]+$/, id);
+  }
+  env.SITE_ORIGIN = undefined;
+  assert.equal((await call("GET", "/p/maya")).status, 404, "No site to go to.");
+});
+
+test("an age under 18 is refused, and an odd one is dropped", async () => {
+  for (const age of [17, "12", 1]) {
+    const answer = await call("POST", "/profiles", { body: { fields: { ...FIELDS, age }, adult: true } });
+    assert.equal(answer.status, 400, String(age));
+    assert.match(answer.data.error, /18 or over/);
+  }
+  const odd = await publish({ age: { x: 1 } });
+  assert.equal((await call("GET", `/profiles/${odd.id}`)).data.profile.age, undefined);
+});
+
+test("only the owner can change a profile, and its address stays", async () => {
+  const a = await publish({ name: "Ana" });
+  const b = await publish({ name: "Ben" });
+  const change = (body, token) => call("PUT", `/profiles/${a.id}`, { body, token });
+  const fields = { ...FIELDS, name: "Ana", about: "Now <b>bolder</b>.", age: 41, fictional: true };
+  assert.equal((await change({ fields })).status, 403);
+  assert.equal((await change({ fields }, b.ownerToken)).status, 403);
+  assert.equal((await call("GET", `/profiles/${a.id}`)).data.profile.about, FIELDS.about);
+  assert.equal((await change({ fields }, a.ownerToken)).status, 200);
+  const { profile } = (await call("GET", `/profiles/${a.id}`)).data;
+  assert.deepEqual([profile.about, profile.age, profile.fictional, profile.url], ["Now bbolder/b.", 41, false, a.url]);
+  assert.equal((await change({ fields: { ...fields, age: 16 } }, a.ownerToken)).status, 400);
+  assert.equal((await change({ fields: { name: "Ana" } }, a.ownerToken)).status, 400);
+  assert.equal((await call("PUT", "/profiles/maya", { body: { fields }, token: a.ownerToken })).status, 404);
+  assert.match((await call("GET", `/p/${a.id}/${a.id}_profile.network.json`)).text, /Now bbolder/);
 });
 
 test("a yes needs the token of the person saying it", async () => {

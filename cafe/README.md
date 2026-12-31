@@ -63,12 +63,14 @@ the visitor agrees. The network can use:
 | `get_open_tables` | `{date}` | every site | `freeTimes` for two on that date, or `ok: false` with a reason |
 | `book_table` | `{date, time}` | only the listed sites | `{ok: true, reference, date, time, summary}`, or `ok: false` with a reason |
 
-A booking opens the café's own window. The visitor checks the table there, types a first
-name, and selects **Book this table** or **Don't book**. The name stays in that window and
+A booking opens the café's own window. The visitor checks the table there and selects
+**Confirm booking** or **Don't book**. The first name is already filled in, with the one
+from this browser's last booking or else "Guest", and can be changed. The name stays in that window and
 this browser. The calling site's assistant never gets it.
 
 `get_open_tables` does not count the visitor's own bookings when another site calls it,
-since any site may call it. The booking window does, and refuses a table booked before.
+since any site may call it. The booking window does: for a table this browser booked before,
+it offers that booking and its reference again, and makes no second one.
 
 ### When the main site's address changes
 

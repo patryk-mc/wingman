@@ -24,6 +24,11 @@ const MAX_REASON = 160;
 
 /** How much of a person's own words the assistant sees in the list. */
 const MAX_SUMMARY = 110;
+/** How many published people the assistant's list holds, so that it stays short. */
+const MAX_LIVE_FOR_AGENT = 12;
+
+/** The end of a public link to someone's page here, such as "#p/ana_1f2e3d4c". */
+const PUBLIC_LINK = /^#p\/([a-z0-9_]{1,40})$/;
 
 /** A score, or a promise that two people fit. This site gives neither. */
 const SCORES = /\d\s*(%|percent\b)|\b\d+([.,]\d+)?\s*(\/|out of)\s*(5|10|100)\b|\b(perfect|ideal) match\b|\bsoul ?mates?\b/i;
@@ -44,6 +49,10 @@ class MemoryStorage {
   setItem(key, value) {
     this.items.set(key, String(value));
   }
+
+  removeItem(key) {
+    this.items.delete(key);
+  }
 }
 
 export class WingmanPage {
@@ -63,7 +72,8 @@ export class WingmanPage {
     this.changes = 0; // counts saves, so a slow background refresh can't undo a newer step
     this.autoRefresh = null; // the running background refresh, see startAutoRefresh()
     this.picks = []; // the assistant's shortlist in this visit, as [{profileId, reason}]
-    this.onProposeDate = null; // set by the page: (profile) => {ok, reason?}, opens the permission card
+    this.opened = new Map(); // published people opened by their link in this visit, by profile url
+    this.onProposeDate = null; // set by the page: (profile) => {ok, reason?}, shows the person's card
     this.onDraft = null; // set by the page: () => {}, after the assistant filled in profile fields
     this.state = this.load();
   }
@@ -100,6 +110,7 @@ export class WingmanPage {
       me: { fields: ProfileTemplate.clean({}), published: null },
       dealbreakers: [],
       selected: "",
+      passed: [],
       role: "you",
       dates: {},
       yes: {},
@@ -135,6 +146,7 @@ export class WingmanPage {
       state.me.published = null;
     }
     state.selected = typeof state.selected === "string" ? state.selected : "";
+    state.passed = Array.isArray(state.passed) ? state.passed.filter((url) => typeof url === "string") : [];
     state.role = state.role === "match" ? "match" : "you";
     state.dates = keep(state.dates, (date, url) => isObject(date.profile) && date.profile.url === url && typeof date.profile.id === "string"
       && typeof date.profile.name === "string" && isObject(date.report) && Array.isArray(date.report.talk));
@@ -162,6 +174,33 @@ export class WingmanPage {
       // Storage is full or blocked. The page keeps its state until it is closed.
     }
     this.notify();
+  }
+
+  /**
+   * Forget everything this browser keeps for the visitor. A published profile is deleted
+   * from the square first, because its only key is in here.
+   *
+   * :return: {ok: true}, or {ok: false, reason} when nothing was cleared.
+   */
+  async forget() {
+    if (this.state.me.published) {
+      const result = await this.unpublish();
+      if (!result.ok) {
+        return { ok: false, reason: `Nothing was cleared, because your published profile could not be deleted. ${result.reason}` };
+      }
+    }
+    this.stopAutoRefresh();
+    this.changes += 1;
+    this.state = WingmanPage.emptyState();
+    this.picks = [];
+    this.venueAnswers = [];
+    this.opened.clear();
+    try {
+      this.storage.removeItem(STORAGE_KEY);
+    } catch {
+      // Storage is blocked, so nothing was kept there.
+    }
+    return { ok: true };
   }
 
   notify() {
@@ -199,15 +238,12 @@ export class WingmanPage {
    */
   async publish(adult) {
     const fields = this.state.me.fields;
-    const problem = ProfileTemplate.problem(fields);
+    if (adult !== true) {
+      return { ok: false, reason: ProfileTemplate.problem(fields) || "You must confirm you are 18 or over." };
+    }
+    const problem = this.publicProblem();
     if (problem) {
       return { ok: false, reason: problem };
-    }
-    if (adult !== true) {
-      return { ok: false, reason: "You must confirm you are 18 or over." };
-    }
-    if (Catfish.scanFields(fields).length) {
-      return { ok: false, reason: "Your profile text looks like instructions, a link or contact details. Remove them and try again." };
     }
     if (this.state.me.published) {
       return { ok: false, reason: "Your profile is already published. Delete it first to publish a new one." };
@@ -238,6 +274,33 @@ export class WingmanPage {
   }
 
   /** Delete the visitor's published profile from the square. */
+  /** Why the visitor's profile can't be public as it is, or "". */
+  publicProblem() {
+    const fields = this.state.me.fields;
+    return ProfileTemplate.problem(fields)
+      || (Catfish.scanFields(fields).length ? "Your profile text looks like instructions, a link or contact details. Remove them and try again." : "");
+  }
+
+  /** Put the visitor's saved text on their public page. The link to it stays the same. */
+  async publishChanges() {
+    const { published, fields } = this.state.me;
+    const problem = published ? this.publicProblem() : "Your profile is not published.";
+    if (problem) {
+      return { ok: false, reason: problem };
+    }
+    try {
+      const response = await this.fetch(`${this.squareUrl}/profiles/${published.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${published.ownerToken}` },
+        body: JSON.stringify({ fields: fields }),
+      });
+      const data = await response.json();
+      return response.ok ? { ok: true } : { ok: false, reason: data.error || "The square refused the change." };
+    } catch {
+      return { ok: false, reason: "The square could not be reached. Your changes are still saved in this browser." };
+    }
+  }
+
   async unpublish() {
     const published = this.state.me.published;
     if (!published) {
@@ -271,18 +334,17 @@ export class WingmanPage {
   // ---------------------------------------------------------------- the square
 
   /**
-   * Load the profile list from the square. The demo list is always shown; the live
-   * list is added when the visitor has published and so joined it.
+   * Load everyone in the square: the made-up people, and the real people who published.
+   * Published profiles are public, so every visitor gets both lists.
    *
    * :return: The profiles now known.
    */
   async refreshProfiles() {
     const profiles = WingmanPage.demoProfiles(this.squareUrl);
     try {
-      const lists = this.state.me.published ? ["demo", "live"] : ["demo"];
       const seen = new Set();
       const loaded = [];
-      for (const list of lists) {
+      for (const list of ["demo", "live"]) {
         const response = await this.fetch(`${this.squareUrl}/profiles?list=${list}`);
         if (!response.ok) {
           throw new Error("The square refused the list.");
@@ -304,6 +366,29 @@ export class WingmanPage {
     } catch {
       this.squareReached = false;
     }
+    // The list holds only the newest people. Ask about anyone else this browser knows.
+    const met = Object.values(this.state.dates).map((date) => date.profile).filter((profile) => profile.list === "live");
+    const gone = new Set();
+    for (const known of [...met, ...this.opened.values()]) {
+      if (profiles.some((p) => p.url === known.url) || gone.has(known.url) || known.id === this.state.me.published?.id) {
+        continue;
+      }
+      const found = this.squareReached ? await this.lookUp(known.id) : { ok: false };
+      if (found.gone) {
+        gone.add(known.url);
+      } else {
+        profiles.push(found.ok ? found.profile : known);
+      }
+    }
+    for (const url of gone) {
+      this.opened.delete(url);
+    }
+    // From here on nothing waits, so nobody who was added meanwhile gets lost.
+    for (const person of this.opened.values()) {
+      if (!profiles.some((p) => p.url === person.url)) {
+        profiles.push(person);
+      }
+    }
     const added = this.profiles.concat(Object.values(this.state.dates).map((date) => date.profile));
     for (const outside of added) {
       if (outside.list === "outside" && !profiles.some((p) => p.url === outside.url)) {
@@ -312,9 +397,9 @@ export class WingmanPage {
     }
     // Someone may delete their profile after booking. The booking is still on, so their card stays.
     for (const [url, plan] of Object.entries(this.state.plans)) {
-      const met = this.state.dates[url]?.profile;
-      if (plan.status === "booked" && met?.list === "live" && !profiles.some((p) => p.url === url)) {
-        profiles.push({ ...met, gone: this.squareReached && !!this.state.me.published });
+      const person = this.state.dates[url]?.profile;
+      if (plan.status === "booked" && person?.list === "live" && !profiles.some((p) => p.url === url)) {
+        profiles.push({ ...person, gone: gone.has(url) });
       }
     }
     this.profiles = profiles;
@@ -352,6 +437,101 @@ export class WingmanPage {
       url: url,
       flagged: Catfish.scanFields(fields).length > 0,
     };
+  }
+
+  /**
+   * Ask the square for one person.
+   *
+   * :param id: The profile id.
+   * :return: {ok: true, profile}, or {ok: false, gone} where gone is true when the square
+   *   has nobody by that id (any more), and false when it gave no usable answer.
+   */
+  async lookUp(id) {
+    if (!id) {
+      return { ok: false, gone: true };
+    }
+    try {
+      const response = await this.fetch(`${this.squareUrl}/profiles/${encodeURIComponent(id)}`);
+      if (response.status === 404) {
+        return { ok: false, gone: true };
+      }
+      const { profile } = response.ok ? await response.json() : {};
+      const clean = WingmanPage.cleanListed(profile, profile?.list === "demo" ? "demo" : "live");
+      return clean?.id === id ? { ok: true, profile: clean } : { ok: false, gone: false };
+    } catch {
+      return { ok: false, gone: false };
+    }
+  }
+
+  /** The public link to a published person's page on this site. The part after # stays in the browser. */
+  static publicLink(id, page) {
+    return `${String(page).replace(/[?#].*$/, "")}#p/${id}`;
+  }
+
+  /** True for a public link to someone, also one that is damaged. */
+  static isPublicLink(hash) {
+    return String(hash ?? "").startsWith("#p/");
+  }
+
+  /** The person a link to this site names after its #, or "". */
+  static linkedId(hash) {
+    return String(hash ?? "").match(PUBLIC_LINK)?.[1] || "";
+  }
+
+  /**
+   * Whom an address names, when they are in our own square: a public link to this site, or the
+   * address of the profile's files there. Anyone else is hosted elsewhere.
+   *
+   * :param address: What the visitor pasted.
+   * :param page: This page's own address.
+   * :return: The profile id, or "".
+   */
+  idInSquare(address, page) {
+    if (!URL.canParse(String(address).trim())) {
+      return "";
+    }
+    const url = new URL(String(address).trim());
+    if (page && url.origin === new URL(page).origin) {
+      return WingmanPage.linkedId(url.hash);
+    }
+    return url.origin === new URL(this.squareUrl).origin ? url.pathname.match(/^\/p\/([a-z0-9_]{1,40})(\/|$)/)?.[1] || "" : "";
+  }
+
+  /**
+   * Open one person in the square by their id, as a public link does. They need not be in
+   * the list, and the visitor need not have a profile.
+   *
+   * :param id: The profile id.
+   * :return: {ok: true, profile, mine} or {ok: false, gone, reason}. mine is true for the
+   *   visitor's own published profile, which is never someone to meet.
+   */
+  async openShared(id) {
+    const known = this.findProfile(id);
+    const found = known?.list === "demo" ? { ok: true, profile: known } : await this.lookUp(id);
+    if (!found.ok && found.gone) {
+      const url = known?.url;
+      this.opened.delete(url);
+      if (known && this.planWith(known)?.status !== "booked") {
+        this.profiles = this.profiles.filter((profile) => profile.url !== url);
+        this.notify();
+      }
+      return { ok: false, gone: true, reason: "This profile is no longer here. The person deleted it, or the link has a mistake in it." };
+    }
+    const profile = found.ok ? found.profile : known;
+    if (!profile) {
+      return { ok: false, gone: false, reason: "The square could not be reached, so we can't show this person right now." };
+    }
+    if (profile.id === this.state.me.published?.id) {
+      return { ok: true, profile: profile, mine: true };
+    }
+    if (profile.list === "live") {
+      this.opened.set(profile.url, profile);
+    }
+    this.profiles = this.profiles.some((other) => other.url === profile.url)
+      ? this.profiles.map((other) => (other.url === profile.url ? profile : other))
+      : [...this.profiles, profile];
+    this.notify();
+    return { ok: true, profile: profile, mine: false };
   }
 
   /**
@@ -399,6 +579,58 @@ export class WingmanPage {
     this.state.selected = profile.id;
     this.save();
     return { ok: true, profile: profile };
+  }
+
+  /**
+   * Take in what DateNight.preview read at a hosted profile's address. Someone whose files
+   * can't be read is taken off the list again.
+   *
+   * :param id: The profile id from addOutsideProfile.
+   * :param read: DateNight.preview's answer.
+   * :return: {ok: true, profile} or {ok: false, reason}. A flagged profile stays, marked.
+   */
+  learnOutside(id, read) {
+    const index = this.profiles.findIndex((profile) => profile.id === id && profile.list === "outside");
+    if (index < 0) {
+      return { ok: false, reason: "That person is not on the page any more." };
+    }
+    if (!read.ok && !read.findings) {
+      this.profiles.splice(index, 1);
+      this.state.selected = this.findProfile(this.state.selected) ? this.state.selected : this.profiles[0]?.id || "";
+      this.save();
+      return { ok: false, reason: read.reason };
+    }
+    this.profiles[index] = { ...this.profiles[index], ...(read.ok ? read.fields : {}), flagged: !read.ok, findings: read.findings || [] };
+    this.save();
+    return { ok: true, profile: this.profiles[index] };
+  }
+
+  /** "Not for me": the wingman doesn't suggest this person again. Kept in this browser only. */
+  pass(id) {
+    const profile = this.findProfile(id);
+    if (!profile) {
+      return { ok: false, reason: "No such profile in the square." };
+    }
+    if (!this.isPassed(profile)) {
+      this.state.passed.push(profile.url);
+    }
+    this.picks = this.picks.filter((pick) => pick.profileId !== profile.id);
+    this.save();
+    return { ok: true };
+  }
+
+  /** Take back "Not for me". */
+  unpass(id) {
+    const profile = this.findProfile(id);
+    if (profile && this.isPassed(profile)) {
+      this.state.passed = this.state.passed.filter((url) => url !== profile.url);
+      this.save();
+    }
+    return { ok: true };
+  }
+
+  isPassed(profile) {
+    return this.state.passed.includes(profile.url);
   }
 
   findProfile(id) {
@@ -1149,6 +1381,7 @@ export class WingmanPage {
       return { ok: false, reason: `Give one to ${MAX_PICKS} people.` };
     }
     const picks = [];
+    let passed = 0;
     for (const [index, pick] of given.entries()) {
       const refuse = (why) => ({ ok: false, reason: `Pick ${index + 1}: ${why} Nothing was shown.` });
       const profile = this.profileFromModel(pick?.profileId);
@@ -1171,7 +1404,15 @@ export class WingmanPage {
       if (SCORES.test(reason)) {
         return refuse("The reason has a score or calls it a perfect match. Say what they have in common instead.");
       }
+      // The visitor said "Not for me". A model may forget that, so code leaves them out.
+      if (this.isPassed(profile)) {
+        passed += 1;
+        continue;
+      }
       picks.push({ profileId: profile.id, reason: WingmanPage.shorten(reason, MAX_REASON) });
+    }
+    if (!picks.length && passed) {
+      return { ok: false, reason: "The visitor said \"Not for me\" to everyone in that list. Pick people without notForMe." };
     }
     this.picks = picks;
     this.notify();
@@ -1186,8 +1427,8 @@ export class WingmanPage {
   }
 
   /**
-   * Open the page's permission card for a date. The visitor decides there, so this says
-   * only that the card is open and never waits for the date.
+   * Show one person's card on the page. The visitor decides there whether their wingman goes,
+   * so this starts no date and says only that the card is on the page.
    *
    * :param profileId: The person to meet.
    * :return: {ok: true, status} or {ok: false, reason}.
@@ -1203,7 +1444,7 @@ export class WingmanPage {
       return { ok: false, reason: `The visitor's own profile is not finished. ${unfinished}`, missing: this.missingFields() };
     }
     if (typeof this.onProposeDate !== "function") {
-      return { ok: false, reason: "The page can't open the permission card right now." };
+      return { ok: false, reason: "The page can't show their card right now." };
     }
     // Selecting someone answers an open permission card with no, so ask before that.
     if (this.dateBusy?.()) {
@@ -1215,14 +1456,14 @@ export class WingmanPage {
     try {
       opened = this.onProposeDate(profile);
     } catch (error) {
-      console.error("Could not open the permission card", error);
+      console.error("Could not show the person's card", error);
     }
     if (opened?.ok !== true) {
       // A refusal changes nothing, such as the person on screen during another date.
       this.select(before);
       return { ok: false, reason: WingmanPage.publicReason(opened?.reason) };
     }
-    return { ok: true, status: "The permission card is open on the page. Nobody has been contacted yet." };
+    return { ok: true, status: "Their card is on the page. No date has started and nobody has been contacted. The visitor starts it there with \"Send my wingman\"." };
   }
 
   /** The page's reason for the assistant, unless it would tell a private dealbreaker. */
@@ -1230,7 +1471,7 @@ export class WingmanPage {
     const text = typeof reason === "string" ? reason.trim() : "";
     const lower = text.toLowerCase();
     const isPrivate = /deal-?\s?breaker/.test(lower) || Object.values(DEALBREAKERS).some((rule) => lower.includes(rule.label.toLowerCase()));
-    return text && !isPrivate ? text : "The page did not open the permission card. The visitor can look at the page.";
+    return text && !isPrivate ? text : "The page did not show their card. The visitor can look at the page.";
   }
 
   /** The names of the visitor's fields that a profile needs and that are still empty. */
@@ -1243,12 +1484,15 @@ export class WingmanPage {
    * Fill in the visitor's own profile from what they said in the chat. An empty value
    * never replaces one that is there, and nothing is published.
    *
-   * :param args: {name, city, about, cares, looking, facts}, each optional.
+   * :param args: {name, age, city, about, cares, looking, facts}, each optional.
    * :return: {ok: true, saved, missing} or {ok: false, reason, missing}.
    */
   draftProfile(args) {
+    if (ProfileTemplate.isMinor(args?.age)) {
+      return { ok: false, reason: "Wingman is only for people aged 18 or over. Nothing was saved.", missing: this.missingFields() };
+    }
     const clean = ProfileTemplate.clean(args);
-    const found = {};
+    const found = clean.age ? { age: clean.age } : {};
     for (const key of Object.keys(TEXT_FIELDS)) {
       if (clean[key] && !NO_ANSWER.test(clean[key])) {
         found[key] = clean[key];
@@ -1299,7 +1543,7 @@ export class WingmanPage {
    */
   meForAgent() {
     const fields = this.state.me.fields;
-    const you = {};
+    const you = fields.age ? { age: fields.age } : {};
     for (const key of Object.keys(TEXT_FIELDS)) {
       if (fields[key]) {
         you[key] = WingmanPage.safeLabel(fields[key]);
@@ -1317,7 +1561,12 @@ export class WingmanPage {
   /** The public list, for the assistant, with enough about each person to choose from. */
   listForAgent() {
     const profiles = [];
+    let live = 0;
     for (const profile of this.profiles) {
+      live += profile.list === "live" ? 1 : 0;
+      if (profile.list === "live" && live > MAX_LIVE_FOR_AGENT && profile.id !== this.state.selected && !this.dateWith(profile)) {
+        continue;
+      }
       const about = profile.flagged ? {} : {
         about: WingmanPage.shorten(WingmanPage.safeLabel(profile.about), MAX_SUMMARY),
         lifestyle: ProfileTemplate.factLines(profile.facts),
@@ -1325,12 +1574,14 @@ export class WingmanPage {
       profiles.push({
         id: profile.id,
         name: WingmanPage.safeLabel(profile.name),
+        ...(profile.age ? { age: profile.age } : {}),
         city: WingmanPage.safeLabel(profile.city),
         fictional: profile.fictional === true,
         hostedElsewhere: profile.list === "outside",
         flaggedByCatfishCheck: profile.flagged === true,
         dateDone: !!this.dateWith(profile),
         ...about,
+        ...(this.isPassed(profile) ? { notForMe: true } : {}),
         ...(profile.gone ? { leftTheSquare: true } : {}),
       });
     }
@@ -1355,6 +1606,7 @@ export class WingmanPage {
       ok: true,
       id: profile.id,
       name: profile.name,
+      ...(profile.age ? { age: profile.age } : {}),
       city: profile.city,
       about: profile.about,
       cares: profile.cares,
@@ -1400,7 +1652,7 @@ export class WingmanPage {
         "Public venues only, during opening hours.",
         "No home addresses, surnames or phone numbers are exchanged.",
         "Both people approve the plan. Either can cancel with no reason, until the table is booked.",
-        "The venue gets a table for two under a first name, typed in the venue's own window.",
+        "The venue gets a table for two under a first name, confirmed in the venue's own window.",
       ],
     };
   }

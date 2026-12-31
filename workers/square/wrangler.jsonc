@@ -4,6 +4,8 @@
   "compatibility_date": "2026-09-18",
   // Invocation logs keep request headers, with the visitor's IP address. Leave them off.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  // Our own site. A profile address opened in a browser leads to that person's page there.
+  "vars": { "SITE_ORIGIN": "https://wingman-date.pages.dev" },
   "d1_databases": [
     {
       "binding": "DB",

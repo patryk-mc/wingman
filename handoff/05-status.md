@@ -7,11 +7,13 @@ Last updated 31 December 2026.
 | Check | Result |
 |---|---|
 | Organisers' Stage 1 checker, main site and café, run locally with a scripted model | PASS for both |
-| Main site and café tests | 359 pass, 0 fail, 1 left open on purpose |
-| Square tests | 35 pass |
+| Main site and café tests | 426 pass, 0 fail, 1 left open on purpose |
+| Square tests | 39 pass |
 | AI relay tests | 35 pass |
-| Whole demo flow in a real browser, through to a booked table | Works |
-| Two real people in two separate browsers, through to a booked table | Worked before the wingman-first redesign. Not repeated since |
+| Whole demo flow in headless Chrome, through to a booked table, then "Start the demo again" and a second booked run | Works, at 1360 and 390 wide |
+| Published profile: public link opened in a fresh browser, seen in the square, updated, deleted | Works |
+| Two real people in two separate browsers | Works up to the mutual yes. Through to a booked table was last checked before the wingman-first redesign |
+| Profile hosted on another address (`kit/profile/example`) | Read, checked, shown and met, from another local port |
 | Catfish caught, invented date refused, manipulated answer withheld | Works |
 | Dealbreakers absent from every request sent during a date | Confirmed by reading the requests |
 
@@ -21,7 +23,7 @@ Last updated 31 December 2026.
 |---|---|
 | A real AI model | Never run. Every test used the scripted stand-in. The relay is set up for Cloudflare Workers AI (`@cf/openai/gpt-oss-20b`), but no token has been used yet |
 | Deployment | Nothing is live. Needs Patryk's Cloudflare login |
-| Wingman-first redesign | On the branch `agent-first`, waiting for Patryk's review. Screenshots were checked in headless Chrome only: no Safari, Firefox or real phone yet |
+| Wingman-first redesign | On the branch `leo`, waiting for Patryk's review. Screenshots were checked in headless Chrome only: no Safari, Firefox or real phone yet |
 | Devpost rules | Known only from summaries. Someone should read `/rules` and `/updates` in a browser |
 | Real testers | None yet |
 | A profile hosted outside our sites | The kit and a fictional example exist in `kit/profile/`. Nothing is published yet |
@@ -35,9 +37,8 @@ Last updated 31 December 2026.
 ## Known limits, accepted for now
 
 - The catfish check is a list of patterns. Cleverly reworded manipulation can pass it. The other safeguards still apply: no tools on a date, confirmations, both people approving.
-- Running the full demo twice in the same browser fails at the café step, because that browser already booked the table. Use a fresh browser profile for each run, including for the video.
 - The square's database has a new `claims` table. Apply `workers/square/schema.sql` before deploying the square.
-- A date started from the chat, not from the page's button, is not saved as a report.
+- Only the browser that published a profile can change or delete it. If that browser's data is cleared, someone with access to the database has to delete it.
 
 ## Good next tasks
 

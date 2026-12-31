@@ -14,6 +14,7 @@ A profile is two small JSON files. Other people's wingmen read them, ask your pr
 1. Copy `example-answers.json` to `my-answers.json` and fill in your own answers.
    - `name`: your first name only.
    - `city`, `about`, `cares`, `looking`: short plain text. No links, phone numbers, surnames or workplaces.
+   - `age`: optional, a number from 18 to 99. It shows next to your name.
    - `facts`: optional. Each one must be a value from this list.
 
      | Fact | Allowed values |
@@ -37,7 +38,7 @@ A profile is two small JSON files. Other people's wingmen read them, ask your pr
 
 ## Use it
 
-On the Wingman site, paste the address into **Add a profile hosted elsewhere**. Share the address with anyone you'd like to be found by.
+On the Wingman site, open **People** and paste the address into **Add someone who hosts their own profile**. The page reads the two files, checks them and shows your card. Share the address with anyone you'd like to be found by.
 
 ## Rules a profile must follow
 

@@ -18,7 +18,7 @@ There are four agents in play:
 
 | Agent | Defined in | Can do |
 |---|---|---|
-| `wingman` | `site/wingman.hocon` | Read the profile list, a profile and the match state. Put up to three picks on the page with a reason each, open the permission card for a date, fill in the visitor's own profile from the chat. Call the selected profile (the `date` link slot). Hand work to `planner` |
+| `wingman` | `site/wingman.hocon` | Read the profile list, a profile and the match state. Put up to three picks on the page with a reason each, open a person's card, fill in the visitor's own profile from the chat. Call the selected profile (the `date` link slot). Hand work to `planner` |
 | `planner` | `site/wingman.hocon` | Read the match state, propose a plan, record a booking, send a yes. Call the café's agent |
 | A profile's wingman | The profile's own network file, built from `site/js/profile-template.js` | Answer questions from the public profile. No tools |
 | `juniper_host` | `cafe/juniper_cafe.hocon` | Give café facts, list free tables, book a table |
@@ -28,7 +28,7 @@ There are four agents in play:
 ## How a date connects two agents
 
 1. Page code compares the visitor's dealbreakers with the profile's published facts. No AI, nothing sent.
-2. The page shows its own permission card. Nothing is fetched from the profile's address before the visitor allows it.
+2. The visitor presses "Send my wingman" on the person's card and the page shows its own permission card. No other agent is called before the visitor allows it. The files of a profile hosted elsewhere are read earlier, when the visitor presses "Look at this profile".
 3. Page code downloads the profile's two files once and runs the catfish check on them. The runtime is then given those same checked files.
 4. A fresh engine, with no memory of earlier dates, runs one turn. On a date the wingman's only tool is the call to the approved profile, once.
 5. The profile's agent answers. Page code runs the catfish check on the answer before the wingman reads it.
@@ -40,8 +40,15 @@ All of this is in `site/js/date.js`.
 
 1. The visitor asks for someone. `wingman` calls `list_profiles`, which includes the visitor's own public profile and a short, scanned line about each person.
 2. It calls `shortlist_people`. Page code refuses unknown or flagged people and any reason that fails the catfish check, then shows the picks. The visitor's dealbreakers are compared by page code on each card. The AI is not told the result.
-3. "Go on a date with Maya" in the chat calls `propose_date`, which only opens the page's own permission card. The date then runs in `js/date.js` as below.
+3. "Go on a date with Maya" in the chat calls `propose_date`, which only opens Maya's card on the page. The visitor presses "Send my wingman" there. The date then runs in `js/date.js` as below.
 4. In the demo, a made-up match answers by itself after the visitor does: their yes on a button press, their free times and approval automatically. The page says so each time.
+
+## Published profiles and their links
+
+- The square gives each published profile an id. `GET /profiles/<id>` returns its public fields, or 404 once it is deleted.
+- **For people:** `<main site>/#p/<id>`. The page looks the id up, opens the card, and says so plainly if the profile is gone.
+- **For other sites' agents:** `<square>/p/<id>/<id>_profile`. This is a network name, not a page. If a person opens it, the square sends them on (302) to the public link. The main site's address comes from `SITE_ORIGIN` in `workers/square/wrangler.jsonc`.
+- `PUT /profiles/<id>` and `DELETE /profiles/<id>` need the owner token, which only the browser that published holds.
 
 ## How planning connects two sites
 
@@ -84,7 +91,7 @@ All of this is in `site/js/date.js`.
 | `js/calendar-file.js` | The calendar file for a booked date, made in the browser |
 | `js/report.js` | The five-line report format and its parser |
 | `js/profile-template.js` | The fixed template every profile is built from. Also used by the square and the kit |
-| `js/demo-data.js` | The nine fictional people |
+| `js/demo-data.js` | The twenty-five fictional people |
 | `js/config.js` | The square's address and the venue list |
 | `runtime/` | The organisers' runtime. Never edit |
 | `tests/` | Unit tests, hostile-input tests, and the organisers' template tests filled in for this site |

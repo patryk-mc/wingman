@@ -52,7 +52,7 @@ export class Square {
    */
   async handle(request, env) {
     try {
-      return await this.route(request, new Store(env.DB));
+      return await this.route(request, new Store(env.DB), env.SITE_ORIGIN);
     } catch (error) {
       if (error instanceof HttpError) {
         return Square.json({ error: error.message }, error.status);
@@ -68,7 +68,7 @@ export class Square {
     await new Store(env.DB).deleteOld(now - PREFS_MAX_AGE_MS, now - COUNTS_MAX_AGE_MS);
   }
 
-  async route(request, store) {
+  async route(request, store, site) {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: { ...CORS, "Access-Control-Max-Age": "86400" } });
     }
@@ -105,15 +105,44 @@ export class Square {
       case "DELETE /plan":
         return this.deletePlan(request, url, store);
     }
+    const person = Square.personIn(url.pathname);
+    if (request.method === "GET" && person !== null && site) {
+      return Square.toPersonPage(person, site);
+    }
     const file = url.pathname.match(/^\/p\/([^/]+)\/([^/]+)$/);
     if (request.method === "GET" && file) {
       return this.profileFile(file[1], file[2], store);
     }
     const profile = url.pathname.match(/^\/profiles\/([^/]+)$/);
+    if (request.method === "GET" && profile) {
+      return this.oneProfile(profile[1], url, store);
+    }
+    if (request.method === "PUT" && profile) {
+      return this.updateProfile(request, profile[1], store);
+    }
     if (request.method === "DELETE" && profile) {
       return this.deleteProfile(request, profile[1], store);
     }
     throw new HttpError(404, "Not found.");
+  }
+
+  /**
+   * The id in an address a person may open by hand: /p/<id>, /p/<id>/ or the agent address
+   * /p/<id>/<id>_profile. Agents never ask for these: they add a file name.
+   *
+   * :return: The id, or null for any other path.
+   */
+  static personIn(path) {
+    const [, id, name] = path.match(/^\/p\/([^/]+)(?:\/([^/]*))?$/) || [];
+    return id && (!name || name === ProfileTemplate.networkName(id)) ? id : null;
+  }
+
+  /**
+   * Send a browser to the person's page on our site, which also says when they are gone. The
+   * target is always our own site: the id only ever goes, encoded, after its "#".
+   */
+  static toPersonPage(id, site) {
+    return new Response(null, { status: 302, headers: { ...CORS, Location: `${new URL(site).origin}/#p/${encodeURIComponent(id)}`, "Cache-Control": "no-store" } });
   }
 
   // Public endpoints
@@ -129,6 +158,17 @@ export class Square {
       throw new HttpError(400, "The list must be demo or live.");
     }
     return Square.json({ profiles: people.map((person) => Square.card(person, list, url.origin)) });
+  }
+
+  /** One person, for a shared link. The list holds only the newest, and a link must keep working. */
+  async oneProfile(id, url, store) {
+    Square.requireId(id);
+    const demo = DEMO.get(id);
+    const person = demo ? { id: id, fields: demo } : await store.profile(id);
+    if (!person) {
+      throw new HttpError(404, "No such profile.");
+    }
+    return Square.json({ profile: Square.card(person, demo ? "demo" : "live", url.origin) });
   }
 
   async profileFile(id, name, store) {
@@ -154,11 +194,7 @@ export class Square {
     if (body.adult !== true) {
       throw new HttpError(400, "You must confirm you are 18 or over.");
     }
-    const fields = { ...ProfileTemplate.clean(Square.plainFields(body.fields)), fictional: false };
-    const problem = ProfileTemplate.problem(fields);
-    if (problem) {
-      throw new HttpError(400, problem);
-    }
+    const fields = Square.publicFields(body.fields);
 
     const now = this.now();
     const day = new Date(now).toISOString().slice(0, 10);
@@ -179,6 +215,14 @@ export class Square {
   }
 
   // Owner endpoints. Each one checks the bearer token first.
+
+  /** Change a published profile. Its address and its public link stay the same. */
+  async updateProfile(request, id, store) {
+    const { fields } = await Square.readBody(request);
+    await Square.requireOwner(request, id, store);
+    await store.updateProfile(id, Square.publicFields(fields));
+    return Square.json({ ok: true });
+  }
 
   async deleteProfile(request, id, store) {
     await Square.requireOwner(request, id, store);
@@ -389,9 +433,22 @@ export class Square {
     return Object.fromEntries(entries.filter(([, item]) => typeof item === "string"));
   }
 
-  /** Keep only plain strings, so a nested value can't slip through the shared cleaner. */
+  /** Keep only plain strings and the age, so a nested value can't slip through the shared cleaner. */
   static plainFields(input) {
-    return { ...Square.onlyStrings(input), facts: Square.onlyStrings(input?.facts) };
+    return { ...Square.onlyStrings(input), age: input?.age, facts: Square.onlyStrings(input?.facts) };
+  }
+
+  /** The cleaned fields of a real person's profile, or a refusal that says what is wrong. */
+  static publicFields(input) {
+    if (ProfileTemplate.isMinor(input?.age)) {
+      throw new HttpError(400, "Wingman is only for people aged 18 or over.");
+    }
+    const fields = { ...ProfileTemplate.clean(Square.plainFields(input)), fictional: false };
+    const problem = ProfileTemplate.problem(fields);
+    if (problem) {
+      throw new HttpError(400, problem);
+    }
+    return fields;
   }
 
   /** Clean shared date preferences. Only plain strings can be time slots. */
@@ -421,13 +478,14 @@ export class Square {
 
   /** One profile as it appears in a list. */
   static card(person, list, origin) {
-    const { name, city, about, cares, looking, facts, fictional } = person.fields;
+    const { name, age, city, about, cares, looking, facts, fictional } = person.fields;
     return {
       id: person.id,
       url: Square.profileUrl(origin, person.id),
       list: list,
       fictional: fictional,
       name: name,
+      age: age,
       city: city,
       about: about,
       cares: cares,

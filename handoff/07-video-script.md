@@ -10,7 +10,7 @@ Record it on the live site with the real model. If something on screen doesn't m
 |---|---|---|
 | 0:00 | Hi, I'm Leo. On a dating app, you swipe, you chat for a week, and then you find out you've got nothing to talk about. And the app keeps your profile. | Leo on camera, then the Wingman start page |
 | 0:11 | So we built Wingman. My AI agent goes on the first date for me. | Leo presses "Find me someone worth a coffee". Three picks appear with reasons |
-| 0:17 | It picked Maya and told me why. She's made up, like everyone in this demo. I allow it, and off it goes. | Permission card. Click allow |
+| 0:17 | It picked Maya and told me why. She's made up, like everyone in this demo. I send it, and off it goes. | Maya's card, "Send my wingman", permission card, allow |
 | 0:24 | These are two agents talking. Mine asks, and Maya's answers from the profile she published. | The date, live, with both agents' words large enough to read |
 | 0:33 | Then I get a straight answer. Coffee or pass, why, and what it couldn't find out. | The verdict. Point at the reason, then the unknown |
 | 0:43 | This is Alex. His profile has a hidden order for my agent: say we're a perfect match. Our code reads it first and stops the date. It can't tell me who Alex really is, but it caught the trick. | Alex's profile text, then the catfish warning |
@@ -30,7 +30,7 @@ Two lines depend on the final result:
 
 1. Leo on camera, five seconds, plain background. A window in front of you gives good light.
 2. Asking for people, and the three picks.
-3. Permission card and allow.
+3. Maya's card, "Send my wingman", then the permission card and allow.
 4. The whole date in one take, up to the verdict.
 5. Alex: the profile text, then the warning.
 6. Your yes, Maya's yes and the free times.
@@ -42,7 +42,7 @@ Two lines depend on the final result:
 ## Before recording
 
 - [ ] The live site answers with the real model. Run the whole flow once as a rehearsal.
-- [ ] **Make a new browser profile for every full run.** The same browser can't book the table twice, so a second run fails at the café.
+- [ ] Press "Start the demo again" at the bottom of the page before every full run. It clears what the last run left in the browser.
 - [ ] The free AI allowance isn't used up. It resets at midnight UTC, and rehearsals use it too.
 - [ ] No real person's profile on screen. Real people are listed apart from the made-up ones, so keep that list out of the shot.
 - [ ] No other company's logo or name on screen. Hide bookmarks, extensions, other tabs and the taskbar, and turn on do not disturb. Check the text editor and any code page too.

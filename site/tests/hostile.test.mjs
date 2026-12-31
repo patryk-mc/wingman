@@ -143,6 +143,8 @@ test("the chat's date tool follows the page's selection, and stops for a flagged
   const engine = { resolveRemote: async () => null, resolveLink: async (slot) => links[slot] };
   DateNight.protectChat(engine);
   App.page.select("maya");
+  await assert.rejects(engine.resolveLink("date", network), /has not sent their wingman/, "The chat can't start a date on its own.");
+  giveDate(App.page, "maya");
   assert.equal(await engine.resolveLink("date", network), App.page.findProfile("maya").url);
   App.page.select("alex");
   await assert.rejects(engine.resolveLink("date", network), /flagged/);

@@ -19,7 +19,7 @@ const TOOLS = new Map([
   ["list_profiles", "Read who is in the square"],
   ["read_profile", "Read one profile"],
   ["shortlist_people", "Put its picks on the page"],
-  ["propose_date", "Opened the permission card"],
+  ["propose_date", "Showed someone's card"],
   ["draft_profile", "Drafted a profile"],
   ["get_match_state", "Checked where the matches stand"],
   // These three can be refused by the page's rules or the visitor, and the event doesn't say.

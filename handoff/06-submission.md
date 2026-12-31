@@ -30,9 +30,9 @@ Wingman is for single adults in one city who would rather spend an hour in a caf
 
 First you pick the AI your wingman uses: the free one, or your own key. Then you talk to your wingman in a panel that stays on the page. It can draft your profile from what you tell it. You tick private dealbreakers, such as "They smoke".
 
-Ask who you should meet, and it picks up to three people and gives a reason for each. Choose one, and it asks your permission before it contacts anybody. Then it goes on the date while you watch. Your agent asks a few questions, the other person's agent answers from the profile they published, and you get a verdict: coffee or pass, and why. It also says what it couldn't find out.
+Ask who you should meet, and it picks up to three people and gives a reason for each. You see each person's card first. Send your wingman to one, and it asks your permission before it contacts anybody. Then it goes on the date while you watch. Your agent asks a few questions, the other person's agent answers from the profile they published, and you get a verdict: coffee or pass, and why. It also says what it couldn't find out.
 
-If you both say yes, each of you chooses which free times and budget to share. Your wingman's planner asks a café's own agent for free tables and proposes one plan. You both approve it, then confirm the booking in the café's own window and add it to your calendar.
+If you both say yes, each of you chooses which free times and budget to share. Your wingman's planner asks a café's own agent for free tables and proposes one plan. You both approve it, confirm the booking in the café's own window and add it to your calendar.
 
 A "Behind the scenes" log shows which site's agent did what.
 
@@ -78,13 +78,13 @@ Everything is Apache-2.0.
 ## Try it in two minutes
 
 1. Open the site and press **Find me someone worth a coffee**. Without a profile you are introduced as Riley, a made-up person.
-2. Send your wingman to meet one of its picks, allow the date and watch the two agents talk.
+2. Look at the three cards. Press **Send my wingman** on one, allow the date and watch the two agents talk.
 3. Read the verdict and say yes. Then see if your match says yes.
 4. Tick when you're free, choose a time and allow your wingman to ask the café.
-5. Approve the plan and book the table in the café's window.
+5. Press **Book it** and confirm in the café's window.
 6. Open **People** and press Alex to see what the catfish check caught.
 
-The people in the demo are made up, so the demo answers for them and says so. A browser can book this table only once. Use a new browser profile to run it again.
+The people in the demo are made up, so the demo answers for them and says so. To run it again, press **Start the demo again** at the bottom of the page.
 
 ## Does it work?
 
@@ -105,7 +105,7 @@ The organisers' agentic-web browser runtime (unchanged), plain JavaScript, Cloud
 Made-up people only. Use one window size for all of them.
 
 1. The wingman panel with three picks and a reason for each. Use this as the cover.
-2. The permission card, naming who will be contacted.
+2. One person's card, then the permission card naming who will be contacted.
 3. The date, with both agents' words on screen.
 4. The verdict, with the dealbreaker line.
 5. Alex stopped by the catfish check.

@@ -104,10 +104,10 @@ export class Drawer {
     Drawer.remember("");
   }
 
-  /** Start typing at once on a computer. On a phone that would throw up the keyboard. */
+  /** Start typing at once where the panel is pinned. A sheet that just opened starts on its title. */
   static focus() {
     const typing = matchMedia("(pointer: fine)").matches;
-    document.getElementById(typing && document.getElementById("ns-input") ? "ns-input" : "assistant-heading").focus();
+    document.getElementById(typing && Drawer.isPinned() && document.getElementById("ns-input") ? "ns-input" : "assistant-heading").focus();
   }
 
   static remembered() {

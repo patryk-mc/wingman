@@ -15,7 +15,7 @@ Then start each part in its own terminal, from the `wingman` folder:
 
 ```sh
 # 1. The square, on port 8787
-cd workers/square && wrangler dev --port 8787
+cd workers/square && wrangler dev --port 8787 --var SITE_ORIGIN:http://127.0.0.1:8080
 
 # 2. The scripted AI provider, on port 8790
 node scripts/fake-provider.mjs --bodies .dev/provider-bodies.jsonl

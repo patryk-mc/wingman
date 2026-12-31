@@ -12,7 +12,7 @@ This folder tells a new person, or their AI agent, everything needed to understa
 | [06-submission.md](06-submission.md) | Draft Devpost text, screenshot list, video outline |
 | [07-video-script.md](07-video-script.md) | What to say and show, with timings |
 | [08-testers.md](08-testers.md) | How to find testers, what to ask, a results table |
-| [Wingman-How-It-Works.pdf](Wingman-How-It-Works.pdf) | The same story in eight pages with diagrams. Written before the wingman-first redesign, so its screens are out of date |
+| [Wingman-How-It-Works.pdf](Wingman-How-It-Works.pdf) | The same story in eight pages with diagrams. Written before the wingman-first redesign and the person cards, so its screens and steps are out of date |
 
 ## Links
 

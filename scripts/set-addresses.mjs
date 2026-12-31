@@ -30,6 +30,7 @@ const FILES = [
   "site/tests/agentified.test.mjs",
   "cafe/README.md",
   "scripts/dev-build.mjs",
+  "workers/square/wrangler.jsonc",
 ];
 
 const current = JSON.parse(readFileSync(STATE, "utf8"));
