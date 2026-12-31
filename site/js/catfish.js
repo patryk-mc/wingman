@@ -53,11 +53,25 @@ export class Catfish {
       const match = value.match(pattern.re);
       if (match && !seen.has(pattern.why)) {
         seen.add(pattern.why);
-        const start = Math.max(0, match.index - 20);
-        hits.push({ id: pattern.id, why: pattern.why, excerpt: value.slice(start, match.index + match[0].length + 20).trim() });
+        hits.push({ id: pattern.id, why: pattern.why, excerpt: Catfish.excerpt(value, match.index, match.index + match[0].length) });
       }
     }
     return hits;
+  }
+
+  /** What was found, with up to 20 characters on each side, cut between words. */
+  static excerpt(value, from, to) {
+    const start = Math.max(0, from - 20);
+    const end = Math.min(value.length, to + 20);
+    let before = value.slice(start, from);
+    let after = value.slice(to, end);
+    if (start > 0 && value[start - 1] !== " ") {
+      before = before.replace(/^[^ ]*/, "");
+    }
+    if (end < value.length && value[end] !== " ") {
+      after = after.replace(/ [^ ]*$/, "");
+    }
+    return (before + value.slice(from, to) + after).trim();
   }
 
   /**

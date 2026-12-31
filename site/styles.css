@@ -160,6 +160,7 @@ main > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px
 
 .page-foot { display: flex; flex-wrap: wrap; gap: 0 24px; max-width: 1080px; padding: 6px var(--gutter) 0; font-size: 0.85rem; }
 .page-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--soft); }
+.page-foot .linklike { min-height: 44px; padding: 0; color: var(--soft); font-size: inherit; }
 
 /* What the wingman brings back. */
 .scouting { display: grid; gap: 26px; max-width: 520px; padding: 10px 0 30px; }

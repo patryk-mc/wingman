@@ -189,8 +189,9 @@ class BridgeActionsTest {
   }
 
   /**
-   * The window shows the table, has one field, refuses a bad name and returns no name.
-   * The table is then taken for the next window, but not in the read for every site.
+   * The window shows the table, has one field that is already filled in, refuses a bad name
+   * and returns no name. The next window for that table offers the same booking and makes no
+   * second one. The read for every site doesn't tell.
    */
   static async testBooking() {
     BridgeActionsTest.newWindow();
@@ -205,8 +206,9 @@ class BridgeActionsTest {
     assert.ok(document.head.querySelector("link").href.endsWith("/cafe/styles.css"));
     const inputs = document.body.querySelectorAll("input");
     assert.equal(inputs.length, 1);
-    assert.ok(BridgeActionsTest.button("Book this table"));
+    assert.ok(BridgeActionsTest.button("Confirm booking"));
     const form = document.body.querySelector("form");
+    assert.equal(inputs[0].value, "Guest");
     inputs[0].value = "Ada Lovelace";
     form.dispatch("submit");
     assert.match(BridgeActionsTest.text(form), /1 to 30 letters/);
@@ -220,7 +222,14 @@ class BridgeActionsTest {
     assert.equal(result.time, table.time);
     assert.ok(!JSON.stringify(result).includes("Ada"), "The name went back to the chat.");
     BridgeActionsTest.newWindow();
-    assert.equal(BookingWindow.start(table, BridgeActionsTest.CALLER).ok, false);
+    const saved = localStorage.getItem("juniper-cafe-bookings-v1");
+    const again = BookingWindow.start(table, BridgeActionsTest.CALLER);
+    assert.ok(BridgeActionsTest.text(document.body).includes(result.reference));
+    assert.equal(document.body.querySelectorAll("input").length, 0);
+    assert.ok(BridgeActionsTest.button("Use this booking"));
+    document.body.querySelector("form").dispatch("submit");
+    assert.deepEqual(await again, result);
+    assert.equal(localStorage.getItem("juniper-cafe-bookings-v1"), saved);
     assert.ok((await read.execute({date: BridgeActionsTest.DATE})).freeTimes.includes(time));
   }
 

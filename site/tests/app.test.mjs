@@ -1096,3 +1096,40 @@ test("a booked date stays after the visitor deletes their own profile, and other
   assert.equal(page.findProfile(LIVE.id).gone, false, "The page can't know whether they left.");
   assert.equal(page.planWith(profile).status, "booked");
 });
+
+test("forget clears the browser, and keeps everything when a published profile can't be deleted", async () => {
+  const items = new Map();
+  const storage = { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value), removeItem: (key) => items.delete(key) };
+  let status = 500;
+  const calls = [];
+  const page = new WingmanPage({ storage: storage, fetch: async (url, options) => {
+    calls.push(options.method);
+    return new Response("{}", { status: status });
+  } });
+  page.setDealbreakers(["smoker"]);
+  page.state.me.published = { id: "me", url: "https://square.example/p/me/me_profile", ownerToken: "secret" };
+  page.save();
+  const refused = await page.forget();
+  assert.equal(refused.ok, false);
+  assert.match(refused.reason, /Nothing was cleared/);
+  assert.equal(page.state.me.published.ownerToken, "secret");
+  assert.equal(items.size, 1);
+  status = 200;
+  assert.deepEqual(await page.forget(), { ok: true });
+  assert.deepEqual(calls, ["DELETE", "DELETE"]);
+  assert.equal(items.size, 0);
+  assert.deepEqual(page.state, WingmanPage.emptyState());
+});
+
+test("the wingman suggests its first pick that it has not met yet", () => {
+  const { page } = App;
+  const [first, second] = page.profiles.filter((profile) => !profile.flagged);
+  page.picks = [{ profileId: first.id, reason: "a" }, { profileId: second.id, reason: "b" }];
+  assert.equal(PageUi.nextPick(), first);
+  page.state.dates[first.url] = { profile: first };
+  assert.equal(PageUi.nextPick(), second);
+  page.state.dates[second.url] = { profile: second };
+  assert.equal(PageUi.nextPick(), null);
+  page.picks = [];
+  page.state.dates = {};
+});

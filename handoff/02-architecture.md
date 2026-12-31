@@ -51,7 +51,7 @@ All of this is in `site/js/date.js`.
 4. The café's agent reads free tables through the café's own code (`cafe/bridge/bridge-actions.js`, shared with any site) and answers.
 5. `planner` proposes one plan. `PlanRules.check` in `site/js/plan-rules.js` accepts or refuses it.
 6. Both approve. For real people the plan goes through the square, and each browser re-checks it.
-7. Booking runs in the café's own window (`cafe/bridge/booking-window.js`). The café allows it only from the main site's exact address.
+7. Booking runs in the café's own window (`cafe/bridge/booking-window.js`). The café allows it only from the main site's exact address. For a table this browser already holds, the window offers that booking again and makes no second one.
 
 ## The AI model
 

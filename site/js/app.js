@@ -44,6 +44,10 @@ class MemoryStorage {
   setItem(key, value) {
     this.items.set(key, String(value));
   }
+
+  removeItem(key) {
+    this.items.delete(key);
+  }
 }
 
 export class WingmanPage {
@@ -162,6 +166,32 @@ export class WingmanPage {
       // Storage is full or blocked. The page keeps its state until it is closed.
     }
     this.notify();
+  }
+
+  /**
+   * Forget everything this browser keeps for the visitor. A published profile is deleted
+   * from the square first, because its only key is in here.
+   *
+   * :return: {ok: true}, or {ok: false, reason} when nothing was cleared.
+   */
+  async forget() {
+    if (this.state.me.published) {
+      const result = await this.unpublish();
+      if (!result.ok) {
+        return { ok: false, reason: `Nothing was cleared, because your published profile could not be deleted. ${result.reason}` };
+      }
+    }
+    this.stopAutoRefresh();
+    this.changes += 1;
+    this.state = WingmanPage.emptyState();
+    this.picks = [];
+    this.venueAnswers = [];
+    try {
+      this.storage.removeItem(STORAGE_KEY);
+    } catch {
+      // Storage is blocked, so nothing was kept there.
+    }
+    return { ok: true };
   }
 
   notify() {
@@ -1385,7 +1415,7 @@ export class WingmanPage {
         "Public venues only, during opening hours.",
         "No home addresses, surnames or phone numbers are exchanged.",
         "Both people approve the plan. Either can cancel with no reason, until the table is booked.",
-        "The venue gets a table for two under a first name, typed in the venue's own window.",
+        "The venue gets a table for two under a first name, confirmed in the venue's own window.",
       ],
     };
   }

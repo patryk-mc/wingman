@@ -16,7 +16,9 @@ A dating profile today belongs to the app. On Wingman a profile is two small JSO
 4. **Reads the verdict.** Coffee or pass and why come first, with the yes button. Then what they have in common, three things to talk about, what it can't know, and the exchange itself. A separate line, worked out by code, says whether a dealbreaker was hit.
 5. **Says yes.** The other person is told only if they say yes too.
 6. **Shares and plans.** Each person ticks the free times, budget and area they are willing to share. A planner agent asks the café's agent for free tables and proposes one plan.
-7. **Approves and books.** Both approve. The café's own window opens, the visitor types a first name and confirms there. The booking reference is saved on the plan.
+7. **Approves and books.** Both approve. One button, "Book it", approves for the visitor and starts the booking; a real match must have approved on their own device first. The visitor agrees in the chat to contact the café and to open its window, then confirms there. The booking reference is saved on the plan.
+
+"Start the demo again" at the bottom of the page clears this browser's Wingman data (and deletes a published profile) after asking once. The café keeps its own bookings: a second run that ends at the same table offers that booking again.
 
 ## Three kinds of profile
 

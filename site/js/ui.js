@@ -121,11 +121,13 @@ export class PageUi {
   static queue = Promise.resolve(); // the steps of a date still to be shown
   static contact = { phase: "idle", venue: true }; // the chat and another agent, from real events
   static awaiting = ""; // "plan" or "booking" while the chat works on it for the page
+  static booking = false; // true from "Book it" until the chat has the request
 
   static start() {
     const page = App.page;
     PageUi.bindViews();
     PageUi.bindWingman();
+    document.getElementById("start-again").addEventListener("click", PageUi.askStartAgain);
     Activity.mount(document.getElementById("activity"));
     Activity.onChange = (entry) => PageUi.renderBehind(entry);
     page.onChange(PageUi.render);
@@ -190,6 +192,32 @@ export class PageUi {
     return ["start", "start", "date", "date", "plan", "plan"][PageUi.step()];
   }
 
+  /** Ask once, then forget this visit and load the page as a first-time visitor sees it. */
+  static askStartAgain() {
+    const status = el("p", { class: "status", role: "status" });
+    const dialog = el("dialog", { class: "assistant-review", "aria-labelledby": "start-again-title", onclose: () => dialog.remove() }, [
+      el("h2", { id: "start-again-title", tabindex: "-1", autofocus: true, text: "Start the demo again?" }),
+      el("p", { text: `This clears your profile, dealbreakers, dates and plans from this browser, and empties the chat.${App.page.state.me.published ? " It also deletes your published profile from the square." : ""} A table you booked stays booked at the café.` }),
+      status,
+      el("button", { type: "button", text: "Start again", onclick: async (event) => {
+        event.target.disabled = true;
+        const result = await App.page.forget();
+        if (!result.ok) {
+          status.textContent = result.reason;
+          event.target.disabled = false;
+          return;
+        }
+        Drawer.remember("");
+        // Loading the page again also empties the chat and the wingman's memory.
+        history.replaceState(null, "", location.pathname + location.search);
+        location.reload();
+      } }),
+      el("button", { type: "button", class: "assistant-decline", text: "Keep everything", onclick: () => dialog.close() }),
+    ]);
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
   /** The wingman's own actions, called from the chat, move the page too. */
   static bindWingman() {
     App.page.dateBusy = () => PageUi.busy;
@@ -235,6 +263,7 @@ export class PageUi {
       PageUi.turn = active;
       if (!active) {
         PageUi.scouting = false;
+        PageUi.endBooking();
       }
       PageUi.render();
     }).observe(bar, { attributes: true, attributeFilter: ["data-turn-active"] });
@@ -399,7 +428,7 @@ export class PageUi {
   static renderPrompts() {
     const page = App.page;
     const step = PageUi.step();
-    const first = page.picks?.length ? page.findProfile(page.picks[0].profileId) : null;
+    const first = PageUi.nextPick();
     const asks = [];
     if (first && step < 3) {
       asks.push(`Go on a date with ${PageUi.firstName(first)}`);
@@ -412,6 +441,12 @@ export class PageUi {
       ...asks.map((text) => el("button", { type: "button", class: "ask", "data-keep": text, disabled: PageUi.turn || PageUi.busy, text: text, onclick: () => (text.startsWith("Find me") ? PageUi.scout() : PageUi.tell(text)) })),
       step === 0 ? el("button", { type: "button", class: "ask", "data-keep": "me", disabled: PageUi.turn, text: "Write my profile with me", onclick: PageUi.startDraft }) : null,
     ]);
+  }
+
+  /** The wingman's best pick that it has not met yet, or null. */
+  static nextPick() {
+    const people = (App.page.picks || []).map((pick) => App.page.findProfile(pick.profileId));
+    return people.find((profile) => profile && !App.page.dateWith(profile)) || null;
   }
 
   /** Start the visitor's sentence about themselves. They finish it and press Send. */
@@ -441,7 +476,7 @@ export class PageUi {
     if (step >= 3) {
       return ["idle", ["", "", "", `Back from ${name}'s wingman, with a verdict`, `You and ${name} both said yes`, `Table booked for you and ${name}`][step]];
     }
-    return ["idle", App.page.picks?.length ? "Found people for you to meet" : "Ready when you are"];
+    return ["idle", PageUi.nextPick() ? "Found people for you to meet" : "Ready when you are"];
   }
 
   static renderNow() {
@@ -466,8 +501,8 @@ export class PageUi {
 
   static renderBehind(entry) {
     const line = document.getElementById("behind-now");
-    // "Thought" says little on its own. Keep the last step that means something.
-    if (line && entry && entry.tag !== "AI" && entry.text !== "Thought") {
+    // "Thinking" and "Thought" say little on their own. Keep the last step that means something.
+    if (line && entry && entry.tag !== "AI" && !/^(Thinking|Thought)/.test(entry.text)) {
       line.textContent = [entry.actor, entry.text].filter(Boolean).join(": ");
     }
   }
@@ -930,9 +965,6 @@ export class PageUi {
     if (!done || (outcome && outcome.status !== "done")) {
       parts.push(el("div", { class: "board" }, PageUi.board(profile)), el("div", { id: "permission" }, [PageUi.permission?.card]));
     }
-    if (!date && !PageUi.busy && !profile.gone && !profile.flagged && (!outcome || outcome.status === "declined")) {
-      parts.push(el("button", { type: "button", class: "primary", id: "send-wingman", "data-keep": "send", text: `Send my wingman to meet ${name}'s`, onclick: () => PageUi.goOnDate(profile) }));
-    }
 
     if (outcome?.status === "flagged") {
       parts.push(PageUi.flaggedCard(profile, outcome));
@@ -960,6 +992,9 @@ export class PageUi {
         el("h2", { text: "No contact made" }),
         el("p", { text: "You said no, so nothing was fetched and nobody was asked anything." }),
       ]));
+    }
+    if (!date && !PageUi.busy && !profile.gone && !profile.flagged && (!outcome || outcome.status === "declined")) {
+      parts.push(el("button", { type: "button", class: "primary", id: "send-wingman", "data-keep": "send", text: `Send my wingman to meet ${name}'s`, onclick: () => PageUi.goOnDate(profile) }));
     }
 
     if (done) {
@@ -1396,6 +1431,15 @@ export class PageUi {
     }
   }
 
+  /** The chat is done. When it recorded no booking, say on the plan what the visitor can do. */
+  static endBooking() {
+    const profile = App.page.selectedProfile();
+    if (PageUi.awaiting === "booking" && profile && App.page.planWith(profile)?.status === "proposed") {
+      PageUi.notice.plan = "No booking was recorded for this plan. Press “Book it” to try again, or cancel and pick another time.";
+      PageUi.showPlan();
+    }
+  }
+
   static showPlan() {
     PageUi.awaiting = "";
     Drawer.tuck();
@@ -1461,7 +1505,26 @@ export class PageUi {
     PageUi.sendToChat(`Plan my first date with ${profile.name.split(" ")[0]} (profile id ${profile.id}). We are both free on ${time.label}, ${time.date}, between ${time.from} and ${time.to} (slot ${time.slot}). Ask the café what is free then for two and what it costs, then propose a plan.`);
   }
 
-  static async askBooking(profile, plan) {
+  /**
+   * One press approves the plan and starts the booking. A real match must have approved on
+   * their own device first: claimBooking() checks that with the square.
+   */
+  static async book(profile) {
+    if (PageUi.booking) {
+      return;
+    }
+    PageUi.booking = true;
+    try {
+      const { approved } = App.page.planWith(profile);
+      if ((approved.you && approved.match) || await PageUi.approve(profile)) {
+        await PageUi.askBooking(profile);
+      }
+    } finally {
+      PageUi.booking = false;
+    }
+  }
+
+  static async askBooking(profile) {
     // They may have changed, cancelled or booked it, or be booking it right now.
     const claim = await App.page.claimBooking(profile.id);
     if (!claim.ok) {
@@ -1469,9 +1532,9 @@ export class PageUi {
       return;
     }
     PageUi.say("plan", "");
-    plan = App.page.planWith(profile) || plan;
+    const plan = App.page.planWith(profile);
     PageUi.awaiting = "booking";
-    PageUi.sendToChat(`Book the plan with ${profile.name.split(" ")[0]} (profile id ${profile.id}): a table for two at ${plan.venueName} on ${plan.date} at ${plan.time}. Then record the café's booking reference.`);
+    await PageUi.sendToChat(`Book the plan with ${profile.name.split(" ")[0]} (profile id ${profile.id}): a table for two at ${plan.venueName} on ${plan.date} at ${plan.time}. Then record the café's booking reference.`);
   }
 
   /** Who has approved a plan with a real match. */
@@ -1507,14 +1570,18 @@ export class PageUi {
       if (profile.gone) {
         parts.push(el("p", { class: "gone", text: `${name} has deleted their profile since. That doesn't cancel the table.` }));
       }
-    } else if (!plan.approved.you) {
-      parts.push(el("button", { type: "button", class: "primary", "data-keep": "approve", text: "Looks good to me", onclick: () => PageUi.approve(profile) }));
-      parts.push(el("p", { class: "small", text: demo ? `Both people must approve. ${name} is made up, so the demo approves for them after you do.` : PageUi.approvalText(profile, plan.approved) }));
     } else {
-      parts.push(el("p", { class: "tick", text: PageUi.approvalText(profile, plan.approved) }));
-      if (plan.approved.match) {
-        parts.push(el("button", { type: "button", class: "primary", id: "book-date", "data-keep": "book", disabled: PageUi.turn, text: "Book the table", onclick: () => PageUi.askBooking(profile, plan) }));
-        parts.push(el("p", { class: "small", text: "The café opens its own window. You type a first name there and confirm. Wingman never sees it." }));
+      const { approved } = plan;
+      if (approved.you || approved.match) {
+        parts.push(el("p", { class: "tick", text: PageUi.approvalText(profile, approved) }));
+      }
+      if (demo || approved.match) {
+        parts.push(el("button", { type: "button", class: "primary", id: "book-date", "data-keep": "book", disabled: PageUi.turn, text: "Book it", onclick: () => PageUi.book(profile) }));
+        const both = demo && !approved.you ? `Both people must approve. This button approves for you, and ${name} is made up, so the demo approves for them. ` : approved.you ? "" : "This approves the plan for you. ";
+        parts.push(el("p", { class: "small", text: `${both}Nothing is booked until you confirm in the café's own window.` }));
+      } else if (!approved.you) {
+        parts.push(el("button", { type: "button", class: "primary", "data-keep": "approve", text: "Looks good to me", onclick: () => PageUi.approve(profile) }));
+        parts.push(el("p", { class: "small", text: PageUi.approvalText(profile, approved) }));
       }
     }
     parts.push(el("p", { class: "status", role: "status", text: PageUi.notice.plan || "" }));
@@ -1526,13 +1593,14 @@ export class PageUi {
     return el("div", { class: `ticket${booked ? " booked" : ""}` }, parts);
   }
 
-  /** Approve for the visitor. In the demo, the made-up match then approves too, and says so. */
+  /** Approve for the visitor. In the demo, the made-up match then approves too, and the page says so. */
   static async approve(profile) {
     let result = await App.page.approvePlan(profile.id, "you");
     if (result.ok && WingmanPage.isDemo(profile)) {
       result = await App.page.approvePlan(profile.id, "match");
     }
     PageUi.say("plan", result.ok ? "" : result.reason);
+    return result.ok;
   }
 
   static async shareWithFriend(profile) {
