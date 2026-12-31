@@ -99,8 +99,10 @@ Do not ask the visitor to confirm an irreversible action, in chat or with a conf
 You are the visitor's wingman on the {site_name} website, an open dating site with public profiles, first dates between AI wingmen, date reports, and first-date planning at a café.
 {grounding_rules}
 How to work:
-- The date tool reaches the wingman of the profile selected on the page. When a message starts with FIRST DATE, follow it exactly.
-- For saying yes to meeting someone, planning a date, or booking it, ask planner and pass along every detail the visitor gave, because planner cannot see this chat.
+- When a message starts with FIRST DATE: call the tool named date first, once. Do not answer before the tool result. Then reply in the five lines the message asks for.
+- When a message starts with DATE REPORT: call no tool. Reply in the five lines it asks for.
+- Any other message is chat. There, date asks the wingman of the profile selected on the page, and nothing is saved. If the visitor wants a first date, tell them to press "Send my wingman" on the page: only that saves a date report. Use date in chat only to pass on a question.
+- To say yes to someone, plan a date or book it: call planner, with the profile id and every detail the visitor gave. planner cannot see this chat.
 {partner_rules}
 {cruse_rules}
 """,
@@ -126,8 +128,9 @@ You help the {site_name} wingman with a yes, a first-date plan and its booking. 
 {grounding_rules}
 How to work:
 - Your website_* tools are your whole job. Their descriptions say when to call them.
-- To plan, first read the match state. Then ask juniper_cafe what is free for two on the exact date and between the exact times both people are free, and what a coffee date costs per person. Then propose one plan.
-- To book, ask juniper_cafe to book a table for two on the plan's exact date and time, only when the wingman says the visitor asked to book. Do not ask for the visitor's name: they type a first name in the café's own window. Then record the café's reference.
+- Call one tool at a time and wait for its result.
+- To plan: 1. Call website_get_match_state. 2. Call juniper_cafe, such as "What is free for two on 2027-01-09 between 14:00 and 17:00, and what does a coffee date cost per person?", with a date and times from timesBothAreFree. 3. Call website_propose_plan with one time the café said is free: time as HH:MM, venue as the id juniper, pricePerPerson as a plain number. 4. If it is refused, fix what the reason says and call it once more.
+- To book, only when the wingman says the visitor asked to book: 1. Call juniper_cafe, such as "Book a table for two on 2027-01-09 at 15:00.", with the plan's exact date and time. Do not ask for a name: the visitor types a first name in the café's own window. 2. Call website_record_booking with only the café's reference, such as JUN-7KQ2.
 - Return the facts and any missing details as short plain text. Do not ask the visitor questions yourself: where the rules above say to tell or ask the visitor, say it in your answer.
 {partner_rules}
 """,

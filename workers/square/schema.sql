@@ -42,6 +42,16 @@ CREATE TABLE IF NOT EXISTS plans (
 );
 CREATE INDEX IF NOT EXISTS plans_updated ON plans (updated_at);
 
+-- Which of a pair is booking their approved plan right now, so only one of them opens the
+-- venue's window. A claim runs out after ten minutes.
+CREATE TABLE IF NOT EXISTS claims (
+  a_id TEXT NOT NULL,
+  b_id TEXT NOT NULL,
+  by_id TEXT NOT NULL,
+  claimed_at INTEGER NOT NULL,
+  PRIMARY KEY (a_id, b_id)
+);
+
 -- Publishes per hashed IP per day, for the rate limit.
 CREATE TABLE IF NOT EXISTS publish_counts (
   ip_day_hash TEXT PRIMARY KEY,

@@ -11,6 +11,9 @@ import { Store } from "./store.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PREFS_MAX_AGE_MS = 7 * DAY_MS;
 const COUNTS_MAX_AGE_MS = 2 * DAY_MS;
+const CLAIM_MS = 10 * 60 * 1000;
+const NOT_OPEN = "Both people must approve an open plan before it is booked.";
+const CLAIMED = "Your match is booking the table right now.";
 const MAX_BODY_BYTES = 20 * 1024;
 const MAX_LIVE_PROFILES = 100;
 const PUBLISHES_PER_DAY = 20;
@@ -95,6 +98,8 @@ export class Square {
         return this.readPlan(request, url, store);
       case "POST /plan/approve":
         return this.approvePlan(request, store);
+      case "POST /plan/claim":
+        return this.claimPlan(request, store);
       case "PUT /plan/booking":
         return this.bookPlan(request, store);
       case "DELETE /plan":
@@ -269,6 +274,21 @@ export class Square {
     return Square.json({ ok: true });
   }
 
+  /** One of the two gets the booking for ten minutes, before the venue's window opens. */
+  async claimPlan(request, store) {
+    const { from, to } = await Square.readBody(request);
+    await Square.requireOwner(request, from, store);
+    await Square.requireMutual(from, to, store);
+    const now = this.now();
+    const since = now - PREFS_MAX_AGE_MS;
+    if (!(await store.claimPlan(from, to, now, now - CLAIM_MS, since))) {
+      const found = await store.plan(from, to, since);
+      const open = found && !found.reference && found.approved.mine && found.approved.theirs;
+      throw new HttpError(409, open ? CLAIMED : found?.reference ? "This date is already booked." : NOT_OPEN);
+    }
+    return Square.json({ ok: true });
+  }
+
   /** Planning is over once a date is booked, so both people's preferences are deleted. */
   async bookPlan(request, store) {
     const { from, to, reference } = await Square.readBody(request);
@@ -279,7 +299,8 @@ export class Square {
     }
     const now = this.now();
     if (!(await store.bookPlan(from, to, reference, now, now - PREFS_MAX_AGE_MS))) {
-      throw new HttpError(409, "Both people must approve an open plan before it is booked.");
+      const holder = await store.claimHolder(from, to);
+      throw new HttpError(409, holder && holder !== from ? CLAIMED : holder ? NOT_OPEN : `${NOT_OPEN} Then claim the booking first.`);
     }
     await store.deletePrefs(from, to);
     return Square.json({ ok: true });

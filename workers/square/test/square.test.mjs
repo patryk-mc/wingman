@@ -268,6 +268,7 @@ const propose = (from, to, plan = PLAN) => call("PUT", "/plan", { body: { from: 
 const readPlan = (from, to) => call("GET", `/plan?from=${from.id}&to=${to.id}`, { token: from.ownerToken });
 const approve = (from, to, plan = PLAN) => call("POST", "/plan/approve", { body: { from: from.id, to: to.id, plan }, token: from.ownerToken });
 const book = (from, to, reference = "JUN-AB12") => call("PUT", "/plan/booking", { body: { from: from.id, to: to.id, reference }, token: from.ownerToken });
+const claim = (from, to) => call("POST", "/plan/claim", { body: { from: from.id, to: to.id }, token: from.ownerToken });
 const cancel = (from, to) => call("DELETE", `/plan?from=${from.id}&to=${to.id}`, { token: from.ownerToken });
 
 test("a plan goes from proposed to approved by both to booked, seen by both people", async () => {
@@ -290,7 +291,9 @@ test("a plan goes from proposed to approved by both to booked, seen by both peop
     assert.notEqual((await readPrefs(a, b)).data.mine, null);
 
     await approve(b, a);
+    assert.deepEqual((await claim(a, b)).data, { ok: true });
     assert.deepEqual((await book(a, b)).data, { ok: true });
+    assert.equal(env.DB.rows("claims").length, 0);
     const booked = { plan: PLAN, approved: { mine: true, theirs: true }, reference: "JUN-AB12" };
     assert.deepEqual((await readPlan(a, b)).data, booked);
     assert.deepEqual((await readPlan(b, a)).data, booked);
@@ -327,7 +330,9 @@ test("a booked date can't be replaced, approved, booked again or cancelled", asy
   await propose(a, b);
   await approve(a, b);
   await approve(b, a);
+  await claim(a, b);
   await book(a, b);
+  assert.match((await claim(b, a)).data.error, /already booked/);
   assert.equal((await propose(b, a)).status, 409);
   assert.equal((await approve(b, a)).status, 409);
   assert.equal((await book(b, a, "JUN-ZZ99")).status, 409);
@@ -358,7 +363,7 @@ test("every plan route needs the caller's own token and a mutual yes", async () 
   await propose(a, b);
   const query = `?from=${a.id}&to=${b.id}`;
   const body = { from: a.id, to: b.id, plan: PLAN, reference: "JUN-AB12" };
-  for (const [method, path] of [["PUT", "/plan"], ["GET", `/plan${query}`], ["POST", "/plan/approve"], ["PUT", "/plan/booking"], ["DELETE", `/plan${query}`]]) {
+  for (const [method, path] of [["PUT", "/plan"], ["GET", `/plan${query}`], ["POST", "/plan/approve"], ["POST", "/plan/claim"], ["PUT", "/plan/booking"], ["DELETE", `/plan${query}`]]) {
     const sent = path.includes("?") ? undefined : body;
     for (const token of [undefined, "0".repeat(64), b.ownerToken, c.ownerToken]) {
       assert.equal((await call(method, path, { body: sent, token })).status, 403, `${method} ${path}`);
@@ -368,7 +373,7 @@ test("every plan route needs the caller's own token and a mutual yes", async () 
 
   // Someone who got a one-sided yes is refused in the same words as someone who got none.
   await yes(c, a);
-  for (const act of [propose, readPlan, approve, book]) {
+  for (const act of [propose, readPlan, approve, claim, book]) {
     const refusals = [await act(c, a), await act(a, c), await act(b, c)];
     assert.deepEqual(refusals.map((refusal) => refusal.status), [409, 409, 409]);
     assert.equal(new Set(refusals.map((refusal) => refusal.text)).size, 1);
@@ -470,4 +475,70 @@ test("a database failure is a JSON 500 that leaks nothing", async (t) => {
   const answer = await call("GET", "/profiles?list=live");
   assert.equal(answer.status, 500);
   assert.doesNotMatch(answer.text, /secret detail/);
+});
+
+// Claims: one of the two books
+
+/** A pair with a plan both approved. */
+async function approvedPair() {
+  const [a, b] = await mutualPair();
+  await propose(a, b);
+  await approve(a, b);
+  await approve(b, a);
+  return [a, b];
+}
+const MINUTE_MS = 60 * 1000;
+
+test("the first claim holds the booking and only its holder may book", async () => {
+  const [a, b] = await approvedPair();
+  assert.equal((await book(a, b)).status, 409, "Nobody books without a claim.");
+  const answers = await Promise.all([claim(a, b), claim(b, a)]);
+  assert.deepEqual(answers.map((answer) => answer.status).sort(), [200, 409]);
+  const [holder, other] = answers[0].status === 200 ? [a, b] : [b, a];
+  assert.equal(answers.find((answer) => answer.status === 409).data.error, "Your match is booking the table right now.");
+  assert.equal((await claim(holder, other)).status, 200, "The holder may claim again.");
+  const refused = await book(other, holder);
+  assert.deepEqual([refused.status, refused.data.error], [409, "Your match is booking the table right now."]);
+  assert.equal((await book(holder, other)).status, 200);
+});
+
+test("a claim runs out after ten minutes, and its holder can still book until the other takes it", async () => {
+  const [a, b] = await approvedPair();
+  await claim(a, b);
+  clock += 10 * MINUTE_MS - 1;
+  assert.equal((await claim(b, a)).status, 409);
+  clock += 1;
+  assert.equal((await claim(b, a)).status, 200);
+  assert.equal((await book(a, b)).status, 409);
+  clock += 11 * MINUTE_MS;
+  assert.equal((await book(b, a)).status, 200);
+});
+
+test("a claim needs an open plan both approved, and ends with that plan", async () => {
+  const [a, b] = await mutualPair();
+  assert.match((await claim(a, b)).data.error, /must approve/);
+  await propose(a, b);
+  await approve(a, b);
+  assert.equal((await claim(a, b)).status, 409);
+  await approve(b, a);
+  await claim(a, b);
+  await propose(b, a);
+  assert.equal(env.DB.rows("claims").length, 0);
+  await approve(a, b);
+  await approve(b, a);
+  assert.equal((await claim(b, a)).status, 200);
+  await cancel(a, b);
+  assert.equal(env.DB.rows("claims").length, 0);
+});
+
+test("claims go with a deleted profile and with the daily job", async () => {
+  const [a, b] = await approvedPair();
+  await claim(a, b);
+  await call("DELETE", `/profiles/${b.id}`, { token: b.ownerToken });
+  assert.equal(env.DB.rows("claims").length, 0);
+  const [c, d] = await approvedPair();
+  await claim(c, d);
+  clock += 7 * DAY_MS;
+  await square.cleanup(env);
+  assert.equal(env.DB.rows("claims").length, 0);
 });

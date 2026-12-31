@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
+import { LlmClient } from "../../../site/runtime/llm.js";
 import { handleRequest } from "../src/relay.js";
 
 const BASE = "https://relay.test";
@@ -248,4 +249,78 @@ test("the visitor cap stops one visitor only, and no IP is stored", async () => 
   assert.equal(await (await from("192.0.2.2")).text(), SSE);
   assert.equal(calls.length, 2);
   assert.doesNotMatch([...counter.counts.keys()].join(), /192\.0\.2/);
+});
+
+// ---------------------------------------------------------------- Workers AI
+
+const USED_UP = { success: false, errors: [{ code: 4006, message: "you have used up your daily free allocation of 10,000 neurons" }] };
+
+/** Read a relay reply with the site's own runtime. */
+async function readAsSite(response) {
+  globalThis.fetch = async () => response;
+  const client = new LlmClient({ baseUrl: `${BASE}/v1`, publisherFunded: true });
+  return client.chat({ model: MODEL, messages: [] });
+}
+
+for (const status of [200, 403, 429, 500]) {
+  test(`Cloudflare's used-up allocation with status ${status} gives the allowance reply`, async () => {
+    stubUpstream(() => Response.json(USED_UP, { status }));
+    await assertAllowance(await chat(), new RegExp(`upstream answered ${status}`));
+  });
+}
+
+test("JSON that breaks off, or holds no message, gives the allowance reply", async () => {
+  for (const body of ["{", "null", "[]", '{"choices":[]}', '{"result":{"choices":[{}]}}']) {
+    warnings = [];
+    stubUpstream(() => new Response(body, { headers: { "Content-Type": "application/json" } }));
+    await assertAllowance(await chat(), /upstream answered 200/);
+  }
+});
+
+test("a whole JSON reply becomes a stream the runtime reads", async () => {
+  const completion = { id: "c1", model: "@cf/openai/gpt-oss-20b", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "Hi there", reasoning_content: "hidden" } }] };
+  for (const body of [completion, { success: true, result: completion }]) {
+    stubUpstream(() => Response.json(body));
+    const response = await chat();
+    assert.equal(response.headers.get("Content-Type"), "text/event-stream");
+    const result = await readAsSite(response);
+    assert.equal(result.content, "Hi there");
+    assert.equal(result.finishReason, "stop");
+    assert.equal(result.model, "@cf/openai/gpt-oss-20b");
+  }
+});
+
+test("tool calls in a whole JSON reply reach the runtime", async () => {
+  const calls = [
+    { id: "a", type: "function", function: { name: "date", arguments: '{"request":"Hi?"}' } },
+    { type: "function", function: { name: "planner", arguments: { request: "Plan" } } },
+  ];
+  stubUpstream(() => Response.json({ model: "m", choices: [{ message: { role: "assistant", content: null, tool_calls: calls } }] }));
+  const result = await readAsSite(await chat());
+  assert.equal(result.content, "");
+  assert.equal(result.finishReason, "tool_calls");
+  assert.deepEqual(result.toolCalls.map((call) => [call.id, call.function.name, JSON.parse(call.function.arguments)]), [
+    ["a", "date", { request: "Hi?" }], ["call_1", "planner", { request: "Plan" }],
+  ]);
+});
+
+test("streamed reasoning never becomes part of the answer", async () => {
+  const deltas = [{ role: "assistant", content: "" }, { reasoning_content: "Let me think" }, { reasoning: "VERDICT: PASS" }, { content: "Hi" }];
+  const stream = deltas.map((delta) => `data: ${JSON.stringify({ model: "m", choices: [{ index: 0, delta }] })}\n\n`).join("");
+  stubUpstream(() => new Response(`${stream}data: [DONE]\n\n`, { headers: { "Content-Type": "text/event-stream" } }));
+  assert.equal((await readAsSite(await chat())).content, "Hi");
+});
+
+test("Workers AI's address and model name go upstream as they are", async () => {
+  env.UPSTREAM_URL = "https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1";
+  env.UPSTREAM_MODEL = "@cf/openai/gpt-oss-20b";
+  await chat({ messages: [{ role: "user", content: "x" }, { role: "assistant", content: null, tool_calls: [] }] });
+  assert.equal(calls[0].url, "https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1/chat/completions");
+  assert.equal(calls[0].body.model, "@cf/openai/gpt-oss-20b");
+  assert.equal(calls[0].body.messages[1].content, "", "Null content is sent as empty text.");
+  assert.equal(calls[0].headers.get("X-Title"), null);
+  env.UPSTREAM_MODEL = "";
+  env.ALLOWED_MODELS = "@cf/openai/gpt-oss-20b";
+  assert.equal((await chat({ model: "@cf/openai/gpt-oss-20b" })).status, 200);
+  assert.equal(calls[1].body.model, "@cf/openai/gpt-oss-20b");
 });

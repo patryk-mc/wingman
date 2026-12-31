@@ -16,17 +16,23 @@ export class BookingWindow {
    * Layout for this small window, on top of the café's stylesheet.
    */
   static STYLE = `
-.booking-window .notice { padding: 6px 16px; font-size: 0.85rem; }
-.booking-window header { padding: 42px 24px 4px; }
-.booking-window main { display: block; max-width: 620px; margin: 0; padding: 0 24px 24px; }
-.booking-window .intro { display: block; min-height: 0; padding: 0; }
-.booking-window h1 { font-size: 2.1rem; margin-bottom: 8px; }
-.booking-window .panel { margin-top: 14px; padding: 18px 20px; }
-.booking-window dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; margin: 0; }
-.booking-window dt { font-weight: 700; }
-.booking-window dd { margin: 0; }
-.booking-window form label { margin-top: 0; }
-.booking-window .actions { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.booking-window .notice { padding: 7px 16px; font-size: 0.8rem; }
+.booking-window header { justify-content: center; padding: 26px 24px 0; }
+.booking-window main { display: block; max-width: 500px; margin: 0 auto; padding: 0 24px 32px; }
+.booking-window .intro { display: block; padding: 20px 0 0; text-align: center; }
+.booking-window .intro p { font-size: 1rem; line-height: 1.5; color: var(--muted); }
+.booking-window h1 { font-size: 2.7rem; margin-bottom: 10px; }
+.booking-window dl { display: grid; grid-template-columns: auto 1fr; margin: 22px 0 0; border-top: 1px solid var(--line); }
+.booking-window :is(dt, dd) { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.booking-window dt { padding-right: 28px; color: var(--muted); }
+.booking-window dd { text-align: right; }
+.booking-window dd:is(:nth-of-type(1), :nth-of-type(2)) { font-size: 1.4rem; line-height: 1.2; letter-spacing: -0.01em; }
+.booking-window dt:is(:nth-of-type(1), :nth-of-type(2)) { padding-top: 14px; }
+.booking-window form label { margin-top: 22px; }
+.booking-window form input { max-width: none; }
+.booking-window .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.booking-window .actions button { flex: 1 1 160px; margin-top: 16px; }
+.booking-window main > .panel:only-child { padding: 48px 0; text-align: center; }
 `;
 
   /**

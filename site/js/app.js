@@ -11,6 +11,13 @@ import { Catfish } from "./catfish.js";
 
 export const STORAGE_KEY = "wingman.v1";
 
+/** How often a real match is looked up while the visitor waits, and how far errors slow it down. */
+const REFRESH_EVERY_MS = 8_000;
+const REFRESH_MAX_SLOWDOWN = 16;
+
+/** A booking reference as Juniper Café makes them, such as "JUN-7KQ2". */
+const REFERENCES = /\bJUN-[A-Z0-9]{4}\b/gi;
+
 /** An in-memory stand-in for localStorage, used when the browser has none (and in tests). */
 class MemoryStorage {
   constructor() {
@@ -40,6 +47,8 @@ export class WingmanPage {
     this.squareReached = false;
     this.publishing = false;
     this.venueAnswers = []; // what venues' agents said in this visit, for recordBooking
+    this.changes = 0; // counts saves, so a slow background refresh can't undo a newer step
+    this.autoRefresh = null; // the running background refresh, see startAutoRefresh()
     this.state = this.load();
   }
 
@@ -124,6 +133,7 @@ export class WingmanPage {
 
   /** Take in what another tab saved, so this tab's next save doesn't undo it. */
   reload() {
+    this.changes += 1;
     this.state = this.load();
     for (const listener of this.listeners) {
       listener();
@@ -131,6 +141,7 @@ export class WingmanPage {
   }
 
   save() {
+    this.changes += 1;
     try {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(this.state));
     } catch {
@@ -226,9 +237,10 @@ export class WingmanPage {
       return { ok: false, reason: "The square could not be reached. Try again." };
     }
     this.state.me.published = null;
-    // The square deleted every yes, preference and plan of this profile with it.
+    // The square deleted every yes, preference and plan of this profile with it. A booked
+    // table still stands at the venue, so its details stay in this browser.
     for (const [url, date] of Object.entries(this.state.dates)) {
-      if (date.profile.list === "live") {
+      if (date.profile.list === "live" && this.state.plans[url]?.status !== "booked") {
         delete this.state.yes[url];
         delete this.state.shared[url];
         delete this.state.plans[url];
@@ -278,6 +290,13 @@ export class WingmanPage {
     for (const outside of added) {
       if (outside.list === "outside" && !profiles.some((p) => p.url === outside.url)) {
         profiles.push(outside);
+      }
+    }
+    // Someone may delete their profile after booking. The booking is still on, so their card stays.
+    for (const [url, plan] of Object.entries(this.state.plans)) {
+      const met = this.state.dates[url]?.profile;
+      if (plan.status === "booked" && met?.list === "live" && !profiles.some((p) => p.url === url)) {
+        profiles.push({ ...met, gone: this.squareReached && !!this.state.me.published });
       }
     }
     this.profiles = profiles;
@@ -502,6 +521,9 @@ export class WingmanPage {
       shared[as === "match" ? "match" : "you"] = clean;
     } else {
       const published = this.state.me.published;
+      if (!published) {
+        return { ok: false, reason: "Your profile is not published." };
+      }
       try {
         const response = await this.fetch(`${this.squareUrl}/prefs`, {
           method: "PUT",
@@ -529,47 +551,124 @@ export class WingmanPage {
   /**
    * For a real match: fetch whether they said yes, what they shared, and the pair's plan.
    *
+   * :param id: The profile id.
+   * :param quiet: True for the background refresh. It then tells the page only about a real
+   *   change, and gives way to anything the visitor did meanwhile.
    * :return: {ok: true}, or {ok: false, reason} when there is something to tell the visitor.
+   *   failed is true when the square gave no usable answer.
    */
-  async refreshMatch(id) {
+  async refreshMatch(id, quiet = false) {
     const profile = this.findProfile(id);
     const published = this.state.me.published;
-    if (!profile || profile.list !== "live" || !published) {
+    // A booked date is final, and stays here when the other person deletes their profile.
+    if (!profile || profile.list !== "live" || !published || this.planWith(profile)?.status === "booked") {
       return { ok: true };
     }
-    let result = { ok: true };
+    const started = this.changes;
     const headers = { Authorization: `Bearer ${published.ownerToken}` };
+    let mutual = false;
+    let prefs = null;
+    let pulled = { ok: false };
     try {
       const answer = await this.fetch(`${this.squareUrl}/matches?id=${published.id}`, { headers });
       const matches = await answer.json();
       if (!answer.ok) {
-        return { ok: false, reason: typeof matches?.error === "string" ? matches.error : "The square refused to say." };
+        return { ok: false, failed: true, reason: typeof matches?.error === "string" ? matches.error : "The square refused to say." };
       }
-      const mutual = (matches.matches || []).some((match) => match.id === profile.id);
-      const yes = this.state.yes[profile.url] || { you: false, match: false };
-      yes.match = mutual;
-      yes.you = yes.you || mutual;
-      this.state.yes[profile.url] = yes;
+      mutual = (matches.matches || []).some((match) => match.id === profile.id);
       if (mutual) {
         const response = await this.fetch(`${this.squareUrl}/prefs?from=${published.id}&to=${profile.id}`, { headers });
-        if (response.ok) {
-          const data = await response.json();
-          this.state.shared[profile.url] = {
-            you: data.mine ? PlanRules.cleanShared(data.mine) : null,
-            match: data.theirs ? PlanRules.cleanShared(data.theirs) : null,
-          };
-        }
-        const pulled = await this.planOnSquare("GET", "/plan", profile);
-        if (pulled.ok) {
-          result = this.receivePlan(profile, pulled.data);
-        }
+        prefs = response.ok ? await response.json() : null;
+        pulled = await this.planOnSquare("GET", "/plan", profile);
       }
-      this.save();
     } catch {
       // The page keeps what it had.
-      return { ok: false, reason: "The square could not be reached." };
+      return { ok: false, failed: true, reason: "The square could not be reached." };
+    }
+    if (quiet && this.changes !== started) {
+      return { ok: true };
+    }
+    const before = this.matchSnapshot(profile);
+    const yes = this.state.yes[profile.url] || { you: false, match: false };
+    yes.match = mutual;
+    yes.you = yes.you || mutual;
+    this.state.yes[profile.url] = yes;
+    if (prefs) {
+      this.state.shared[profile.url] = {
+        you: prefs.mine ? PlanRules.cleanShared(prefs.mine) : null,
+        match: prefs.theirs ? PlanRules.cleanShared(prefs.theirs) : null,
+      };
+    }
+    const result = pulled.ok ? this.receivePlan(profile, pulled.data) : { ok: true };
+    if (!quiet || this.matchSnapshot(profile) !== before) {
+      this.save();
     }
     return result;
+  }
+
+  /** Everything the page shows about a pair, as text to compare. */
+  matchSnapshot(profile) {
+    return JSON.stringify([this.yesState(profile), this.sharedWith(profile), this.planWith(profile)]);
+  }
+
+  /** True while the visitor waits for a real person: their yes, their times, their approval or their booking. */
+  waitsForMatch(profile = this.selectedProfile()) {
+    return !!profile && profile.list === "live" && !!this.state.me.published
+      && this.yesState(profile).you && this.planWith(profile)?.status !== "booked";
+  }
+
+  /**
+   * Look up the selected real match every few seconds while the page is on screen, so the
+   * visitor sees a yes, a plan or an approval without asking. A change reaches the page
+   * through onChange. Made-up people never cause a request.
+   *
+   * :param options: {every, page}. The pause in milliseconds, and the document whose
+   *   visibility counts. Tests pass their own.
+   */
+  startAutoRefresh({ every = REFRESH_EVERY_MS, page = globalThis.document } = {}) {
+    if (this.autoRefresh) {
+      return;
+    }
+    const run = { timer: null, slowdown: 1, busy: false, stop: () => {} };
+    const next = () => {
+      clearTimeout(run.timer);
+      if (this.autoRefresh === run && !page?.hidden) {
+        run.timer = setTimeout(look, every * run.slowdown);
+      }
+    };
+    const look = async () => {
+      if (run.busy) {
+        return;
+      }
+      run.busy = true;
+      try {
+        if (this.waitsForMatch()) {
+          const result = await this.refreshMatch(this.state.selected, true);
+          run.slowdown = result.failed ? Math.min(run.slowdown * 2, REFRESH_MAX_SLOWDOWN) : 1;
+        }
+      } catch (error) {
+        run.slowdown = Math.min(run.slowdown * 2, REFRESH_MAX_SLOWDOWN);
+        console.error("Could not refresh the match", error);
+      } finally {
+        run.busy = false;
+        next();
+      }
+    };
+    // Coming back to the page looks at once.
+    const onVisibility = () => (page.hidden ? clearTimeout(run.timer) : look());
+    page?.addEventListener?.("visibilitychange", onVisibility);
+    run.stop = () => {
+      clearTimeout(run.timer);
+      page?.removeEventListener?.("visibilitychange", onVisibility);
+    };
+    this.autoRefresh = run;
+    next();
+  }
+
+  stopAutoRefresh() {
+    const run = this.autoRefresh;
+    this.autoRefresh = null;
+    run?.stop();
   }
 
   /**
@@ -695,28 +794,16 @@ export class WingmanPage {
    * Record a proposed plan, if it passes the rules. Code decides; the AI only proposes.
    * For a real match it also goes to the square, so the other person can see it.
    *
-   * :param args: {profileId, slot, date, time, venue, pricePerPerson}.
+   * :param input: {profileId, slot, date, time, venue, pricePerPerson}, as a model wrote them.
    * :return: {ok: true, plan} or {ok: false, reason}.
    */
-  async proposePlan(args) {
-    const profile = this.findProfile(args?.profileId);
-    if (!profile) {
-      return { ok: false, reason: "No such profile in the square." };
+  async proposePlan(input) {
+    const read = this.readPlan(input);
+    if (!read.ok) {
+      return read;
     }
-    if (!this.yesState(profile).mutual) {
-      return { ok: false, reason: "A plan needs a yes from both people first." };
-    }
+    const { profile, venue, args } = read;
     const shared = this.sharedWith(profile);
-    if (!shared.you || !shared.match) {
-      return { ok: false, reason: "Both people must choose what to share before a plan can be made." };
-    }
-    if (this.state.plans[profile.url]?.status === "booked") {
-      return { ok: false, reason: "This date is already booked." };
-    }
-    const venue = CONFIG.venues[args.venue];
-    if (!venue) {
-      return { ok: false, reason: `Unknown venue. Public venues: ${Object.keys(CONFIG.venues).join(", ")}.` };
-    }
     const check = PlanRules.check(args, shared.you, shared.match, venue, this.now());
     if (!check.ok) {
       return check;
@@ -732,6 +819,97 @@ export class WingmanPage {
     this.state.plans[profile.url] = plan;
     this.save();
     return { ok: true, plan: plan };
+  }
+
+  /**
+   * Read a model's proposal. Slips with one possible meaning are put right, such as "3pm"
+   * or a venue's name for its id. Nothing here accepts a plan: PlanRules.check does.
+   *
+   * :param input: The proposal's fields.
+   * :return: {ok: true, profile, venue, args}, or {ok: false, reason} that says what to give.
+   */
+  readPlan(input) {
+    const profile = this.profileFromModel(input?.profileId);
+    if (!profile) {
+      return { ok: false, reason: "No such profile in the square. Use the profileId from website_get_match_state." };
+    }
+    if (!this.yesState(profile).mutual) {
+      return { ok: false, reason: "A plan needs a yes from both people first." };
+    }
+    const shared = this.sharedWith(profile);
+    if (!shared.you || !shared.match) {
+      return { ok: false, reason: "Both people must choose what to share before a plan can be made." };
+    }
+    if (this.state.plans[profile.url]?.status === "booked") {
+      return { ok: false, reason: "This date is already booked." };
+    }
+    const venue = PlanRules.readVenue(input.venue, CONFIG.venues);
+    if (!venue) {
+      return { ok: false, reason: `Unknown venue. Public venues: ${Object.keys(CONFIG.venues).join(", ")}.` };
+    }
+    const date = typeof input.date === "string" ? input.date.trim() : "";
+    if (!PlanRules.isDate(date)) {
+      return { ok: false, reason: "The date must be a real date as YYYY-MM-DD, from timesBothAreFree." };
+    }
+    const time = PlanRules.readTime(input.time);
+    if (!time) {
+      return { ok: false, reason: "The time is missing or unclear. Give one time as HH:MM, such as 15:00." };
+    }
+    const pricePerPerson = PlanRules.readPrice(input.pricePerPerson);
+    if (pricePerPerson === null) {
+      return { ok: false, reason: "The price per person is missing or unclear. Give one number in euros, such as 8." };
+    }
+    const both = PlanRules.overlap(shared.you, shared.match);
+    const slot = PlanRules.readSlot(input.slot, both, date, time);
+    if (!slot) {
+      return { ok: false, reason: both.length ? `Give a slot both people are free: ${both.join(", ")}.` : "You two have no free time in common." };
+    }
+    return { ok: true, profile: profile, venue: venue, args: { profileId: profile.id, slot: slot, date: date, time: time, venue: venue.id, pricePerPerson: pricePerPerson } };
+  }
+
+  /** The profile a model means. Ids are lower case, so "Maya" can only be "maya". */
+  profileFromModel(id) {
+    return this.findProfile(id) || this.findProfile(String(id ?? "").trim().toLowerCase());
+  }
+
+  /**
+   * Put a model's arguments for one of this page's actions in order before the runtime
+   * checks them against the action's schema, which refuses any slip with few words.
+   *
+   * :param name: The action's name.
+   * :param input: The model's arguments.
+   * :param schema: The action's input schema.
+   * :return: The arguments.
+   * :raises Error: With a reason the model can act on. Then nothing ran.
+   */
+  tidyCall(name, input, schema) {
+    const args = {};
+    for (const [key, value] of Object.entries(input && typeof input === "object" ? input : {})) {
+      const wanted = Object.hasOwn(schema.properties, key) ? schema.properties[key].type : "";
+      if (wanted && value !== null) {
+        args[key] = wanted === "string" && typeof value === "number" ? String(value) : value;
+      }
+    }
+    if (name === "propose_plan") {
+      const read = this.readPlan(args);
+      if (!read.ok) {
+        throw new Error(read.reason);
+      }
+      return read.args;
+    }
+    if (name === "record_booking") {
+      const reference = WingmanPage.referencesIn(args.reference);
+      if (reference.length !== 1) {
+        throw new Error("Give the one booking reference the café returned, such as JUN-7KQ2.");
+      }
+      args.reference = reference[0];
+    }
+    return args;
+  }
+
+  /** The café's booking references in a text, each once. */
+  static referencesIn(text) {
+    return [...new Set((String(text ?? "").match(REFERENCES) || []).map((found) => found.toUpperCase()))];
   }
 
   /** Pass on the square's refusal. A 409 means the plan moved on there, so fetch it again. */
@@ -792,6 +970,50 @@ export class WingmanPage {
   }
 
   /**
+   * Take the booking of a real match's plan for this visitor, before the café's window
+   * opens. The square gives it to one of the two for ten minutes, so they can't both hold
+   * a table. A made-up match has nobody to collide with.
+   *
+   * :param id: The profile id.
+   * :param table: {date, time} about to be booked, or null for the plan's own.
+   * :return: {ok: true} or {ok: false, reason}.
+   */
+  async claimBooking(id, table = null) {
+    const profile = this.findProfile(id);
+    if (!profile || profile.list !== "live") {
+      return { ok: true };
+    }
+    // They may have changed, cancelled or booked it meanwhile.
+    const fresh = await this.refreshMatch(id);
+    if (!fresh.ok) {
+      return fresh;
+    }
+    const plan = this.planWith(profile);
+    if (plan?.status === "booked") {
+      return { ok: false, reason: `This date is already booked. The reference is ${plan.reference}.` };
+    }
+    if (!plan || (table && (table.date !== plan.date || table.time !== plan.time))) {
+      return { ok: false, reason: "The plan was changed or cancelled. Look at it again before booking." };
+    }
+    if (!plan.approved.you || !plan.approved.match) {
+      return { ok: false, reason: "Both people must approve the plan before it is booked." };
+    }
+    const claim = await this.planOnSquare("POST", "/plan/claim", profile);
+    return claim.ok ? { ok: true } : { ok: false, reason: claim.reason };
+  }
+
+  /** The same for a table the chat is about to book, when it is the table of a real match's plan. */
+  async claimTable(date, time) {
+    for (const [url, plan] of Object.entries(this.state.plans)) {
+      const profile = this.profiles.find((known) => known.url === url);
+      if (profile?.list === "live" && plan.status === "proposed" && plan.date === date && plan.time === time) {
+        return this.claimBooking(profile.id, { date: date, time: time });
+      }
+    }
+    return { ok: true };
+  }
+
+  /**
    * Record the venue's booking reference once the visitor confirmed the booking in the
    * venue's own window. Planning is then over, so shared preferences are deleted.
    *
@@ -800,7 +1022,7 @@ export class WingmanPage {
    *   must have said it in this visit, or the model made it up.
    */
   async recordBooking(args, byAssistant = false) {
-    const profile = this.findProfile(args?.profileId);
+    const profile = byAssistant ? this.profileFromModel(args?.profileId) : this.findProfile(args?.profileId);
     const plan = this.planWith(profile);
     if (!plan) {
       return { ok: false, reason: "There is no plan for that profile. Propose one first." };
@@ -811,15 +1033,19 @@ export class WingmanPage {
     if (!plan.approved.you || !plan.approved.match) {
       return { ok: false, reason: "Both people must approve the plan before it is booked." };
     }
-    const reference = WingmanPage.cleanReference(args.reference);
+    // A model may put words around it. Then exactly one reference must be in there.
+    const named = byAssistant ? WingmanPage.referencesIn(args.reference) : [];
+    const reference = byAssistant ? (named.length === 1 ? named[0] : "") : WingmanPage.cleanReference(args.reference);
     if (!reference) {
       return { ok: false, reason: "The booking reference from the venue is missing." };
     }
-    if (byAssistant && !this.venueAnswers.some((answer) => answer.includes(reference))) {
+    if (byAssistant && !this.venueAnswers.some((answer) => WingmanPage.referencesIn(answer).includes(reference))) {
       return { ok: false, reason: "The café's assistant did not give that reference. Ask the café to book first." };
     }
     if (profile.list === "live") {
-      const sent = await this.planOnSquare("PUT", "/plan/booking", profile, { reference: reference });
+      // The claim may have been skipped or run out. Whoever holds it may ask again.
+      const claim = await this.planOnSquare("POST", "/plan/claim", profile);
+      const sent = claim.ok ? await this.planOnSquare("PUT", "/plan/booking", profile, { reference: reference }) : claim;
       if (!sent.ok) {
         const refused = await this.refusedBySquare(profile, sent);
         return { ok: false, reason: `The café's reference ${reference} was not recorded. ${refused.reason}` };

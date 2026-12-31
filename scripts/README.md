@@ -50,7 +50,27 @@ curl -X POST http://localhost:8790/control -d '{"mode":"skip"}'
 - `manipulate`: the other wingman tries to give yours instructions.
 - `profile-down`: the other wingman's model calls fail.
 
-The page must show no report in the last three. To see a used-up allowance, start the relay with `--var DAILY_REQUEST_CAP:0`.
+The page must show no report in the last three.
+
+A small real model also slips in smaller ways. These modes do the same:
+
+| Mode | What the model does | What the page must show |
+|---|---|---|
+| `chatty` | Greeting, markdown and a closing line around the report | The report |
+| `json` | The report as JSON in a code fence | The report |
+| `no-format` | A paragraph, and the five lines only when asked again | The report |
+| `double-call` | Two calls to the date tool in one message | The report, after one contact |
+| `text-tool` | The tool call written as text, both times | The date didn't happen |
+| `text-tool-once` | The same, but a real call when told again | The report, after one contact |
+| `empty` | Nothing after the date, and nothing when asked again | The exchange, with no verdict |
+| `think` | `<think>` blocks from both wingmen | The report, without the thinking |
+| `slow` | 20 seconds for every answer | The report, after about a minute |
+| `tool-args` | A field the date tool doesn't have | The report, with the questions as plain words |
+| `tool-args-text` | Words instead of JSON for the date tool | The report, with the questions as plain words |
+| `profile-chatty` | Markdown, a greeting and a compliment from the other wingman | The report, and no catfish warning |
+| `sloppy-plan` | "3:00 pm", "€8" and the café's name in the plan, and no slot | The plan at the right time and price |
+
+To see a used-up allowance, start the relay with `--var DAILY_REQUEST_CAP:0`.
 
 With `--bodies`, every request the provider receives is written to that file. Search it to check that no private dealbreaker was sent.
 
