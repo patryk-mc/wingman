@@ -22,10 +22,11 @@ These are `vars` in `wrangler.jsonc`.
 
 | Name | Default | Meaning |
 |---|---|---|
-| `UPSTREAM_URL` | `https://openrouter.ai/api/v1` | OpenAI-compatible provider |
-| `ALLOWED_MODELS` | `alibaba/qwen3.8-flash` | Model names the browser may send, separated by commas |
-| `UPSTREAM_MODEL` | `qwen/qwen3.8-flash` | If set, every call is sent with this model name. OpenRouter uses a different name for the model than the site does. Clear it to send the browser's name. |
-| `MAX_TOKENS` | `1200` | `max_tokens` on every call |
+| `UPSTREAM_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | OpenAI-compatible provider. Set to Google's Gemini API; any other provider with the same format works |
+| `ALLOWED_MODELS` | `alibaba/qwen3.8-flash` | Model names the browser may send, separated by commas. This is the name in the site's network file |
+| `UPSTREAM_MODEL` | `gemini-3.5-flash-lite` | If set, every call is sent with this model name, whatever name the browser sent. Clear it to send the browser's name |
+| `REASONING_EFFORT` | `minimal` | If set, sent as `reasoning_effort`, so a model that thinks first spends few tokens on it |
+| `MAX_TOKENS` | `2000` | `max_tokens` on every call |
 | `MAX_BODY_BYTES` | `120000` | Largest request body |
 | `DAILY_REQUEST_CAP` | `4000` | Calls per UTC day, all visitors together |
 | `PER_VISITOR_DAILY_CAP` | `150` | Calls per UTC day for one IP address |

@@ -6,11 +6,13 @@
   // Invocation logs keep request headers, with the visitor's IP address. Leave them off.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   "vars": {
-    "UPSTREAM_URL": "https://openrouter.ai/api/v1",
+    "UPSTREAM_URL": "https://generativelanguage.googleapis.com/v1beta/openai",
     "ALLOWED_MODELS": "alibaba/qwen3.8-flash",
-    // OpenRouter lists this model as "qwen/...", not "alibaba/...".
-    "UPSTREAM_MODEL": "qwen/qwen3.8-flash",
-    "MAX_TOKENS": "1200",
+    // The site asks for its own model name. Every call is sent to this Gemini model instead.
+    "UPSTREAM_MODEL": "gemini-3.5-flash-lite",
+    // This model always thinks first. "minimal" keeps that short and cheap.
+    "REASONING_EFFORT": "minimal",
+    "MAX_TOKENS": "2000",
     "MAX_BODY_BYTES": "120000",
     "DAILY_REQUEST_CAP": "4000",
     "PER_VISITOR_DAILY_CAP": "150",
