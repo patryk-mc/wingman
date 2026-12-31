@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="activity.css">
   <script type="module" src="site.js"></script>
 </head>
-<body data-view="start" data-ai="free">
+<body data-view="start" data-ai="free" data-chat="off">
   <a class="skip" href="#main">Skip to the page</a>
 
   <!-- The runtime starts on this element, because the chat and the AI settings tab are both its. -->
@@ -100,6 +100,7 @@
           <div class="ai-option ai-free">
             <h2>Free: this site pays</h2>
             <p>No key needed. Requests go through our relay to Cloudflare Workers AI, which runs an open model, up to a daily limit.</p>
+            <button id="ai-settings-free" type="button">Use the free one</button>
             <p class="ai-back small">To come back to this, choose your setup under “Saved setup”, press “Delete setup” in the advanced settings, then open this page in a new tab.</p>
           </div>
           <div class="ai-option ai-own">
@@ -141,8 +142,31 @@
     <span id="dock-face" class="face" aria-hidden="true"></span>
     <span class="dock-text"><strong>Your wingman</strong><span id="dock-now">Tap to talk</span></span>
     <span class="dock-talk" aria-hidden="true">Talk</span>
+    <span class="talk-first">Talk to your wingman</span>
   </button>
   <div id="drawer-scrim" class="scrim"></div>
+
+  <!-- Asked once, before the chat is there (js/ai-choice.js). For "my own key" the runtime's
+       own form moves in here from the AI settings tab, and back when this closes. -->
+  <dialog id="ai-choice" class="ai-choice" aria-labelledby="ai-choice-heading">
+    <div id="ai-choice-pick">
+      <h2 id="ai-choice-heading" tabindex="-1">Which AI should your wingman use?</h2>
+      <p>It needs one to think with. You can change this later in AI settings.</p>
+      <div class="ai-picks">
+        <button id="ai-pick-free" type="button" aria-controls="assistant"><strong>Use the free one</strong><span>Nothing to set up. It runs on our allowance, which can run out for the day.</span></button>
+        <button id="ai-pick-own" type="button"><strong>Use my own key</strong><span>Your key goes straight from this browser to your AI provider. We never get it.</span></button>
+      </div>
+    </div>
+    <div id="ai-choice-own" hidden>
+      <h2 id="ai-own-heading" tabindex="-1">Use your own key</h2>
+      <p>Pick a provider, make a key there and paste it here. It goes straight from this browser to them. We never get it.</p>
+      <div id="ai-form-spot"></div>
+    </div>
+    <div class="ai-choice-foot">
+      <button id="ai-choice-back" type="button" class="linklike" hidden>Back</button>
+      <button id="ai-choice-close" type="button" class="linklike">Not now</button>
+    </div>
+  </dialog>
   </div>
 </body>
 </html>

@@ -4,7 +4,7 @@
 
 It opens the submitted address in a real browser, with no human, and must end in PASS. What that means for edits:
 
-- **The chat must be on the root page and usable as the page loads.** The checker never follows links and never clicks our own buttons. It finds the chat by the runtime's element ids (`#ns-input`, `#ns-send`, `#ns-key`, `#ns-apply`, `#ns-msgs`) and types into it. Don't rename, remove or hide these in a way that stops typing and clicking.
+- **The chat must be on the root page and reachable by the checker.** The chat is hidden until an AI is chosen. The checker opens hidden parts only through visible buttons whose `aria-controls` names them, so `#ask-wingman` and `#ai-pick-free` must keep `aria-controls="assistant"`. It presses the first, then "Use the free one", and the chat is there. It finds the chat by the runtime's element ids (`#ns-input`, `#ns-send`, `#ns-key`, `#ns-apply`, `#ns-msgs`) and types into it. Don't rename, remove or hide these in a way that stops typing and clicking.
 - **"AI model settings" must stay reachable.** The checker types a key there. They have their own tab, "AI settings", and stay inside `#wingman-app`, where the runtime looks for them.
 - **The "say yes" dialog must really open.** `send_yes` is marked as an action that can't be undone, and the checker confirms a real dialog appears and that answering "no" sends nothing.
 - **The consent card must appear before a partner site is contacted**, and declining must contact nothing.

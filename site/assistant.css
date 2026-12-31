@@ -5,7 +5,7 @@
 
 .assistant {
   --raise: var(--card); --raise-2: var(--sky); --ivory: var(--ink);
-  --blush: var(--robin-deep); --rose: var(--robin); --rose-deep: var(--robin-deep);
+  --blush: var(--accent-deep); --rose: var(--accent); --rose-deep: var(--accent-deep);
   position: fixed; z-index: 60; left: 0; right: 0; bottom: 0;
   display: flex; flex-direction: column; height: 90vh; height: 90dvh;
   border-radius: 20px 20px 0 0; background: var(--card); color: var(--ink);
@@ -38,6 +38,67 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
   .launcher, .scrim, .drawer-close, .drawer-line { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) { .assistant, .scrim { transition: none; } }
+
+/* Before the visitor has chosen an AI there is no chat. What opens it later is a plain link
+   in the top corner, and it asks for the AI first (js/ai-choice.js). */
+[data-chat="off"] :is(.assistant, .scrim) { display: none; }
+.talk-first, [data-chat="off"] .launcher > :not(.talk-first) { display: none; }
+[data-chat="off"] .launcher {
+  position: absolute; z-index: 30; inset: 6px 8px auto auto; display: inline-flex !important; min-height: 44px; padding: 8px;
+  border-radius: 10px; background: transparent; color: var(--ink); box-shadow: none; font-size: 0.95rem; font-weight: 600;
+}
+[data-chat="off"] .launcher:hover { text-decoration: underline; text-underline-offset: 4px; }
+[data-chat="off"] .talk-first { display: inline; }
+@media (min-width: 600px) { [data-chat="off"] .top { padding-right: 190px; } }
+@media (min-width: 700px) {
+  [data-chat="off"] { --edge: 40px; }
+  [data-chat="off"][data-view="start"] { --edge: clamp(28px, 5vw, 96px); }
+  [data-chat="off"] .launcher { position: fixed; top: 14px; right: calc(var(--edge) - 8px); }
+  [data-chat="off"] .stage .top { padding-top: 14px; padding-right: calc(var(--edge) + 178px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @media (min-width: 1000px) { .chat-arrives .assistant { animation: from-left 0.45s var(--ease) backwards; } }
+  @media (max-width: 999px) { .chat-arrives .launcher { animation: rise 0.45s var(--ease) backwards; } }
+}
+@keyframes from-left { from { transform: translateX(-100%); } }
+
+/* The popup with that question. */
+.ai-choice {
+  width: min(760px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
+  padding: 26px 20px 12px; border: 0; border-radius: 28px; background: var(--card); color: var(--ink); box-shadow: 0 30px 90px #1c171466;
+}
+.ai-choice::backdrop { background: #1c1714a6; }
+.ai-choice h2 { font-size: clamp(1.8rem, 6vw, 2.7rem); line-height: 1.02; letter-spacing: -0.03em; }
+.ai-choice h2:focus { outline: none; }
+#ai-choice > div:not(.ai-choice-foot) { display: grid; gap: 12px; }
+.ai-choice p { max-width: 36em; color: var(--soft); }
+.ai-picks { display: grid; gap: 12px; margin-top: 12px; }
+.ai-picks button { display: grid; align-content: start; justify-items: start; gap: 8px; padding: 22px; border-radius: 22px; text-align: left; }
+.ai-picks strong { font: 700 1.5rem/1.1 var(--display); letter-spacing: -0.02em; }
+.ai-picks span { font-size: 1rem; font-weight: 400; line-height: 1.4; text-wrap: balance; }
+#ai-pick-own { background: var(--sky); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--field); }
+#ai-pick-own:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.ai-choice-foot { display: flex; justify-content: space-between; margin: 10px -6px 0; }
+#ai-choice-close { margin-left: auto; }
+#ai-form-spot { margin-top: 8px; }
+#ai-form-spot:not(:has(#ns-key))::after { content: "Loading the form\2026"; color: var(--soft); }
+/* A first-time visitor has no saved setups, but needs the runtime's provider links. */
+#ai-choice label:has(#ns-profile) { display: none; }
+#ai-choice .ns-key-help[hidden] { display: grid !important; }
+#ai-choice .ns-key-help { gap: 10px; padding: 0; border: 0; background: none; }
+#ai-choice .ns-key-help > :is(strong, p) { display: none; }
+#ai-choice .ns-key-help > a { order: 2; }
+#ai-choice .ns-or { display: none; }
+@media (max-width: 480px) { #ai-choice .ns-key-help a > span[aria-hidden] { display: none; } }
+#ai-choice .ns-start-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+#ai-choice .ns-start-actions button { flex: 1 1 auto; }
+#ai-choice #ns-apply { flex-basis: 100%; min-height: 54px; }
+#ai-choice .ns-key-providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+@media (min-width: 700px) {
+  .ai-choice { padding: 44px 44px 20px; }
+  .ai-picks { grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+  .ai-picks button { min-height: 164px; padding: 26px; }
+}
 
 .drawer-head { display: flex; align-items: center; gap: 14px; padding: 16px 14px 14px 18px; background: var(--sky); }
 .drawer-head .face { width: 84px; height: 84px; }
@@ -73,13 +134,13 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
   --ns-bg: var(--card);
   --ns-fg: var(--ink);
   /* The manifest's theme colour is set on the element itself, so this needs !important. */
-  --ns-primary: var(--robin) !important;
-  --ns-accent: var(--robin-deep);
+  --ns-primary: var(--accent) !important;
+  --ns-accent: var(--accent-deep);
   --ns-border: var(--line);
   --ns-panelbg: var(--card);
   --ns-msgbg: var(--sky);
   --ns-muted: var(--soft);
-  --ns-user-bg: var(--robin);
+  --ns-user-bg: var(--accent);
 }
 #agent-app { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .assistant-panels { flex: 1; min-height: 176px; }
@@ -141,7 +202,7 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
 /* Which AI is in use, as a link under the chat. */
 .ai-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 18px; border-top: 1px solid var(--line); color: var(--ink); font-size: 0.95rem; font-weight: 500; text-decoration: none; }
 .ai-row:hover > :first-child { text-decoration: underline; text-underline-offset: 4px; }
-.ai-now { color: var(--robin); font-size: 0.9rem; }
+.ai-now { color: var(--accent); font-size: 0.9rem; }
 .ai-now::before { content: "Free"; }
 [data-ai="own"] .ai-now::before { content: "Your own key"; }
 [data-ai="key"] .ai-now::before { content: "Needs a key"; }
@@ -151,26 +212,28 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
 .ai-option { display: grid; gap: 12px; padding: 24px 20px; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .ai-option h2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .ai-option > p { max-width: 38em; color: var(--soft); }
-[data-ai="free"] .ai-free, [data-ai="own"] .ai-own { box-shadow: inset 0 0 0 2px var(--robin); }
-[data-ai="free"] .ai-free h2::after, [data-ai="own"] .ai-own h2::after { content: "In use"; padding: 4px 12px; border-radius: 999px; background: var(--sun); font: 600 0.85rem var(--text); letter-spacing: 0; }
+[data-chat="on"][data-ai="free"] .ai-free, [data-ai="own"] .ai-own { box-shadow: inset 0 0 0 2px var(--accent); }
+[data-chat="on"][data-ai="free"] .ai-free h2::after, [data-ai="own"] .ai-own h2::after { content: "In use"; padding: 4px 12px; border-radius: 999px; background: var(--sun); font: 600 0.85rem var(--text); letter-spacing: 0; }
 .ai-back { display: none; }
+#ai-settings-free { justify-self: start; }
+[data-chat="on"] #ai-settings-free { display: none; }
 [data-ai="own"] .ai-back { display: block; }
 #ai-settings { border: 0; font-size: 1rem; }
 #ai-settings > summary { display: none; } /* always open while the tab is on screen */
 /* The runtime names the model the site's file asks for. The relay answers with Workers AI, as
    the free option says, so the runtime's line shows only for a visitor's own key. */
 [data-ai="free"] #ns-in-use { display: none; }
-#settings .ns-settings-body { gap: 16px; padding: 4px 0 0; }
-#settings .ns-settings-body label { gap: 6px; color: var(--ink); font-weight: 600; }
-#settings label > span { display: inline; margin: 0; font-size: inherit; }
-#settings .ns-settings-body :is(input, select) { min-height: 50px; padding: 10px 14px; border: 1.5px solid var(--field); border-radius: 10px; background-color: #fff; color: var(--ink); font: 16px var(--text); }
-#settings button { min-height: 46px; padding: 10px 20px; border-radius: 999px; font: 600 1rem/1.2 var(--text); }
-#settings :is(button.ghost, button[id^="ns-connect"]) { border: 1.5px solid var(--field); background: transparent; color: var(--ink); }
-#settings .ns-settings-advanced > summary { display: flex; align-items: center; min-height: 48px; color: var(--ink); font-weight: 600; }
-#settings .ns-settings-advanced-body { gap: 14px; }
-#settings .ns-hint { font-size: 0.9rem; }
-#settings .ns-key-providers a { display: inline-block; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--sky); color: var(--ink); }
-#settings .ns-key-providers small { font-size: 0.8rem; }
+:is(#settings, #ai-choice-own) .ns-settings-body { gap: 16px; padding: 4px 0 0; }
+:is(#settings, #ai-choice-own) .ns-settings-body label { gap: 6px; color: var(--ink); font-weight: 600; }
+:is(#settings, #ai-choice-own) label > span { display: inline; margin: 0; font-size: inherit; }
+:is(#settings, #ai-choice-own) .ns-settings-body :is(input, select) { min-height: 50px; padding: 10px 14px; border: 1.5px solid var(--field); border-radius: 10px; background-color: #fff; color: var(--ink); font: 16px var(--text); }
+:is(#settings, #ai-choice-own) button { min-height: 46px; padding: 10px 20px; border-radius: 999px; font: 600 1rem/1.2 var(--text); }
+:is(#settings, #ai-choice-own) :is(button.ghost, button[id^="ns-connect"]) { border: 1.5px solid var(--field); background: transparent; color: var(--ink); }
+:is(#settings, #ai-choice-own) .ns-settings-advanced > summary { display: flex; align-items: center; min-height: 48px; color: var(--ink); font-weight: 600; }
+:is(#settings, #ai-choice-own) .ns-settings-advanced-body { gap: 14px; }
+:is(#settings, #ai-choice-own) .ns-hint { font-size: 0.9rem; }
+:is(#settings, #ai-choice-own) .ns-key-providers a { display: inline-block; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--sky); color: var(--ink); }
+:is(#settings, #ai-choice-own) .ns-key-providers small { font-size: 0.8rem; }
 @media (min-width: 1240px) { .ai-options { grid-template-columns: 1fr 1.5fr; } .ai-option { padding: 30px; } }
 
 /* Confirmation dialogs. site.js and the runtime add them to <body>. */

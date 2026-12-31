@@ -83,14 +83,19 @@ for (const profile of DEMO_PROFILES) {
   profile.fictional = true;
 }
 
-/** What a fictional person agrees to share for planning, once there is a mutual yes. */
+const free = (times, budget, area) => ({ times: times.split(" "), budget: budget, area: area });
+
+/**
+ * What a fictional person agrees to share for planning, once there is a mutual yes. Everyone
+ * has some time at the weekend and on a weekday evening, and nobody is free all week.
+ */
 export const DEMO_SHARED = {
-  maya: { times: ["sat_afternoon", "sun_morning", "wed_evening"], budget: 15, area: "Old town" },
-  tomas: { times: ["sat_afternoon", "thu_evening"], budget: 12, area: "Old town" },
-  ines: { times: ["sun_morning", "fri_evening"], budget: 20, area: "Riverside" },
-  arjun: { times: ["sat_morning", "sun_morning", "wed_evening"], budget: 12, area: "Old town" },
-  lena: { times: ["sat_afternoon", "sun_afternoon"], budget: 10, area: "Old town" },
-  sam: { times: ["fri_evening", "sat_afternoon"], budget: 18, area: "Riverside" },
-  noor: { times: ["sat_morning", "sun_afternoon"], budget: 10, area: "Old town" },
-  kai: { times: ["sun_morning", "sun_afternoon"], budget: 14, area: "Riverside" },
+  maya: free("tue_evening wed_evening fri_evening sat_morning sat_afternoon sun_morning sun_afternoon", 15, "Old town"),
+  tomas: free("mon_evening thu_morning thu_evening sat_afternoon sat_evening sun_morning", 12, "Old town"),
+  ines: free("mon_afternoon tue_evening thu_afternoon fri_evening sat_evening sun_morning sun_afternoon", 20, "Riverside"),
+  arjun: free("wed_evening fri_morning fri_evening sat_morning sat_afternoon sun_morning", 12, "Old town"),
+  lena: free("mon_morning wed_afternoon thu_evening sat_afternoon sun_afternoon sun_evening", 10, "Old town"),
+  sam: free("mon_evening wed_evening fri_evening sat_afternoon sat_evening sun_afternoon", 18, "Riverside"),
+  noor: free("tue_morning tue_afternoon thu_evening sat_morning sun_afternoon", 10, "Old town"),
+  kai: free("tue_evening wed_evening thu_afternoon sat_morning sat_afternoon sun_evening", 14, "Riverside"),
 };

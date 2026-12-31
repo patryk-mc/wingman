@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PlanRules, TIME_SLOTS } from "../js/plan-rules.js";
+import { DEMO_SHARED } from "../js/demo-data.js";
+import { DAYS, PARTS, PlanRules, QUICK_TIMES, TIME_SLOTS } from "../js/plan-rules.js";
 import { NOW } from "./helpers.mjs";
 
 const MINE = { times: ["sat_afternoon", "wed_evening"], budget: 12, area: "Riverside" };
@@ -26,7 +27,7 @@ test("cleanShared drops a time that is not a string", () => {
 });
 
 test("overlap gives the shared slots in the fixed order", () => {
-  assert.deepEqual(PlanRules.overlap({ times: ["fri_evening", "sun_morning", "sat_morning"] }, { times: ["sat_morning", "fri_evening"] }), ["sat_morning", "fri_evening"]);
+  assert.deepEqual(PlanRules.overlap({ times: ["fri_evening", "sun_morning", "sat_morning"] }, { times: ["sat_morning", "fri_evening"] }), ["fri_evening", "sat_morning"]);
   assert.deepEqual(PlanRules.overlap({ times: ["sat_morning"] }, { times: ["sun_morning"] }), []);
 });
 
@@ -55,7 +56,7 @@ test("check accepts a good plan, at each limit", () => {
 });
 
 test("check refuses an unknown slot or no plan", () => {
-  refused(check({ slot: "mon_morning" }), /time slots/);
+  refused(check({ slot: "mon_night" }), /time slots/);
   refused(PlanRules.check(null, MINE, THEIRS, VENUE), /time slots/);
 });
 
@@ -166,4 +167,87 @@ test("readSlot takes an id or a label, and fills a missing one only from the sha
   assert.equal(PlanRules.readSlot(undefined, ["sun_morning"], PLAN.date, PLAN.time), "", "Not a slot both chose.");
   assert.equal(PlanRules.readSlot(undefined, both, PLAN.date, "09:00"), "", "Outside the slot.");
   assert.equal(PlanRules.readSlot("whenever", both, PLAN.date, PLAN.time), "");
+});
+
+// ---------------------------------------------------------------- choosing times
+
+const EVERY = Object.keys(TIME_SLOTS);
+const quick = (label) => QUICK_TIMES.find((choice) => choice.label === label).times;
+const day = (id) => PARTS.map((part) => `${id}_${part.id}`);
+const row = (part) => DAYS.map(({ id }) => `${id}_${part}`);
+
+test("there are three times on each of seven days, and the first seven ids mean what they did", () => {
+  assert.equal(EVERY.length, 21);
+  const before = {
+    sat_morning: { label: "Saturday morning", day: 6, from: "10:00", to: "12:00" },
+    sat_afternoon: { label: "Saturday afternoon", day: 6, from: "14:00", to: "17:00" },
+    sun_morning: { label: "Sunday morning", day: 0, from: "10:00", to: "12:00" },
+    sun_afternoon: { label: "Sunday afternoon", day: 0, from: "14:00", to: "17:00" },
+    wed_evening: { label: "Wednesday evening", day: 3, from: "18:00", to: "20:00" },
+    thu_evening: { label: "Thursday evening", day: 4, from: "18:00", to: "20:00" },
+    fri_evening: { label: "Friday evening", day: 5, from: "18:00", to: "20:00" },
+  };
+  for (const [id, slot] of Object.entries(before)) {
+    assert.deepEqual(TIME_SLOTS[id], slot);
+  }
+  assert.deepEqual(PlanRules.cleanShared({ times: Object.keys(before) }).times, Object.keys(before));
+});
+
+test("the quick buttons choose weekends, weekday evenings or everything", () => {
+  assert.deepEqual(quick("Weekends"), [...day("sat"), ...day("sun")]);
+  assert.deepEqual(quick("Weekday evenings"), ["mon_evening", "tue_evening", "wed_evening", "thu_evening", "fri_evening"]);
+  assert.deepEqual(quick("Any time"), EVERY);
+});
+
+test("a second press takes the same times off again, and a half-chosen day is filled first", () => {
+  assert.deepEqual(PlanRules.toggle([], day("sat")), day("sat"));
+  assert.deepEqual(PlanRules.toggle(day("sat"), day("sat")), []);
+  assert.deepEqual(PlanRules.toggle(["sat_evening"], day("sat")), day("sat"));
+  assert.deepEqual(PlanRules.toggle(quick("Weekends"), ["mon_evening"]), ["mon_evening", ...quick("Weekends")]);
+  assert.deepEqual(PlanRules.toggle(EVERY, quick("Weekends")).length, 15);
+});
+
+test("the choice is said in words", () => {
+  const cases = [
+    [[], ""],
+    [EVERY, "Any time"],
+    [["wed_evening"], "Wed evening"],
+    [["wed_morning", "wed_evening"], "Wed morning and evening"],
+    [day("sat"), "Sat all day"],
+    [quick("Weekends"), "Sat and Sun all day"],
+    [quick("Weekday evenings"), "Weekday evenings"],
+    [[...quick("Weekday evenings"), ...quick("Weekends")], "Sat and Sun all day, weekday evenings"],
+    [row("morning"), "Every morning"],
+    [[...row("morning"), ...row("evening")], "Every morning and evening"],
+    [["mon", "tue", "wed", "thu", "fri"].flatMap(day), "Weekdays all day"],
+    [["mon_evening", "tue_evening", "wed_evening", "sat_evening"], "Mon to Wed and Sat evenings"],
+    [["mon_evening", "wed_evening", "fri_evening", "tue_morning"], "Mon, Wed and Fri evenings, Tue morning"],
+  ];
+  for (const [times, words] of cases) {
+    assert.equal(PlanRules.inWords(times), words);
+  }
+});
+
+test("upcoming times come soonest first, and byDay puts each day's together", () => {
+  // Today is Wednesday 11 November, so the Wednesday is next week's.
+  const days = PlanRules.byDay(PlanRules.upcoming(["wed_evening", "sun_morning", "sat_evening", "sat_morning"], NOW()));
+  assert.deepEqual(days.map(({ date, times }) => [date, times.map((time) => time.slot)]), [
+    ["2026-11-14", ["sat_morning", "sat_evening"]],
+    ["2026-11-15", ["sun_morning"]],
+    ["2026-11-18", ["wed_evening"]],
+  ]);
+  assert.deepEqual(PlanRules.byDay([]), []);
+});
+
+test("every made-up person has real times, some at the weekend and some on a weekday evening", () => {
+  const seen = new Set();
+  for (const [id, shared] of Object.entries(DEMO_SHARED)) {
+    assert.deepEqual(PlanRules.cleanShared(shared), shared, id);
+    for (const choice of ["Weekends", "Weekday evenings"]) {
+      assert.ok(PlanRules.overlap({ times: quick(choice) }, shared).length, `${id} is never free on ${choice}.`);
+    }
+    assert.ok(shared.times.length <= 8, `${id} is free nearly always.`);
+    seen.add(shared.times.join());
+  }
+  assert.equal(seen.size, Object.keys(DEMO_SHARED).length, "Everyone's week differs.");
 });

@@ -4,6 +4,8 @@
 // The launcher button names the drawer in aria-controls, so assistive technology (and the
 // organisers' Stage 1 checker) can tell which button opens it.
 
+import { AiChoice } from "./ai-choice.js";
+
 const OPEN_KEY = "wingman.drawer";
 /** Cards in the chat that wait for the visitor's answer. */
 const WAITING = ".ns-consent, .ns-linker, .ns-widget";
@@ -14,10 +16,7 @@ export class Drawer {
   /** Connect the launcher, the close button, links to the chat and the Escape key. */
   static start() {
     const launcher = document.getElementById("ask-wingman");
-    launcher.addEventListener("click", () => {
-      Drawer.open();
-      Drawer.focus();
-    });
+    launcher.addEventListener("click", Drawer.talk);
     document.getElementById("drawer-close").addEventListener("click", () => {
       Drawer.close();
       launcher.focus();
@@ -26,8 +25,7 @@ export class Drawer {
     document.addEventListener("click", (event) => {
       if (event.target.closest?.('a[href="#assistant"]')) {
         event.preventDefault();
-        Drawer.open();
-        Drawer.focus();
+        Drawer.talk();
       }
     });
     document.addEventListener("keydown", (event) => {
@@ -39,8 +37,16 @@ export class Drawer {
       }
     });
     // "Save and start" in the AI model settings reloads the page. Come back to the chat.
-    if (Drawer.remembered()) {
+    if (AiChoice.made && Drawer.remembered()) {
       Drawer.open();
+    }
+  }
+
+  /** Open the chat to type in it. Before the visitor has chosen an AI, ask for that first. */
+  static talk() {
+    if (AiChoice.ready({ do: "talk" })) {
+      Drawer.open();
+      Drawer.focus();
     }
   }
 

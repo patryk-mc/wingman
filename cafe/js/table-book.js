@@ -54,12 +54,16 @@ export class TableBook {
 
   /**
    * Tell whether another guest already has the table, from a hash of the date and time.
+   * One table in each part of the day is never taken.
    *
    * :param date: The date.
    * :param time: The time.
    * :return: True when it is taken.
    */
   static takenByOthers(date, time) {
+    if (CafeData.KEPT_FREE.includes(time)) {
+      return false;
+    }
     // FNV-1a, then a final mix so that neighbouring times do not follow a pattern.
     let hash = 0x811c9dc5;
     for (const letter of `${date} ${time}`) {

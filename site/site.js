@@ -1,6 +1,7 @@
 // Mounts the assistant inside the page, then draws the page. Load it with:
 //   <script type="module" src="site.js"></script>
 import { Activity } from "./js/activity.js";
+import { AiChoice } from "./js/ai-choice.js";
 import { App } from "./js/app.js";
 import { CONFIG } from "./js/config.js";
 import { DateNight, RELAY_NOTE_MODEL } from "./js/date.js";
@@ -377,8 +378,11 @@ export class AssistantMount {
 // Boot only in a browser. Node tests import this file to check the dialog's words.
 if (typeof window !== "undefined") {
   // Draw the page first, so it works even if the assistant fails to load.
+  AiChoice.start();
   Drawer.start();
   PageUi.start();
   await AssistantMount.start();
+  // A key saved in the runtime's own form counts as the choice. Nothing here reads the key.
+  AiChoice.settle(AssistantMount.engine ? document.body.dataset.ai : "");
   PageUi.render();
 }

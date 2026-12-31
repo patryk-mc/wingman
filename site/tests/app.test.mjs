@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { App, WingmanPage } from "../js/app.js";
 import { DEALBREAKERS } from "../js/dealbreakers.js";
-import { DEMO_PROFILES } from "../js/demo-data.js";
+import { DEMO_PROFILES, DEMO_SHARED } from "../js/demo-data.js";
 import { PageUi } from "../js/ui.js";
 import { registerActions } from "../site-actions.js";
 import { GOOD_PLAN, LIVE, ME, NOW, SQUARE, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage } from "./helpers.mjs";
@@ -328,7 +328,7 @@ test("share cleans, and keeps each demo side apart", async () => {
   assert.deepEqual(page.sharedWith(maya), { you: { times: ["sat_afternoon"], budget: 12, area: "No preference" }, match: null });
   assert.deepEqual(page.candidates(maya), []);
   await page.share("maya", WingmanPage.demoShared(maya), "match");
-  assert.deepEqual(page.sharedWith(maya).match, { times: ["sat_afternoon", "sun_morning", "wed_evening"], budget: 15, area: "Old town" });
+  assert.deepEqual(page.sharedWith(maya).match, DEMO_SHARED.maya);
   assert.equal(square.requests.length, 0);
 });
 
@@ -662,6 +662,24 @@ test("cancelPlan deletes the plan and the shared preferences, here and on the sq
   assert.deepEqual([live.square.plan, live.square.mine, live.square.theirs], [null, null, null]);
 });
 
+test("with no time in common the page has the other person's times, and one can be added", async () => {
+  const { page } = makePage();
+  const maya = giveDate(page, "maya");
+  await page.sayYes("maya");
+  await page.sayYes("maya", "match");
+  refused(await page.addTime("maya", "sat_morning"), /your own times/);
+  await page.share("maya", { times: ["mon_morning"], budget: 15, area: "Riverside" });
+  assert.deepEqual(page.otherTimes(maya), [], "Not before Maya has shared.");
+  await page.share("maya", WingmanPage.demoShared(maya), "match");
+  const times = page.otherTimes(maya);
+  assert.deepEqual(times.map((time) => time.slot).sort(), [...DEMO_SHARED.maya.times].sort());
+  assert.deepEqual(times.map((time) => time.date), times.map((time) => time.date).sort());
+  assert.equal((await page.addTime("maya", times[0].slot)).ok, true);
+  assert.deepEqual(page.sharedWith(maya).you, { times: ["mon_morning", times[0].slot], budget: 15, area: "Riverside" });
+  assert.deepEqual(page.candidates(maya), [times[0]]);
+  assert.deepEqual(page.otherTimes(maya), []);
+});
+
 test("two people with no time in common can cancel and share again", async () => {
   const { page } = makePage();
   const maya = giveDate(page, "maya");
@@ -670,7 +688,6 @@ test("two people with no time in common can cancel and share again", async () =>
   await page.share("maya", { times: ["thu_evening"], budget: 12 });
   await page.share("maya", WingmanPage.demoShared(maya), "match");
   assert.deepEqual(page.candidates(maya), []);
-  // The page then says "Cancel and share different times."
   assert.equal((await page.cancelPlan("maya")).ok, true);
   assert.deepEqual(page.sharedWith(maya), { you: null, match: null });
 });
@@ -844,7 +861,7 @@ test("a proposal that can't be read says exactly what to give", async () => {
     [{ date: "Saturday" }, /YYYY-MM-DD/],
     [{ time: "afternoon" }, /HH:MM/],
     [{ pricePerPerson: "8-12" }, /one number in euros/],
-    [{ slot: "whenever" }, /both people are free: sat_afternoon/],
+    [{ slot: "whenever" }, /both people are free: wed_evening, sat_afternoon/],
   ];
   for (const [change, reason] of cases) {
     refused(await page.proposePlan({ ...SLOPPY_PLAN, ...change }), reason);

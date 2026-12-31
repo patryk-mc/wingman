@@ -61,6 +61,19 @@ class BookingRulesTest {
   }
 
   /**
+   * Every bookable day has a free table in the morning, the afternoon and the evening.
+   */
+  static testEveryPartOfTheDayHasATable() {
+    for (let ahead = 1; ahead <= 60; ahead += 1) {
+      const date = Calendar.addDays("2026-11-11", ahead);
+      const free = BookingRulesTest.fresh().openTables(date).freeTimes;
+      for (const [from, to] of [["10:00", "12:00"], ["14:00", "17:00"], ["18:00", "20:00"]]) {
+        assert.ok(free.some((time) => time >= from && time < to), `${date} has nothing from ${from} to ${to}.`);
+      }
+    }
+  }
+
+  /**
    * Today and 60 days ahead are accepted. Yesterday, 61 days ahead and bad dates are not.
    */
   static testDates() {
@@ -182,6 +195,7 @@ class BookingRulesTest {
 
 test("the day has 22 times and the spend comes from the menu", BookingRulesTest.testFacts);
 test("free times depend only on the date", BookingRulesTest.testAvailabilityIsDeterministic);
+test("every part of every day has a free table", BookingRulesTest.testEveryPartOfTheDayHasATable);
 test("dates from today to 60 days ahead are accepted", BookingRulesTest.testDates);
 test("today leaves out past times", BookingRulesTest.testTodayLeavesOutPastTimes);
 test("each booking rule refuses and stores nothing", BookingRulesTest.testRefusals);

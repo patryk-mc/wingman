@@ -56,7 +56,8 @@ All of this is in `site/js/date.js`.
 ## The AI model
 
 - **Free option, the default:** the browser sends requests to the relay with no key. The relay adds our Cloudflare token and forwards them to Workers AI. When the daily allowance runs out, or Cloudflare refuses, the relay answers with a normal reply asking the visitor to use their own key. It never answers with an error status, because the organisers' checker reads that as "site down".
-- **Own key:** the visitor pastes a key in the "AI settings" tab. It goes from their browser straight to their provider and never reaches our servers.
+- **Own key:** the visitor pastes a key in the first popup or in the "AI settings" tab. Both show the runtime's own form, moved from one place to the other (`js/ai-choice.js`), so there is only ever one key field and our code never reads it. The key goes from their browser straight to their provider and never reaches our servers.
+- **The choice:** `localStorage` `wingman.ai` holds only `free` or `own`. The request waiting behind the popup sits in `sessionStorage`, because the runtime reloads the page after saving a key.
 - Settings are in `workers/relay/wrangler.jsonc`: provider address, model name, reply length, daily limits.
 
 ## File map
@@ -73,12 +74,14 @@ All of this is in `site/js/date.js`.
 | `agent-manifest.json` | What the site publishes about itself: networks, AI route, allowed partners, actions |
 | `js/app.js` | The page object `WingmanPage`: all state and rules, no DOM. Saved in `localStorage` under `wingman.v1` |
 | `js/drawer.js`, `js/art.js` | The panel on a phone; the illustrated people and the wingmen. Only the made-up people have a drawn face. A real person is shown as their wingman, because we don't know what they look like |
+| `js/ai-choice.js` | The first popup, the remembered choice, and whether the chat is on the page |
 | `js/activity.js` | "Behind the scenes": the runtime's real events in plain words. Never shows another agent's words, because it hears them before the catfish check |
 | `js/ui.js` | Draws the page from that state. Profile text is always set as text, never as HTML |
 | `js/date.js` | One date: permission, catfish check, the call, proof, the report |
 | `js/catfish.js` | The catfish check: patterns for manipulation, and structure rules for profile files |
 | `js/dealbreakers.js` | The fixed dealbreaker list and the check against published facts |
 | `js/plan-rules.js` | Time slots, areas and the plan rules |
+| `js/calendar-file.js` | The calendar file for a booked date, made in the browser |
 | `js/report.js` | The five-line report format and its parser |
 | `js/profile-template.js` | The fixed template every profile is built from. Also used by the square and the kit |
 | `js/demo-data.js` | The nine fictional people |

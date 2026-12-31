@@ -28,11 +28,11 @@ Wingman is for single adults in one city who would rather spend an hour in a caf
 
 ## What it does
 
-You talk to your wingman in a panel that stays on the page. It can draft your profile from what you tell it. You tick private dealbreakers, such as "They smoke".
+First you pick the AI your wingman uses: the free one, or your own key. Then you talk to your wingman in a panel that stays on the page. It can draft your profile from what you tell it. You tick private dealbreakers, such as "They smoke".
 
 Ask who you should meet, and it picks up to three people and gives a reason for each. Choose one, and it asks your permission before it contacts anybody. Then it goes on the date while you watch. Your agent asks a few questions, the other person's agent answers from the profile they published, and you get a verdict: coffee or pass, and why. It also says what it couldn't find out.
 
-If you both say yes, each of you chooses which free times and budget to share. Your wingman's planner asks a café's own agent for free tables and proposes one plan. You both approve it, then confirm the booking in the café's own window.
+If you both say yes, each of you chooses which free times and budget to share. Your wingman's planner asks a café's own agent for free tables and proposes one plan. You both approve it, then confirm the booking in the café's own window and add it to your calendar.
 
 A "Behind the scenes" log shows which site's agent did what.
 

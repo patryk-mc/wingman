@@ -31,7 +31,7 @@
 /* The edge repeats what the state says in words. The red and yellow are too light for text. */
 .activity .activity-row[data-state="running"] { border-left-color: var(--field, #8c8073); }
 .activity .activity-row[data-state="done"] { border-left-color: var(--leaf, #1f7a5c); }
-.activity .activity-row[data-state="failed"] { border-left-color: var(--robin, #e8472b); }
+.activity .activity-row[data-state="failed"] { border-left-color: var(--accent, #e8472b); }
 .activity .activity-row[data-tone="check"] { border-left-color: var(--field, #8c8073); }
 
 .activity .activity-time,
