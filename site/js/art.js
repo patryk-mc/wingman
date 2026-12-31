@@ -3,8 +3,8 @@
 // it stays the same. Nothing here is decoration that pretends: a line moves only for a
 // state the caller got from a real event.
 
-/** Soft backgrounds, all light enough for dark ink. */
-const TONES = ["#f7cf7a", "#9fd8bd", "#a9c6f5", "#f5b3c8", "#dfb794", "#b9c6d3", "#cfdd86", "#c5b6ef", "#97d3dd"];
+/** Muted tints that sit on paper, all light enough for dark ink. */
+const TONES = ["#ead2cd", "#dcdfca", "#d3dbdf", "#ebdcbd", "#dfd2dd", "#cfdcd3", "#e6d0b9", "#d8d5e2", "#dbd3c6"];
 /** Chosen so that the demo people all get different colours. */
 const SPREAD = 1481;
 
@@ -63,6 +63,19 @@ export class Art {
   }
 
   /**
+   * The line between two circles, with the dot that moves on it.
+   *
+   * :param state: "off", "wait", "out", "back", "done" or "stop".
+   */
+  static wire(state) {
+    const wire = document.createElement("div");
+    wire.className = "wire";
+    wire.dataset.state = state;
+    wire.append(document.createElement("i"));
+    return wire;
+  }
+
+  /**
    * Draw a line with the circles on it.
    *
    * :param nodes: [{art, name, role}], from left to right.
@@ -83,11 +96,7 @@ export class Art {
       spot.append(node.art, name);
       line.append(spot);
       if (index < links.length) {
-        const link = document.createElement("div");
-        link.className = "link";
-        link.dataset.state = links[index];
-        link.append(document.createElement("i"));
-        line.append(link);
+        line.append(Art.wire(links[index]));
       }
     });
     return line;

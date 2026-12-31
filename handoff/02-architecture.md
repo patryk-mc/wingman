@@ -65,14 +65,14 @@ All of this is in `site/js/date.js`.
 
 | File | What it holds |
 |---|---|
-| `index.html`, `styles.css`, `assistant.css`, `activity.css` | The page and its styles: the wingman's panel on the left (a sheet on a phone), one part of the page at a time on the right |
-| `fonts/` | Bricolage Grotesque and Figtree, served from our own site, with their open font licences |
+| `index.html`, `styles.css`, `assistant.css`, `activity.css` | The page and its styles: the wingman's panel on the left (a sheet on a phone), one part of the page at a time on the right. Paper and ink: warm paper, thin lines, one wine-red button on a screen |
+| `fonts/` | Newsreader (the serif: names, headings, the verdict) and Figtree (everything else), served from our own site, with their open font licences |
 | `site.js` | Starts the runtime, the greeting, the "say yes" dialog words |
 | `site-actions.js` | The nine actions agents can call: `list_profiles`, `read_profile`, `get_match_state` (read), `shortlist_people`, `propose_date`, `draft_profile`, `propose_plan`, `record_booking` (write, on this page only), `send_yes` (can't be undone, always asks) |
 | `wingman.hocon` | The two agents' instructions. Source of `wingman.network.json` |
 | `agent-manifest.json` | What the site publishes about itself: networks, AI route, allowed partners, actions |
 | `js/app.js` | The page object `WingmanPage`: all state and rules, no DOM. Saved in `localStorage` under `wingman.v1` |
-| `js/drawer.js`, `js/art.js` | The panel on a phone; the monogram circles and the line between them |
+| `js/drawer.js`, `js/art.js` | The panel on a phone; the circles with a letter and the line between them |
 | `js/activity.js` | "Behind the scenes": the runtime's real events in plain words. Never shows another agent's words, because it hears them before the catfish check |
 | `js/ui.js` | Draws the page from that state. Profile text is always set as text, never as HTML |
 | `js/date.js` | One date: permission, catfish check, the call, proof, the report |

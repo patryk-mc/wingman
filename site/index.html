@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wingman: your AI goes on the first date for you</title>
   <meta name="description" content="Tell your wingman who you're looking for. It meets other people's wingmen, tells you who's worth a coffee, and asks a café's agent for a table.">
-  <meta name="theme-color" content="#10243e">
+  <meta name="theme-color" content="#f6f1e8">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="agent-manifest" href="agent-manifest.json">
-  <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="assistant.css">
   <link rel="stylesheet" href="activity.css">
@@ -63,16 +63,14 @@
     <header class="top">
       <a class="brand" href="#start" data-view-link="start">Wingman</a>
       <nav id="steps" class="steps" aria-label="Parts of the page"></nav>
-      <a class="toplink" href="#how" data-view-link="how">How it works, honestly</a>
     </header>
 
     <main id="main" tabindex="-1">
       <section id="start" data-view-name="start" aria-labelledby="start-heading">
         <h1 id="start-heading">Your wingman goes on the first date.</h1>
-        <p class="lede">Tell it who you're looking for. It picks people, meets their wingmen, and comes back with an honest verdict. You only turn up for the coffee.</p>
+        <p class="lede">Tell it who you're looking for. It meets other people's wingmen and comes back with an honest verdict. You only turn up for the coffee.</p>
         <div id="hero-cta" class="hero-cta"></div>
-        <div id="hero-wire" class="hero-wire"></div>
-        <p class="fine">A demo for the Open Agentic Web Challenge. The people in the square and the café are made up. Wingman doesn't verify who anyone is and doesn't promise a date is safe or a match will work.</p>
+        <p class="fine">For anyone 18 or over. A demo for the Open Agentic Web Challenge: the people and the café are made up. Wingman doesn't verify who anyone is and doesn't promise a date is safe or a match will work.</p>
       </section>
 
       <section id="people" data-view-name="people" aria-labelledby="people-heading">
@@ -125,6 +123,11 @@
         <div id="activity"></div>
       </details>
     </main>
+
+    <footer class="page-foot">
+      <a href="#how" data-view-link="how">How it works, honestly</a>
+      <a href="https://github.com/patryk-mc/wingman">Code on GitHub</a>
+    </footer>
   </div>
 
   <!-- On a phone the wingman sits in this bar, always there, and opens to the full chat. -->
