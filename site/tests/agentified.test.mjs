@@ -447,9 +447,10 @@ class AgentifiedSiteTest {
   }
 
   /**
-   * The front agent only reads. The planner owns every action that changes something.
+   * The front agent reads, and changes only this page: the shortlist, the permission card
+   * and the visitor's own draft. The planner owns every action that reaches someone else.
    */
-  static async testOnlyThePlannerChangesThings() {
+  static async testOnlyThePlannerReachesOthers() {
     const loaded = await AgentifiedSiteTest.load();
     const registry = await AgentifiedSiteTest.registry();
     const ctx = AgentifiedSiteTest.context(loaded, registry, new ScriptedModel([]), AgentifiedSiteTest.approve);
@@ -459,7 +460,7 @@ class AgentifiedSiteTest {
       offered[spec.name] = [...table.toolByName.keys()].filter((name) => name.startsWith("website_")).sort();
     }
     assert.deepEqual(offered, {
-      wingman: ["website_get_match_state", "website_list_profiles", "website_read_profile"],
+      wingman: ["website_draft_profile", "website_get_match_state", "website_list_profiles", "website_propose_date", "website_read_profile", "website_shortlist_people"],
       planner: ["website_get_match_state", "website_propose_plan", "website_record_booking", "website_send_yes"],
     });
   }
@@ -646,7 +647,7 @@ class AgentifiedSiteTest {
     assert.deepEqual(plan, receipt.result.plan);
     assert.deepEqual([plan.date, plan.time, plan.pricePerPerson, plan.status], ["2026-11-14", "15:00", 9, "proposed"]);
     const shown = JSON.stringify(after.page.plan);
-    for (const words of ["Saturday 14 November", "15:00", "Juniper Café, Old town", "€9 per person", "You: not yet"]) {
+    for (const words of ["Saturday 14 November", "15:00", "Juniper Café, Old town", "€9 per person", "Both people must approve"]) {
       assert.ok(shown.includes(words), `The page does not show "${words}".`);
     }
     await assert.rejects(dispatchToolCall(ctx, entry, {
@@ -698,14 +699,12 @@ class AgentifiedSiteTest {
     await AgentifiedSiteTest.arrangeIrreversibleState(registry);
     assert.equal((await dispatchToolCall(ctx, entry, booking, null, [])).result.ok, false);
     App.page.proposePlan(GOOD_PLAN);
-    AgentifiedSiteTest.press("plan", "Approve this plan");
+    await App.page.approvePlan("maya", "you");
     const before = await AgentifiedSiteTest.readState(registry);
     const early = await dispatchToolCall(ctx, entry, booking, null, []);
     assert.match(early.result.reason, /Both people must approve/);
     assert.deepEqual(await AgentifiedSiteTest.readState(registry), before);
-    AgentifiedSiteTest.press("role-switch", "Your match (Maya, fictional)");
-    AgentifiedSiteTest.press("plan", "Approve as Maya");
-    AgentifiedSiteTest.press("role-switch", "You");
+    await App.page.approvePlan("maya", "match");
     AgentifiedSiteTest.clearFocus();
     App.page.hearVenue(`Booked. Reference ${booking.reference}.`);
     const receipt = await dispatchToolCall(ctx, entry, booking, null, []);
@@ -1083,12 +1082,12 @@ class AgentifiedSiteTest {
     // The page's own button, from the same start, stores the same record and shows it.
     await AgentifiedSiteTest.arrangeIrreversibleState(registry);
     App.page.select("tomas");
-    AgentifiedSiteTest.press("date", "Say yes to meeting Tomas");
+    AgentifiedSiteTest.press("date", "Yes, I'd meet Tomas");
     // The button's handler is asynchronous.
     await new Promise(setImmediate);
     const byButton = await AgentifiedSiteTest.readState(registry);
     assert.deepEqual(byButton.record.yes, byAgent.record.yes);
-    assert.ok(JSON.stringify(byButton.page.date).includes("Tomas is told nothing unless they say yes too."));
+    assert.ok(JSON.stringify(byButton.page.date).includes("You said yes. Tomas is made up, so the demo answers for them."));
   }
 
   /**
@@ -1121,7 +1120,7 @@ class AgentifiedSiteTest {
 
 test("network is valid, has no demo mode and keeps its grounding and partner rules", AgentifiedSiteTest.testNetworkIsValid);
 test("after a refusal the agents offer what the page has instead", AgentifiedSiteTest.testOffersAnAlternative);
-test("the front agent only reads, and the planner owns every change", AgentifiedSiteTest.testOnlyThePlannerChangesThings);
+test("the front agent changes only this page, and the planner owns every yes, plan and booking", AgentifiedSiteTest.testOnlyThePlannerReachesOthers);
 test("agentTools are local-only page actions or shared bridge actions, with no TODO left", AgentifiedSiteTest.testActionsMatchManifest);
 test("a shared write lists exact callers, never \"*\"", AgentifiedSiteTest.testSharedWritesListExactCallers);
 test("front agent reads page state through a website tool", AgentifiedSiteTest.testReadActionRunsAsTool);

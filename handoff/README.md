@@ -10,7 +10,9 @@ This folder tells a new person, or their AI agent, everything needed to understa
 | [04-rules.md](04-rules.md) | What must never be broken, and why |
 | [05-status.md](05-status.md) | What works, what is untested, what is still open |
 | [06-submission.md](06-submission.md) | Draft Devpost text, screenshot list, video outline |
-| [Wingman-How-It-Works.pdf](Wingman-How-It-Works.pdf) | The same story in eight pages with diagrams |
+| [07-video-script.md](07-video-script.md) | What to say and show, with timings |
+| [08-testers.md](08-testers.md) | How to find testers, what to ask, a results table |
+| [Wingman-How-It-Works.pdf](Wingman-How-It-Works.pdf) | The same story in eight pages with diagrams. Written before the wingman-first redesign, so its screens are out of date |
 
 ## Links
 

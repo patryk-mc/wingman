@@ -7,11 +7,11 @@ Last updated 31 December 2026.
 | Check | Result |
 |---|---|
 | Organisers' Stage 1 checker, main site and café, run locally with a scripted model | PASS for both |
-| Main site and café tests | 316 pass, 0 fail, 1 left open on purpose |
+| Main site and café tests | 359 pass, 0 fail, 1 left open on purpose |
 | Square tests | 35 pass |
 | AI relay tests | 35 pass |
 | Whole demo flow in a real browser, through to a booked table | Works |
-| Two real people in two separate browsers, through to a booked table | Works |
+| Two real people in two separate browsers, through to a booked table | Worked before the wingman-first redesign. Not repeated since |
 | Catfish caught, invented date refused, manipulated answer withheld | Works |
 | Dealbreakers absent from every request sent during a date | Confirmed by reading the requests |
 
@@ -21,7 +21,7 @@ Last updated 31 December 2026.
 |---|---|
 | A real AI model | Never run. Every test used the scripted stand-in. The relay is set up for Cloudflare Workers AI (`@cf/openai/gpt-oss-20b`), but no token has been used yet |
 | Deployment | Nothing is live. Needs Patryk's Cloudflare login |
-| Visual redesign | Done and in the repo. Screenshots were checked in headless Chrome only: no Safari, Firefox or real phone yet |
+| Wingman-first redesign | On the branch `agent-first`, waiting for Patryk's review. Screenshots were checked in headless Chrome only: no Safari, Firefox or real phone yet |
 | Devpost rules | Known only from summaries. Someone should read `/rules` and `/updates` in a browser |
 | Real testers | None yet |
 | A profile hosted outside our sites | The kit and a fictional example exist in `kit/profile/`. Nothing is published yet |

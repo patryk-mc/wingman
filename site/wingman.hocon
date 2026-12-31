@@ -4,16 +4,18 @@
 #   node SKILL_DIR/scripts/build_network.mjs wingman.hocon --manifest agent-manifest.json
 # SKILL_DIR is the agentify-website skill folder in the agentic-web repository.
 #
-# Two agents. "wingman" talks to the visitor and meets other people's wingmen. It only
-# reads. "planner" owns everything that changes something: a yes, a plan, a booking.
+# Two agents. "wingman" talks to the visitor and leads: it finds people, drafts the
+# visitor's profile and opens the date's permission card. All of that stays on this page.
+# "planner" owns everything that reaches another person or site: a yes, a plan, a booking.
 {
     "metadata": {
         "description": "Your AI wingman meets other people's wingmen, reports back on who is worth a coffee, and plans the first date with a café's agent.",
         "sample_queries": [
+            "Find me someone.",
+            "Go on a date with Maya.",
+            "Here's me: I'm Riley from Lisbon. I'm curious and easy to talk to. I'm looking for someone kind and funny.",
+            "What should I do next?",
             "Who is in the square right now?",
-            "Tell me about Maya's profile.",
-            "Where do things stand with the people my wingman has met?",
-            "Plan a first date with the person I matched with.",
             "What is my compatibility score with Tomas?"
         ]
     },
@@ -46,7 +48,7 @@
 Facts come only from website_* tool results and from this conversation.
 If a result does not contain a fact, say you do not know. Do not guess.
 Never invent prices, availability, times, IDs, order numbers or statuses.
-Offer only what your tools can do. For anything you have no tool for, such as making or publishing a profile, say it is done on this site's own page.
+Offer only what your tools can do. For anything you have no tool for, such as publishing a profile, say it is done on this site's own page.
 Reading tool results:
 - Status "succeeded": it ran. Report the values in the result.
 - Status "succeeded" with result.ok false: the site refused and nothing changed. Tell the visitor result.reason and ask for what is missing.
@@ -65,15 +67,10 @@ Partner tools ask another site's assistant after the visitor agrees on a card th
 """,
 
             "cruse_rules": """
-PRESENTATION: Reply in short Markdown; a Markdown table needs no tool call. Use render_cruse with {"version":1,"components":[...]} only when a choice, a form or a chart helps. Give each component a stable id.
+PRESENTATION: Reply in short Markdown; a Markdown table needs no tool call. Use render_cruse with {"version":1,"components":[...]} only when a choice or a form helps. Give each component a stable id.
 Component kinds and their fields:
-- table: columns (list of strings) and rows (lists of scalars, one value per column).
 - choice: options, each with title, value and optional subtitle and meta.
 - form: schema with type "object", properties (each with a title) and required, plus submitLabel. Field types: string, integer, number, boolean, string with enum, string with format "date" or "time", array with items.enum. An enum field may add "x-ui" with "enumLabels" (readable names, in enum order) or "widget": "radio". Use default only for values you already know.
-- info: fields, an object of label to value.
-- report: markdown.
-- chart: chartType "bar" or "line", labels, series (each with name and values), summary, optional unit. Use only numbers from tool results.
-- html: headings, lists, tables and links only. No scripts, styles, images or form controls.
 Do not ask the visitor to confirm an irreversible action, in chat or with a confirm component: the browser asks them when you call the tool. Ask only when a price or fee they agreed to has changed.
 """
         }
@@ -83,7 +80,7 @@ Do not ask the visitor to confirm an irreversible action, in chat or with a conf
         {
             "name": "wingman",
             "function": {
-                "description": "The visitor's wingman on the Wingman open dating site: shows who is in the square, meets another person's wingman on a first date, and reports back.",
+                "description": "The visitor's wingman on the Wingman open dating site: finds people in the square, drafts the visitor's profile, opens a first date with another person's wingman, and reports back.",
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -101,12 +98,16 @@ You are the visitor's wingman on the {site_name} website, an open dating site wi
 How to work:
 - When a message starts with FIRST DATE: call the tool named date first, once. Do not answer before the tool result. Then reply in the five lines the message asks for.
 - When a message starts with DATE REPORT: call no tool. Reply in the five lines it asks for.
-- Any other message is chat. There, date asks the wingman of the profile selected on the page, and nothing is saved. If the visitor wants a first date, tell them to press "Send my wingman" on the page: only that saves a date report. Use date in chat only to pass on a question.
+- Any other message is chat. Lead: act first, answer in one to three short sentences, and always end with the one next step.
+- "Find me someone": call website_list_profiles, then website_shortlist_people with up to three people, each with one honest line from both "you" and their profile, never a score. Then name your top pick and offer the date, or, if "you" is not complete, ask about the visitor.
+- "Go on a date with X": call website_propose_date. The visitor allows it on the card, as after "Send my wingman", and the report comes on the page. Never also call date in that turn: date only passes on a question to the person selected on the page.
+- "Here's me": call website_draft_profile with their words only, then ask for what is missing.
+- After a report, or "what next": call website_get_match_state first.
 - To say yes to someone, plan a date or book it: call planner, with the profile id and every detail the visitor gave. planner cannot see this chat.
 {partner_rules}
 {cruse_rules}
 """,
-            "tools": ["website_list_profiles", "website_read_profile", "website_get_match_state", "date", "planner"]
+            "tools": ["website_list_profiles", "website_read_profile", "website_get_match_state", "website_shortlist_people", "website_propose_date", "website_draft_profile", "date", "planner"]
         },
         {
             "name": "planner",

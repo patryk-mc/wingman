@@ -1,0 +1,61 @@
+/* "Behind the scenes", drawn by js/activity.js. Everything is under .activity. */
+
+.activity {
+  max-height: 22rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--line, #c9d9e6);
+  border-radius: 10px;
+  background: var(--card, #ffffff);
+  color: var(--ink, #10243e);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.activity:empty { display: none; }
+.activity:focus-visible { outline: 2px solid var(--ink, #10243e); outline-offset: 2px; }
+
+.activity .activity-row {
+  display: grid;
+  grid-template-columns: 3.6rem minmax(0, 1fr) auto;
+  gap: 1px 0.6rem;
+  align-items: baseline;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--line, #c9d9e6);
+  overflow-wrap: anywhere;
+}
+.activity .activity-row + .activity-row { border-top: 1px solid var(--line, #c9d9e6); }
+
+/* The edge repeats what the state says in words. The red and yellow are too light for text. */
+.activity .activity-row[data-state="running"] { border-left-color: var(--sun, #ffc13d); }
+.activity .activity-row[data-state="done"] { border-left-color: var(--leaf, #1f7a5c); }
+.activity .activity-row[data-state="failed"] { border-left-color: var(--robin, #e8472b); }
+.activity .activity-row[data-tone="check"] { border-left-color: var(--sun, #ffc13d); }
+
+.activity .activity-time,
+.activity .activity-host { font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; font-size: 0.75rem; color: var(--soft, #51657d); }
+.activity .activity-time { grid-area: 1 / 1; }
+.activity .activity-actor { grid-area: 1 / 2; font-weight: 600; }
+.activity .activity-tag { grid-area: 1 / 3; justify-self: end; }
+.activity .activity-text { grid-area: 2 / 2; }
+.activity .activity-state { grid-area: 2 / 3; justify-self: end; font-size: 0.75rem; color: var(--soft, #51657d); font-variant-numeric: tabular-nums; }
+.activity .activity-host { grid-area: 3 / 2 / 4 / 4; }
+.activity .activity-host[hidden] { display: none; }
+.activity .activity-row[data-state="failed"] .activity-state { font-weight: 600; color: var(--ink, #10243e); }
+
+.activity .activity-tag {
+  padding: 0 0.45rem;
+  border: 1px solid var(--ink, #10243e);
+  border-radius: 99px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.activity .activity-row[data-tag="AI"] .activity-tag { background: var(--sun, #ffc13d); }
+.activity .activity-row[data-tag="Other site"] .activity-tag { background: var(--ink, #10243e); color: var(--card, #ffffff); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .activity .activity-row { animation: activity-in 0.2s ease-out; }
+}
+@keyframes activity-in { from { opacity: 0; } }

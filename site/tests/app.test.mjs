@@ -708,8 +708,14 @@ test("listForAgent lists everyone, with the selection and flags", () => {
   const list = page.listForAgent();
   assert.equal(list.selectedOnPage, "tomas");
   assert.equal(list.profiles.length, DEMO_PROFILES.length);
-  assert.deepEqual(list.profiles[0], { id: "maya", name: "Maya", city: "Lisbon", fictional: true, hostedElsewhere: false, flaggedByCatfishCheck: false, dateDone: true });
-  assert.equal(list.profiles.find((profile) => profile.id === "alex").flaggedByCatfishCheck, true);
+  const { about, lifestyle, ...rest } = list.profiles[0];
+  assert.ok(about.length <= 110 && about.endsWith("…") && DEMO_PROFILES[0].about.startsWith(about.slice(0, -1)), about);
+  assert.ok(lifestyle.includes("Pets: Has a dog"));
+  assert.deepEqual(rest, { id: "maya", name: "Maya", city: "Lisbon", fictional: true, hostedElsewhere: false, flaggedByCatfishCheck: false, dateDone: true });
+  const alex = list.profiles.find((profile) => profile.id === "alex");
+  assert.equal(alex.flaggedByCatfishCheck, true);
+  assert.equal(alex.about, undefined);
+  assert.equal(alex.lifestyle, undefined);
 });
 
 test("profileForAgent gives the public fields and withholds flagged text", () => {
@@ -776,6 +782,7 @@ test("no agent-facing read and no site action's result contains the dealbreakers
   App.page = page;
   t.after(() => { App.page = original; });
   page.setDealbreakers(Object.keys(DEALBREAKERS));
+  page.onProposeDate = () => ({ ok: true });
   assert.equal(page.state.dealbreakers.length, Object.keys(DEALBREAKERS).length);
   await matchWithMaya(page);
   giveDate(page, "tomas");
@@ -792,6 +799,9 @@ test("no agent-facing read and no site action's result contains the dealbreakers
   const calls = [
     ["list_profiles", {}],
     ["read_profile", { profileId: "maya" }],
+    ["shortlist_people", { picks: [{ profileId: "maya", reason: "She cooks for friends." }] }],
+    ["draft_profile", ME],
+    ["propose_date", { profileId: "maya" }],
     ["propose_plan", GOOD_PLAN],
     ["get_match_state", {}],
     ["send_yes", { profileId: "tomas" }],

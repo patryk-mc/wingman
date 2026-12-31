@@ -1,5 +1,6 @@
-// The chat drawer: a bottom sheet on phones, a side panel on wide screens. The runtime's
-// chat always stays in the page; this file only shows and hides the section around it.
+// The wingman's panel. On a wide screen it is always open beside the page. On a phone it is
+// a sheet that opens from the bar at the bottom. The runtime's chat always stays in the
+// page; this file only shows and hides the section around it.
 // The launcher button names the drawer in aria-controls, so assistive technology (and the
 // organisers' Stage 1 checker) can tell which button opens it.
 
@@ -76,6 +77,18 @@ export class Drawer {
       const messages = document.getElementById("ns-msgs");
       messages.scrollTop = messages.scrollHeight;
     });
+  }
+
+  /** True where the panel is always on screen, as in assistant.css. */
+  static isPinned() {
+    return matchMedia("(min-width: 1000px)").matches;
+  }
+
+  /** On a phone, get out of the way of the page. */
+  static tuck() {
+    if (!Drawer.isPinned()) {
+      Drawer.close();
+    }
   }
 
   static isOpen() {

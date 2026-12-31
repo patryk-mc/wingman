@@ -1,83 +1,116 @@
 # 6. Submission draft
 
-Draft text for the Devpost form. Everything in square brackets needs a real value before submitting.
+Text for the Devpost form. Everything in [square brackets] is a fact we don't have yet. Fill it in or delete the sentence.
 
-## Links (put the live site first)
+**Check before submitting (this part is not for Devpost):**
+
+- [ ] Read `/rules` and `/updates` on the Devpost page and correct this file where it disagrees.
+- [ ] No real AI model had answered a request by 31 December 2026. Keep every model claim in brackets until one has.
+- [ ] Delete testers' real profiles from the live site first (see [08-testers.md](08-testers.md)).
+- [ ] Remove every bracket.
+
+## Links (live site first)
 
 - Live site: [https://MAIN-SITE]
-- Café (partner site): [https://CAFE-SITE]
+- Café, the partner site: [https://CAFE-SITE]
 - Code: https://github.com/patryk-mc/wingman
-- Video: [YouTube link, under two minutes]
+- Video: [link, under two minutes]
 
 ## One line
 
-Dating without the dating app: your AI wingman meets theirs, tells you who's worth a coffee, and books the table.
+Your AI wingman goes on the first date for you, tells you who is worth a coffee, and books the table.
+
+## The problem
+
+You want to meet someone for a coffee. A dating app gives you a stack of profiles and a lot of small talk before you find out whether you'd get on. Your profile stays inside that app, so if you leave, you start again.
+
+Wingman is for single adults in one city who would rather spend an hour in a café than a week typing. [Leo: one true sentence about why you care.]
 
 ## What it does
 
-You make a short profile, or let the AI assistant you already use write it. You pick private dealbreakers. Then you send your wingman to meet another person's wingman. The two agents talk, and you get the conversation and a short report: what you have in common, three things to talk about, and whether it's worth a coffee.
+You talk to your wingman in a panel that stays on the page. It can draft your profile from what you tell it. You tick private dealbreakers, such as "They smoke".
 
-If you both say yes, each of you chooses which free times and budget to share. A planner agent asks a café's own agent for free tables, proposes one plan, and you both approve it. The table is booked in the café's own window.
+Ask who you should meet, and it picks up to three people and gives a reason for each. Choose one, and it asks your permission before it contacts anybody. Then it goes on the date while you watch. Your agent asks a few questions, the other person's agent answers from the profile they published, and you get a verdict: coffee or pass, and why. It also says what it couldn't find out.
 
-## Why it matters
+If you both say yes, each of you chooses which free times and budget to share. Your wingman's planner asks a café's own agent for free tables and proposes one plan. You both approve it, then confirm the booking in the café's own window.
 
-A dating profile today belongs to the app. The app decides who sees it, and you can't take it anywhere else. On Wingman a profile is two small files that belong to you. It can live on our square or on any website you control, and any wingman can talk to it. AI matchmaking products exist already (Ditto, Clawmistry, MoltMatch), but they are closed. Wingman shows the same idea working on the open agentic web, with no company in the middle.
+A "Behind the scenes" log shows which site's agent did what.
+
+## What is new here
+
+AI matchmakers already exist. Ditto, Clawmistry and MoltMatch are some we know of. We started from a different question: what if a dating profile was a small website with its own agent?
+
+On Wingman a profile is two public files. They can sit on our list or on a website you control, and somebody else's wingman can visit them there. No dating app owns your profile.
+
+There is still something in the middle, and we'd rather say so. Our server keeps the public list, the yes signals and matched pairs' plans. An AI provider runs the free model. A profile hosted elsewhere can be met on a date today, but it can't yet get to a mutual yes, a plan or a booking. Those steps need a profile on our list. Opening them up is the next thing to build.
 
 ## How it uses the agentic web
 
-- **Three kinds of agent sites talk to each other in the visitor's browser:** the Wingman site (two agents), each person's profile (one agent per person, hosted anywhere), and a café (its own agent and booking).
-- **Partners chosen at run time.** The profile to meet is picked by the visitor and bound to a link slot, so a profile on any origin works. Our profile kit lets anyone host one. [One real profile hosted on GitHub Pages: LINK]
-- **A cross-site write done properly.** The café shares its free tables with any site, and its booking only with our exact origin, confirmed in the café's own window.
-- **Publisher-funded model, with the visitor's own key as the fallback.** Visitors need no key. A visitor's own key never touches our servers.
+- **Agents from different sites meet in your browser.** Our site has two agents, each profile has one, and the café has its own. The browser loads their public files and runs them there.
+- **You choose the partner while the page is running.** The date link is empty until you pick somebody, so a profile on another website works too. [Example hosted outside our sites: LINK]
+- **Booking crosses from one site to another.** The café shares free tables with any site. It accepts a booking only from our exact address, and only after you confirm in its own window.
+- **No key needed.** We pay for the free model up to a daily limit. If you use your own key, it goes to your provider and never to our servers.
 
-## What keeps it trustworthy
+We built the café too. It is fictional and no real table is booked.
 
-- **Code decides, the AI explains.** Dealbreakers are checked by page code and are never sent to a model, a server or another site.
-- **Catfish check.** Before another profile's agent runs, plain code reads its files and stops any profile that carries tools or text trying to instruct our wingman. Its answers get the same check. The demo includes a catfish so you can see it caught.
-- **No invented dates.** A report appears only if the other profile's agent was really called and really answered.
-- **One permission per date.** Each date may contact one approved profile once, and starts with no memory of earlier dates.
-- **Plan rules in code.** Public venue, opening hours, a time both people shared, within the lower budget.
-- **Honest limits.** No compatibility score, no identity check, no promise that a date is safe or a match will work. "Their wingman" is their published profile running in your browser, not the person. A mutual yes still needs the other human.
+## How it handles strangers' agents
+
+A profile is text from a stranger that your AI will read, so it can carry orders for your AI. Page code reads the profile's files before its agent runs. If it finds tools, links or text that tries to instruct your wingman, the date stops there. The answers get the same check. Alex, one of our made-up people, is built to fail it.
+
+This check looks for manipulation. It doesn't verify who anyone is, and cleverly worded text can still get past it.
+
+Other decisions are made by code too:
+
+- Dealbreakers are compared on the page. They are never sent to the AI or to any server.
+- A report appears only if the other agent was called and answered.
+- A plan must fit the times you both shared, the lower budget and the café's opening hours.
+- Sending a yes always asks you first. The other person only learns about it if they say yes too.
+
+Wingman gives no compatibility score and never says a date is safe. "Their wingman" is their published profile running on an AI model, not the person.
+
+## What others can reuse
+
+- **Profile kit** (`kit/profile`): builds the two files so you can host your own profile on any static host.
+- **Catfish check** (`kit/catfish-check`): a command line tool that screens an agent profile before your agent talks to it. It needs Node and nothing else, and its README lists what it misses.
+
+Everything is Apache-2.0.
 
 ## Try it in two minutes
 
-1. Open the site and press **Use a sample profile**.
-2. Tick a dealbreaker, pick Maya, press **Send my wingman**, allow the date.
-3. Try Alex to see the catfish check.
-4. Say yes, switch to **Your match**, say yes as Maya.
-5. Share times as both, ask the wingmen to plan, approve as both, book the table.
+1. Open the site and press **Find me someone worth a coffee**. Without a profile you are introduced as Riley, a made-up person.
+2. Send your wingman to meet one of its picks, allow the date and watch the two agents talk.
+3. Read the verdict and say yes. Then see if your match says yes.
+4. Tick when you're free, choose a time and allow your wingman to ask the café.
+5. Approve the plan and book the table in the café's window.
+6. Open **People** and press Alex to see what the catfish check caught.
 
-The people in the square and the café are fictional, so one person can play both sides.
+The people in the demo are made up, so the demo answers for them and says so. A browser can book this table only once. Use a new browser profile to run it again.
 
-## Numbers
+## Does it work?
 
-[Fill in honestly: testers who tried it, real profiles published, dates run, what people said. If there was no pilot, leave this section out.]
+[If we ran a pilot: "N single adults in CITY tried it between DATE and DATE. N finished a date without help. N read the report and said they would meet the person." Add one quote only if its author agreed to it.]
+
+[Real model: "With MODEL NAME, N of N dates we ran ended in a report." Count the failures too.]
+
+[Automated tests: "N tests pass", from a run on the day we submit.]
+
+[If there was no pilot, say so: "Nobody outside our team has tested it yet."]
 
 ## Built with
 
-The organisers' agentic-web browser runtime (unchanged), plain JavaScript, Cloudflare Pages, Workers and D1. [Model name actually used on the relay.]
+The organisers' agentic-web browser runtime (unchanged), plain JavaScript, Cloudflare Pages, Workers and D1. [Model name actually used on the live site.]
 
-## Screenshots to take
+## Screenshots to take (not for the form)
 
-1. The square with the selected profile and the "Send my wingman" button.
-2. The permission card naming the profile.
-3. The date: the two wingmen's exchange and the report card with the dealbreaker line.
-4. The catfish warning on Alex.
-5. Mutual yes and the "choose what to share" form.
-6. The plan card with both approvals.
-7. The café's booking window, then the reference on the plan card.
-8. The outside profile added by its address.
+Made-up people only. Use one window size for all of them.
 
-## Video outline (under two minutes, one of us narrating)
+1. The wingman panel with three picks and a reason for each. Use this as the cover.
+2. The permission card, naming who will be contacted.
+3. The date, with both agents' words on screen.
+4. The verdict, with the dealbreaker line.
+5. Alex stopped by the catfish check.
+6. The plan with both approvals.
+7. The café's booking window.
+8. "Behind the scenes", showing agents from two sites.
 
-- 0:00 The problem in one sentence: your dating profile belongs to an app.
-- 0:10 Make a profile by pasting one message into your own AI assistant.
-- 0:25 Dealbreakers stay private. Send the wingman, show the permission card.
-- 0:40 The date and the report.
-- 0:55 The catfish gets caught.
-- 1:05 Both say yes, share times, the planner asks the café's agent.
-- 1:25 Booking in the café's own window.
-- 1:35 A profile hosted somewhere else entirely, added by address.
-- 1:45 Close: open profiles, no app in the middle.
-
-No other companies' logos and no copyrighted music.
+The video script is in [07-video-script.md](07-video-script.md).

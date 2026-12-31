@@ -16,7 +16,7 @@ Dating apps own your profile and decide who you see. Here a profile is two small
 4. **Say yes.** The other person is told only if they say yes too.
 5. **Plan.** Each of you chooses which free times, budget and area to share. The planner asks the café's agent for free tables and proposes one plan. Code checks it. You both approve, and the table is booked in the café's own window.
 
-The demo people and the café are fictional and labelled so. A "You / Your match" switch lets one person play both sides.
+The demo people and the café are fictional and labelled so. A made-up match answers by itself, and the page says so.
 
 ## How it is built
 
