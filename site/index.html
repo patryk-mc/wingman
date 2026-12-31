@@ -41,7 +41,7 @@
         <div class="ai-options">
           <div class="ai-option ai-free">
             <h3>Free: this site pays (Cloudflare Workers AI)</h3>
-            <p>No key needed. Requests go through our relay to Cloudflare Workers AI, which runs an open model, up to a daily limit.</p>
+            <p>No key needed. Your requests go through our relay to an open model, up to a daily limit.</p>
             <p class="ai-back small">To come back to this, choose your setup under “Saved setup”, press “Delete setup” in the advanced settings, then open this page in a new tab.</p>
           </div>
           <div class="ai-option ai-own">
@@ -68,24 +68,25 @@
     <main id="main" tabindex="-1">
       <section id="start" data-view-name="start" aria-labelledby="start-heading">
         <h1 id="start-heading">Your wingman goes on the first date.</h1>
-        <p class="lede">Tell it who you're looking for. It meets other people's wingmen and comes back with an honest verdict. You only turn up for the coffee.</p>
+        <p class="lede">Say who you'd like to meet. It talks to their wingman first and tells you if they're worth a coffee.</p>
         <div id="hero-cta" class="hero-cta"></div>
-        <p class="fine">For anyone 18 or over. A demo for the Open Agentic Web Challenge: the people and the café are made up. Wingman doesn't verify who anyone is and doesn't promise a date is safe or a match will work.</p>
+        <div id="crowd" class="crowd" aria-hidden="true"></div>
+        <p class="fine">For anyone 18 or over. The people and the café are made up for this demo. Wingman doesn't check who anyone is, and can't promise that a date is safe.</p>
       </section>
 
       <section id="people" data-view-name="people" aria-labelledby="people-heading">
-        <h1 id="people-heading" class="view-title">People</h1>
+        <h1 id="people-heading" class="unseen">People</h1>
         <div id="picks"></div>
         <div id="square"></div>
       </section>
 
       <section id="date-section" data-view-name="date" aria-labelledby="date-heading">
-        <h1 id="date-heading" class="view-title">The date</h1>
+        <h1 id="date-heading" class="unseen">The date</h1>
         <div id="date"></div>
       </section>
 
       <section id="plan-section" data-view-name="plan" aria-labelledby="plan-heading">
-        <h1 id="plan-heading" class="view-title">The plan</h1>
+        <h1 id="plan-heading" class="unseen">The plan</h1>
         <div id="plan"></div>
       </section>
 
@@ -93,39 +94,67 @@
         <h1 id="you-heading" class="view-title">You</h1>
         <div class="columns">
           <div>
-            <p class="intro">Your wingman introduces you from this. The AI reads it when your wingman works for you. Nobody else sees it until you publish.</p>
+            <p class="intro">Your wingman introduces you with this. Other people can't see it until you publish it.</p>
             <div id="profile-maker"></div>
           </div>
           <div class="private">
-            <h2>Private dealbreakers</h2>
+            <h2>Your dealbreakers</h2>
             <div id="dealbreakers"></div>
           </div>
         </div>
       </section>
 
       <section id="how" data-view-name="how" aria-labelledby="how-heading">
-        <h1 id="how-heading" class="view-title">How it works, honestly</h1>
-        <ul class="facts">
-        <li><strong>Open.</strong> A profile is two small public files. Host yours anywhere with the <a href="https://github.com/patryk-mc/wingman/tree/main/kit/profile">profile kit</a>, and other people's wingmen can still meet yours. A mutual yes, a plan and a booking work only between profiles in our square for now.</li>
-        <li><strong>Their wingman is their published instructions</strong>, run in your browser on the model this page uses. It is not the person, and it only knows what they published.</li>
-        <li><strong>Code decides, AI explains.</strong> Dealbreakers, free times, budget, opening hours and the safety rules are checked by code on this page.</li>
-        <li><strong>Catfish check.</strong> Every other profile is treated as untrusted. Its files and its answers are scanned before your wingman reads them.</li>
-        <li><strong>No report without a date.</strong> A report is shown only when the other wingman was really reached and answered.</li>
-        <li><strong>Which AI.</strong> The free option is Cloudflare Workers AI, which runs an open model, paid for by this site up to a daily limit. It gets profile text and the date's questions and answers, never your dealbreakers. You can <a href="#assistant">use your own key</a> instead.</li>
-        <li><strong>Who is in the middle.</strong> No dating app owns your profile. Our small server does keep the public list, yes signals and plans, and an AI provider runs the model.</li>
-        <li><strong>Open source.</strong> <a href="https://github.com/patryk-mc/wingman">github.com/patryk-mc/wingman</a></li>
-        <li class="long"><strong>What our server stores:</strong> public profile text, yes signals (we can see a one-sided yes; the other person can't), the date preferences you chose to share with a real match, until the date is booked or cancelled or about seven days pass, and that match's plan, approvals and booking reference, for about seven days. To limit misuse it also counts, per scrambled (hashed) network address, profiles published, for about two days, and free AI calls, until the next day's first call. Never your dealbreakers.</li>
-      </ul>
+        <h1 id="how-heading" class="view-title">How it works</h1>
+        <ol class="how-steps">
+          <li>
+            <div id="how-you" class="how-art" aria-hidden="true"></div>
+            <h2>Tell your wingman about you</h2>
+            <p>A few lines will do. You can also just play Riley, who we made up.</p>
+          </li>
+          <li>
+            <div id="how-look" class="how-art" aria-hidden="true"></div>
+            <h2>It looks for someone</h2>
+            <p>It reads the public profiles and brings back up to three people, with a reason for each.</p>
+          </li>
+          <li>
+            <div id="how-talk" class="how-art" aria-hidden="true"></div>
+            <h2>The wingmen talk first</h2>
+            <p>You pick who. Yours asks their wingman a few questions, then tells you if it's worth a coffee.</p>
+          </li>
+          <li>
+            <div id="how-meet" class="how-art" aria-hidden="true"></div>
+            <h2>You both say yes</h2>
+            <p>Your wingman finds a time that suits you both and asks the café for a table. Then you go.</p>
+          </li>
+        </ol>
+        <details id="how-details" class="fold">
+          <summary>The details</summary>
+          <dl class="facts">
+            <div><dt>Who it's for</dt><dd>Anyone 18 or over. It's a demo for the Open Agentic Web Challenge, so the people and the café are made up. We don't check who anyone is, and we can't promise that a date is safe or that a match will work.</dd></div>
+            <div><dt>The other wingman</dt><dd>It runs in your browser from what that person published. It isn't them, and it knows nothing else. You only get a verdict if it was reached and answered.</dd></div>
+            <div><dt>The AI</dt><dd>The free one is Cloudflare Workers AI. It runs an open model, and this site pays for it up to a daily limit. It gets your messages, your profile, the profiles your wingman reads and what the wingmen say to each other. You can <a href="#assistant">use your own key</a> instead.</dd></div>
+            <div><dt>Your dealbreakers</dt><dd>They stay in your browser. The page compares them itself, and the AI never gets them. Free times, budgets and opening hours are also checked by the page.</dd></div>
+            <div><dt>The catfish check</dt><dd>Before your wingman reads someone's profile or answers, the page looks for text written to trick it. It can miss things, and it can't tell you who somebody is.</dd></div>
+            <div><dt>What our server keeps</dt><dd>
+              <p>Published profiles, and who said yes to whom. We can see a one-sided yes, but the other person can't.</p>
+              <p>For a real match, the times, budget and area you share are kept until the date is booked or cancelled, or for about seven days. The plan, both approvals and the booking reference are kept for about seven days.</p>
+              <p>To limit misuse, we count published profiles for about two days, and free AI calls until the next day's first call. Both are counted per scrambled (hashed) network address.</p>
+            </dd></div>
+            <div><dt>Your own website</dt><dd>A profile is two small public files, so you can host yours anywhere with the <a href="https://github.com/patryk-mc/wingman/tree/main/kit/profile">profile kit</a>. For now, a mutual yes, a plan and a booking only work for profiles in our square.</dd></div>
+            <div><dt>The code</dt><dd>It's open source: <a href="https://github.com/patryk-mc/wingman">github.com/patryk-mc/wingman</a></dd></div>
+          </dl>
+        </details>
       </section>
 
       <details id="behind" class="behind">
-        <summary><span class="behind-title">Behind the scenes</span> <span id="behind-now">What every agent does shows up here.</span></summary>
+        <summary><span class="behind-title">Behind the scenes</span> <span id="behind-now">Nothing yet</span></summary>
         <div id="activity"></div>
       </details>
     </main>
 
     <footer class="page-foot">
-      <a href="#how" data-view-link="how">How it works, honestly</a>
+      <a href="#how" data-view-link="how">How it works</a>
       <button type="button" id="start-again" class="linklike">Start the demo again</button>
       <a href="https://github.com/patryk-mc/wingman">Code on GitHub</a>
     </footer>

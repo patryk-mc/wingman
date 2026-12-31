@@ -1,7 +1,7 @@
 /* Wingman, in paper and ink. The wingman's panel is on the left (assistant.css) and one part
-   of the page is on the right. A made-up person is a drawing in a circle, everyone else
-   and every agent is a letter in one, and the line between two shows who is talking to whom. Thin lines instead of shadows, and one
-   wine-red button on a screen. Phone first.
+   of the page is on the right. A made-up person is a drawing in a circle, and every wingman is
+   a speech bubble with a face. Thin lines instead of shadows, and one wine-red button on a
+   screen. Phone first.
    The two typefaces are in fonts/, so nothing loads from another server. */
 @font-face { font-family: "Newsreader"; src: url("fonts/newsreader.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 @font-face { font-family: "Figtree"; src: url("fonts/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
@@ -47,6 +47,7 @@ code { font: 0.8rem/1.5 var(--code); overflow-wrap: anywhere; }
 .label { font-size: 0.85rem; font-weight: 600; color: var(--soft); }
 .status { font-size: 0.95rem; font-weight: 600; color: var(--accent); }
 .status:empty { display: none; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: absolute; left: 12px; top: -80px; z-index: 90; padding: 12px 18px; background: var(--ink); color: var(--card); }
 .skip:focus { top: 8px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
@@ -95,19 +96,45 @@ label.check { position: relative; display: inline-flex; align-items: center; min
 .fold[open] > summary::after, .behind[open] > summary::after { content: "\2212"; }
 .fold-body { display: grid; gap: 16px; padding: 4px 0 26px; }
 
-/* ---------------------------------------------------------------- circles and lines */
+/* ---------------------------------------------------------------- people and wingmen */
 
-.mono {
-  flex: none; display: grid; place-items: center; width: var(--mono, 44px); height: var(--mono, 44px); border-radius: 50%;
-  background: var(--tone, #e9dfd0); color: var(--ink); font: 500 calc(var(--mono, 44px) * 0.46)/1 var(--serif);
-}
-.mono.mine { background: var(--ink); color: var(--card); }
-.mono.cafe { border: 1px solid var(--ink); background: var(--card); }
-.mono.flagged { border: 1px solid var(--stop); background: var(--stop-tint); color: var(--stop); }
-/* A drawn person. Small circles leave out the finest lines, which would only blur. */
-.person-art { overflow: hidden; border: 1px solid #1c171429; container-type: size; }
-.person-art svg { display: block; width: 100%; height: 100%; }
+.art { display: block; flex: none; width: var(--art, 44px); height: var(--art, 44px); }
+.art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.person-art { overflow: hidden; border-radius: 50%; background: var(--back); container-type: size; }
+.person-art svg { overflow: hidden; }
+/* Small circles leave out the finest lines, which would only blur. */
 @container (max-width: 34px) { .detail { display: none; } }
+.eyes { transform-box: fill-box; transform-origin: center; }
+.mouth { transform-box: fill-box; transform-origin: top; }
+.hop { transform-origin: 66px 104px; }
+
+/* A person with a wingman at their shoulder. */
+.duo { flex: none; display: flex; align-items: flex-end; }
+.duo > .art + .art { width: calc(var(--art) * 0.56); height: calc(var(--art) * 0.56); margin: 0 0 calc(var(--art) * -0.06) calc(var(--art) * -0.2); }
+/* Two people and the one who brought them together. */
+.couple { --art: clamp(104px, 30vw, 148px); position: relative; display: flex; width: max-content; padding-bottom: calc(var(--art) * 0.16); }
+.couple > .art:nth-child(2) { margin-left: calc(var(--art) * -0.1); }
+.couple > .person-art { box-shadow: 0 0 0 4px var(--card); }
+.couple > .art:nth-child(3) { position: absolute; left: calc(50% - var(--art) * 0.23); bottom: 0; width: calc(var(--art) * 0.46); height: calc(var(--art) * 0.46); }
+
+/* The date. The wingmen meet in the middle, then ours walks back with the news. */
+.scene { --side: clamp(84px, 24vw, 156px); --helper: clamp(60px, 17vw, 112px); position: relative; width: 100%; max-width: 680px; height: calc(var(--side) + 38px); margin: 0 auto; }
+.side { --art: var(--side); position: absolute; top: 0; display: grid; justify-items: center; gap: 10px; width: var(--side); font: 500 1.1rem/1.2 var(--serif); text-align: center; }
+.side.left { left: 0; }
+.side.right { right: 0; }
+.side > span:last-child { overflow: hidden; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
+.helper { --art: var(--helper); position: absolute; bottom: 30px; left: 0; }
+.helper.ours { left: calc(var(--side) * 0.7); }
+.helper.theirs { left: calc(100% - var(--side) * 0.7 - var(--helper)); opacity: 0; scale: 0.5; }
+/* The two wingmen face each other. */
+.helper.theirs svg, .side.right > .buddy svg, .bubble.theirs .buddy svg { transform: scaleX(-1); }
+.scene[data-phase="connect"] .ours { left: calc(50% - var(--helper) * 0.9); }
+.scene:is([data-phase="check"], [data-phase="ask"], [data-phase="answer"]) .ours { left: calc(50% - var(--helper) - 3px); }
+.scene:is([data-phase="ask"], [data-phase="answer"]) .theirs { left: calc(50% + 3px); opacity: 1; scale: 1; }
+.scene[data-phase="report"] .theirs { opacity: 1; scale: 1; }
+/* A real person is only ever their wingman, so it is in one place at a time. */
+.scene:is([data-phase="ask"], [data-phase="answer"]) .side.right > .buddy { opacity: 0.16; }
+.scene[data-phase="report"]:has(.side.right > .buddy) .theirs { opacity: 0; }
 
 .wire { position: relative; flex: 1; min-width: 24px; height: 1px; background: var(--edge); }
 .wire i { position: absolute; top: -4px; left: 0; display: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px #7a1f2e1f; }
@@ -115,12 +142,12 @@ label.check { position: relative; display: inline-flex; align-items: center; min
 .wire:is([data-state="wait"], [data-state="out"], [data-state="back"], [data-state="done"]) i { display: block; }
 .wire[data-state="stop"] i { display: block; top: -10px; left: calc(50% - 1px); width: 2px; height: 19px; border-radius: 0; background: var(--stop); box-shadow: none; }
 
-/* A row of circles with names, for the café's agent. */
-.line { display: flex; align-items: flex-start; width: 100%; max-width: 560px; }
+/* A row of faces with names, for the café's agent. */
+.line { --art: 52px; display: flex; align-items: flex-start; width: 100%; max-width: 560px; }
 .spot { flex: none; display: grid; justify-items: center; gap: 8px; width: 92px; text-align: center; }
 .spot-name { font-size: 0.85rem; line-height: 1.25; }
 .line .wire[data-state="done"] i { display: none; }
-.line .wire { margin: calc(var(--mono, 44px) / 2) -14px 0; }
+.line .wire { margin: calc(var(--art) / 2) -10px 0; }
 
 .said { font-size: 1.35rem; line-height: 1.25; letter-spacing: -0.01em; }
 
@@ -133,7 +160,13 @@ label.check { position: relative; display: inline-flex; align-items: center; min
   .eyes { animation: eyes 6.5s var(--lag, 0s) infinite; transform-box: fill-box; transform-origin: center; }
   .sway { animation: sway 5.5s var(--lag, 0s) ease-in-out infinite alternate; transform-origin: 100px 200px; }
   .nod { animation: nod 7s var(--lag, 0s) ease-in-out infinite alternate; transform-origin: 100px 140px; }
-  .turn .new, .picks .pick { animation: rise 0.35s var(--ease) backwards; }
+  /* A mouth moves only while that wingman is the one talking. */
+  .scene[data-phase="ask"] .ours .mouth, .scene[data-phase="answer"] .theirs .mouth { animation: talk 0.2s ease-in-out infinite alternate; }
+  .scene .hop, .crowd .hop { animation: hop 1.8s ease-in-out infinite alternate; }
+  .scene:is([data-phase="connect"], [data-phase="report"]) .ours .hop, .lineup .hop, .face:is([data-state="away"], [data-state="think"]) .hop { animation: hop 0.34s ease-in-out infinite alternate; }
+  .helper { transition: left 0.9s var(--ease), opacity 0.4s, scale 0.4s var(--ease); }
+  .lineup .buddy { animation: wander 3.6s ease-in-out infinite alternate; }
+  .bubble.new, .picks .pick { animation: rise 0.35s var(--ease) backwards; }
   .picks .pick:nth-child(2) { animation-delay: 0.1s; }
   .picks .pick:nth-child(3) { animation-delay: 0.2s; }
 }
@@ -146,6 +179,9 @@ label.check { position: relative; display: inline-flex; align-items: center; min
 @keyframes eyes { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(0.1); } }
 @keyframes sway { from { transform: rotate(-0.8deg); } to { transform: rotate(0.8deg); } }
 @keyframes nod { from { transform: rotate(-1deg); } to { transform: rotate(1deg) translateY(1px); } }
+@keyframes talk { from { transform: scaleY(0.3); } to { transform: scaleY(1.3); } }
+@keyframes hop { from { transform: scale(1.015, 0.98); } to { transform: translateY(-4px) scale(0.99, 1.015); } }
+@keyframes wander { to { left: calc(100% - var(--walker)); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
 /* ---------------------------------------------------------------- the page */
@@ -166,6 +202,10 @@ main > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px
 .lede { max-width: 30em; margin-top: 20px; font-size: 1.08rem; text-wrap: pretty; }
 .hero-cta { display: grid; gap: 12px; margin-top: 28px; }
 .hero-cta .linklike { justify-self: center; font-size: 1rem; }
+/* Everyone in the square, around the wingman. 24 people fill 6 by 5 and 10 by 3, less its 2 by 3. */
+.crowd { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; gap: 8px; max-width: 460px; margin-top: 34px; }
+.crowd .art { width: 100%; height: auto; aspect-ratio: 1; }
+.crowd .buddy { grid-area: 2 / 3 / span 3 / span 2; }
 .fine { max-width: 46em; margin-top: 26px; }
 
 .page-foot { display: flex; flex-wrap: wrap; gap: 0 24px; max-width: 1080px; padding: 6px var(--gutter) 0; font-size: 0.85rem; }
@@ -173,9 +213,15 @@ main > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px
 .page-foot .linklike { min-height: 44px; padding: 0; color: var(--soft); font-size: inherit; }
 
 /* What the wingman brings back. */
-.scouting { display: grid; gap: 26px; max-width: 520px; padding: 10px 0 30px; }
+/* The wingman walks along the row while it really is looking. */
+.lineup { --walker: 64px; position: relative; display: flex; justify-content: center; width: 100%; max-width: 520px; padding-top: 58px; }
+.lineup .person-art { width: 20%; height: auto; aspect-ratio: 1; }
+.lineup .buddy { position: absolute; top: 0; left: 0; width: var(--walker); height: var(--walker); }
+.stagebox { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 20px; padding: 24px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.stagebox .said { text-align: center; }
+.stagebox.pair { padding-top: 30px; text-align: center; }
 .picks { display: grid; gap: 12px; margin: 16px 0 12px; }
-.pick, .panel, .invite, .person, .ticket, .me { border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.pick, .panel, .person, .ticket, .me { border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
 .pick { display: grid; align-items: start; grid-template-columns: auto minmax(0, 1fr); gap: 16px; padding: 20px 18px; }
 .pick-text { display: grid; gap: 8px; min-width: 0; }
 .pick .row { margin-top: 6px; }
@@ -190,7 +236,9 @@ main > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px
 .dealline.hit::before { content: "\2715\00a0"; }
 .dealline.unknown { color: var(--soft); }
 .dealline.unknown::before { content: "?\00a0"; }
-.invite, .panel { display: grid; gap: 14px; justify-items: start; padding: 22px 18px; }
+.panel { display: grid; gap: 14px; justify-items: start; padding: 22px 18px; }
+.invite { --art: 76px; grid-template-columns: auto minmax(0, 1fr); align-items: start; justify-items: start; }
+.invite > div { display: grid; gap: 12px; justify-items: start; }
 .invite p, .panel > p, .person > p { max-width: 38em; }
 
 #square { display: grid; gap: 12px; padding-top: 14px; }
@@ -199,14 +247,15 @@ main > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px
 button.card { display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 10px 2px 8px; border-color: transparent; border-radius: 14px; }
 button.card:hover { border-color: var(--line); }
 button.card.on { border-color: var(--ink); background: var(--card); }
-.card .mono { --mono: 52px; margin-bottom: 6px; }
+.card { --art: 54px; }
+.card .art { margin-bottom: 6px; }
 .card strong { max-width: 100%; font: 500 1.05rem/1.2 var(--serif); overflow-wrap: anywhere; }
 .card .place { font-weight: 400; font-size: 0.8rem; }
 .card.flagged .place { color: var(--stop); font-weight: 600; }
 .person { display: grid; gap: 18px; padding: 22px 18px; scroll-margin-bottom: 110px; }
 .person header { display: flex; align-items: center; gap: 14px; }
-.person header .person-art { --mono: 88px; }
-.pick .person-art { --mono: 64px; }
+.person header { --art: 92px; }
+.pick { --art: 68px; }
 .person > button { justify-self: start; }
 .prompt-block { display: grid; gap: 2px; }
 .answer { max-width: 38em; }
@@ -221,35 +270,22 @@ button.card.on { border-color: var(--ink); background: var(--card); }
 
 #date, #plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 #date > button, #plan > button { justify-self: start; }
-/* The verdict is the title of its own screen. */
-#date-section:has(> #date > .report:first-child) { gap: 0; }
-#date-section:has(> #date > .report:first-child) .view-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; width: 100%; }
 
-.board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
-.route { display: flex; align-items: center; padding: 4px 0; }
-.route .wire { margin: 0 16px; }
-.end { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 37%; }
-.end .mono { --mono: 36px; }
-.end > div { min-width: 0; }
-.end strong { display: block; overflow: hidden; font: 500 1rem/1.2 var(--serif); white-space: nowrap; text-overflow: ellipsis; }
-.end code { display: flex; font-size: 0.68rem; line-height: 1.4; color: var(--soft); white-space: nowrap; }
-.end code span { overflow: hidden; text-overflow: ellipsis; }
-.end code .path { flex: none; }
-.end .wide { display: none; }
-
-.exchange { padding: 2px 16px 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
-.turn { padding: 13px 0; }
-.turn + .turn { border-top: 1px solid var(--line); }
-.turn .theirs { padding-left: 28px; }
-.turn .who { display: block; margin-bottom: 4px; font-size: 0.8rem; font-weight: 600; color: var(--soft); }
-.turn p { font-size: 0.97rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.turn .typing { display: flex; gap: 6px; padding: 8px 0; }
+/* What the wingmen say: ours on the left, theirs on the right. */
+.chatlog { display: grid; gap: 14px; width: 100%; }
+.bubble { --art: 40px; display: flex; align-items: flex-end; gap: 8px; max-width: min(100%, 620px); }
+.bubble.theirs { flex-direction: row-reverse; justify-self: end; }
+.words { min-width: 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.mine .words { border-bottom-left-radius: 4px; }
+.theirs .words { border-bottom-right-radius: 4px; }
+.board .words { background: var(--paper); }
+.words .who { display: block; margin-bottom: 4px; font-size: 0.8rem; font-weight: 600; color: var(--soft); }
+.words p { font-size: 0.97rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.words .typing { display: flex; gap: 6px; padding: 8px 0; }
 .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--field); }
-.phases { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 0.85rem; color: var(--soft); }
-.phases .past::before { content: "\2713\00a0"; }
-.phases .now { color: var(--ink); font-weight: 700; }
 
-#permission { max-width: 600px; }
+#permission { width: 100%; max-width: 600px; }
 #permission:empty { display: none; }
 .permission { box-shadow: 0 14px 36px #1c171421; }
 .permission h3 { font: 400 1.6rem/1.15 var(--serif); letter-spacing: -0.015em; color: var(--ink); text-wrap: balance; }
@@ -259,6 +295,7 @@ button.card.on { border-color: var(--ink); background: var(--card); }
 .permission .row button { flex: 1 1 170px; min-height: 54px; }
 
 .report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.report header { --art: 104px; display: grid; gap: 18px; }
 .verdict { margin: 16px 0 14px; font-size: clamp(3.6rem, 17.4vw, 6.5rem); line-height: 0.92; letter-spacing: -0.04em; }
 .report.yes .verdict { color: var(--accent); }
 .report.partial .verdict { color: var(--soft); }
@@ -284,9 +321,8 @@ button.card.on { border-color: var(--ink); background: var(--card); }
 
 /* ---------------------------------------------------------------- the plan */
 
-.contact { display: grid; gap: 14px; }
 .contact:empty { display: none; }
-.contact .said { font: 400 1rem/1.45 var(--text); letter-spacing: 0; }
+.contact .said { text-align: center; font: 400 1rem/1.45 var(--text); letter-spacing: 0; }
 .tick::before { content: "\2713"; margin-right: 8px; color: var(--good); font-weight: 700; }
 .share-form { grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 20px; }
 .share-form > button { justify-self: start; }
@@ -299,7 +335,6 @@ button.time { display: grid; justify-content: start; justify-items: start; gap: 
 .time span { font-weight: 400; color: var(--soft); }
 
 .ticket { display: grid; gap: 16px; justify-items: start; padding: 24px 18px; }
-.ticket-people { display: flex; gap: 6px; }
 .when { font-size: clamp(2.5rem, 10.5vw, 4.25rem); line-height: 0.98; letter-spacing: -0.03em; }
 .ticket dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 28px; width: 100%; padding: 16px 0; border: solid var(--line); border-width: 1px 0; }
 .ticket dt, .reference span { font-size: 0.85rem; font-weight: 600; color: var(--soft); }
@@ -311,8 +346,15 @@ button.time { display: grid; justify-content: start; justify-items: start; gap: 
 
 .columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
 .intro { margin-bottom: 18px; }
-.me { display: flex; gap: 16px; margin-bottom: 18px; padding: 20px 18px; }
+.me { --art: 84px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px 16px; margin-bottom: 18px; padding: 20px 18px; }
 .me-text { display: grid; gap: 14px; min-width: 0; }
+.looks { --art: 48px; grid-column: 1 / -1; min-width: 0; margin: 0; padding: 18px 0 0; border: 0; border-top: 1px solid var(--line); }
+#profile-maker > .looks { margin-bottom: 18px; }
+.looks legend { float: left; width: 100%; margin-bottom: 10px; padding: 0; font-size: 0.85rem; font-weight: 600; color: var(--soft); }
+.looks > div { clear: both; display: grid; grid-template-columns: repeat(6, max-content); gap: 6px; margin-bottom: 10px; }
+button.look { min-height: 0; padding: 3px; border: 2px solid transparent; }
+button.look:hover { border-color: var(--edge); }
+button.look[aria-pressed="true"] { border-color: var(--ink); }
 .profile-form { display: grid; gap: 16px; }
 .steps-list { display: grid; gap: 22px; padding-left: 20px; list-style: decimal; }
 .steps-list p { margin-bottom: 10px; }
@@ -320,9 +362,24 @@ button.time { display: grid; justify-content: start; justify-items: start; gap: 
 .publish, .published { display: grid; gap: 12px; justify-items: start; }
 .private { display: grid; align-content: start; gap: 12px; }
 #dealbreakers { display: grid; gap: 14px; }
-.facts { display: grid; gap: 0 40px; }
-.facts li { padding: 15px 0; border-top: 1px solid var(--line); }
-.facts strong { font-weight: 600; }
+.how-steps { max-width: 760px; }
+.how-steps li { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 4px 20px; padding: 20px 0; border-top: 1px solid var(--line); }
+.how-steps li:first-child { border-top: 0; }
+.how-steps h2 { font-size: 1.35rem; align-self: end; }
+.how-steps p { max-width: 34em; align-self: start; }
+.how-art { --art: 64px; grid-row: span 2; display: grid; justify-items: center; }
+.how-art .couple { --art: 56px; }
+.how-art .couple > .person-art { box-shadow: 0 0 0 3px var(--paper); }
+.trio { --art: 44px; display: flex; }
+.trio .art + .art { margin-left: -10px; box-shadow: 0 0 0 3px var(--paper); }
+.chat-pair { --art: 50px; display: flex; gap: 2px; }
+.chat-pair .art:last-child { margin-top: 16px; }
+.chat-pair .art:last-child svg { transform: scaleX(-1); }
+.facts > div { display: grid; gap: 2px; padding: 15px 0; border-top: 1px solid var(--line); }
+.facts > div:first-child { border-top: 0; }
+.facts dt { font-weight: 600; }
+.facts dd { display: grid; gap: 8px; max-width: 42em; }
+.facts dd:not(:has(p)) { display: block; }
 
 .behind { margin-top: auto; }
 .behind::before { content: ""; display: block; height: 40px; }
@@ -336,30 +393,32 @@ button.time { display: grid; justify-content: start; justify-items: start; gap: 
 @media (min-width: 700px) {
   .profile-form { grid-template-columns: 1fr 1fr; }
   .profile-form :is(.long, .row) { grid-column: 1 / -1; }
-  .ticket, .panel, .invite, .person { padding: 28px; }
+  .ticket, .panel, .person, .stagebox { padding: 28px; }
   .pick { padding: 24px 26px; }
-  .pick .mono, .person header .mono { --mono: 52px; }
-  .card .mono { --mono: 64px; }
-  .pick .person-art { --mono: 84px; }
-  .person header .person-art { --mono: 112px; }
+  .card { --art: 66px; }
+  .pick { --art: 92px; }
+  .person header { --art: 116px; }
+  .invite { --art: 112px; column-gap: 26px; align-items: center; }
+  .crowd { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 10px; max-width: none; margin-top: 44px; }
+  .crowd .buddy { grid-area: 1 / 5 / span 3 / span 2; }
+  .how-steps li { grid-template-columns: 170px minmax(0, 1fr); column-gap: 32px; padding: 26px 0; }
+  .how-steps h2 { font-size: 1.6rem; }
+  .how-art { --art: 96px; }
+  .how-art .couple { --art: 84px; }
+  .trio { --art: 68px; }
+  .chat-pair { --art: 76px; }
+  .looks > div { grid-template-columns: repeat(12, max-content); }
+  .facts > div { grid-template-columns: 170px minmax(0, 1fr); gap: 32px; }
 
   .lede { margin-top: 24px; font-size: 1.19rem; }
   .hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 34px; }
   .hero-cta .small { flex-basis: 100%; }
   .fine { margin-top: 36px; }
 
-  .route .wire { margin: 0 20px; }
-  .end { gap: 12px; max-width: 46%; }
-  .end .mono { --mono: 44px; }
-  .end strong { font-size: 1.19rem; }
-  .end code { font-size: 0.75rem; }
-  .end .wide { display: inline; }
-  .end .narrow { display: none; }
-  .exchange { padding: 6px 26px 8px; }
-  .turn { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; padding: 18px 0; }
-  .turn .theirs { grid-column: 2; padding-left: 0; }
-  .turn p { font-size: 1rem; }
+  .words p { font-size: 1rem; }
 
+  .report header { --art: 148px; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 28px; }
+  .report header .duo { order: 1; }
   .why { font-size: 1.19rem; }
   .yes-panel .row button { flex: none; }
   .findings { gap: 40px; padding-top: 26px; margin-top: 8px; grid-template-columns: 1.2fr 1fr 1fr; }
@@ -379,14 +438,12 @@ button.time { display: grid; justify-content: start; justify-items: start; gap: 
 @media (min-width: 1000px) and (max-width: 1239px) {
   .findings { gap: 28px; grid-template-columns: 1fr 1fr; }
   .findings .deal { grid-column: 1 / -1; }
-  .verdict { font-size: 5rem; }
-  .end .wide { display: none; }
-  .end .narrow { display: inline; }
+  .verdict { font-size: 4.6rem; }
+  .looks > div { grid-template-columns: repeat(6, max-content); }
 }
 @media (min-width: 1240px) {
   :root { --gutter: 56px; }
   .cards { grid-template-columns: repeat(9, minmax(0, 1fr)); }
-  .facts { grid-template-columns: 1fr 1fr; }
-  .facts .long { grid-column: 1 / -1; }
+  .looks > div { grid-template-columns: repeat(6, max-content); }
   .columns { grid-template-columns: 1.25fr 1fr; gap: 48px; }
 }

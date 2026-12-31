@@ -96,7 +96,7 @@ class SiteActions {
               required: ["profileId", "reason"],
               properties: {
                 profileId: { type: "string", description: "A profile id from website_list_profiles." },
-                reason: { type: "string", description: "One honest line, at most 160 characters, from both profiles. No score." },
+                reason: { type: "string", description: "One plain, true line, at most 160 characters, from both profiles. No score." },
               },
             },
           },

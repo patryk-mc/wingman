@@ -6,10 +6,11 @@
 
 import { Activity } from "./activity.js";
 import { App, STORAGE_KEY, WingmanPage } from "./app.js";
-import { Art } from "./art.js";
+import { Art, MY_LOOKS } from "./art.js";
 import { Catfish } from "./catfish.js";
 import { DateNight } from "./date.js";
 import { DEALBREAKERS } from "./dealbreakers.js";
+import { DEMO_PROFILES } from "./demo-data.js";
 import { Drawer } from "./drawer.js";
 import { AREAS, TIME_SLOTS } from "./plan-rules.js";
 import { ASSISTANT_PROMPT, FACTS, ProfileTemplate, TEXT_FIELDS } from "./profile-template.js";
@@ -34,30 +35,6 @@ const SAMPLE_DEALBREAKERS = ["smoker"];
  * is shown. A fast model would otherwise flash past faster than anyone can read.
  */
 const PACE = { connect: 500, check: 900, ask: 500, answer: 700, report: 900, request: 1500, words: 2600 };
-
-/** What the visitor sees of each date phase, in order. js/date.js reports the phases. */
-const PHASES = [
-  ["permission", "Permission"],
-  ["check", "Catfish check"], // also "connect", which loads the files this check reads
-  ["ask", "Questions"],
-  ["answer", "Answers"],
-  ["report", "Report"],
-];
-
-/** The line from your wingman's site to theirs, in each phase or outcome of a date. */
-const ROUTE = {
-  "": "off",
-  permission: "off",
-  connect: "wait",
-  check: "wait",
-  ask: "out",
-  answer: "back",
-  report: "done",
-  done: "done",
-  flagged: "stop",
-  no_date: "stop",
-  declined: "off",
-};
 
 /** The chat's contact with another agent: its lines, and the sentence under them. */
 const CONTACT = {
@@ -108,7 +85,7 @@ export class PageUi {
   static drawn = {}; // what renderProfile and renderDealbreakers last drew
   static permission = null; // the open permission card: {url, card, finish}
   static live = { phase: "", request: "", answer: "" }; // the date running now
-  static route = { key: "", node: null }; // the row with both sites, kept so that its dot glides on
+  static stageArt = { key: "", node: null }; // the picture of the date, kept so that the wingmen walk on
   static loaded = false; // true once the square answered, or failed to
   static open = {}; // which folded parts the visitor opened
   static sharing = { key: "", form: null }; // the share form on screen, kept through redraws
@@ -208,6 +185,7 @@ export class PageUi {
           return;
         }
         Drawer.remember("");
+        Art.setMyLook("");
         // Loading the page again also empties the chat and the wingman's memory.
         history.replaceState(null, "", location.pathname + location.search);
         location.reload();
@@ -292,6 +270,7 @@ export class PageUi {
     }
     PageUi.renderViews();
     PageUi.renderHero();
+    PageUi.renderPictures();
     PageUi.renderProfile();
     PageUi.renderDealbreakers();
     PageUi.renderPicks();
@@ -363,8 +342,28 @@ export class PageUi {
       going ? el("button", { type: "button", class: "primary", "data-keep": "resume", text: "Pick up where you left off", onclick: () => PageUi.show(["people", "people", "date", "date", "plan", "plan"][PageUi.step()], true) }) : null,
       el("button", { type: "button", class: going ? "quiet" : "primary", "data-keep": "scout", disabled: PageUi.turn, text: "Find me someone worth a coffee", onclick: PageUi.scout }),
       el("button", { type: "button", class: "linklike", "data-keep": "about", text: "Tell it about me first", onclick: () => { PageUi.open.write = true; PageUi.drawn.profile = ""; PageUi.show("you", true); } }),
-      ProfileTemplate.problem(App.page.state.me.fields) ? el("p", { class: "small", text: "No sign-up. To try it, you play Riley, a made-up person." }) : null,
+      ProfileTemplate.problem(App.page.state.me.fields) ? el("p", { class: "small", text: "No sign-up. You'll play Riley, who is made up." }) : null,
     ]);
+  }
+
+  /** The pictures that never change: the crowd on the first screen and the steps of "How it works". */
+  static renderPictures() {
+    if (PageUi.drawn.pictures) {
+      return;
+    }
+    PageUi.drawn.pictures = true;
+    const maya = { id: "maya", fictional: true };
+    // The wingman comes last and styles.css puts it in the middle.
+    PageUi.mount("crowd", [...DEMO_PROFILES.filter((profile) => !profile.catfish).map(Art.of), Art.mine()]);
+    PageUi.mount("how-you", Art.group("duo", [Art.person("riley"), Art.mine()]));
+    PageUi.mount("how-look", Art.group("trio", ["omar", "maya", "nia"].map(Art.person)));
+    PageUi.mount("how-talk", Art.group("chat-pair", [Art.mine(), Art.buddy(maya)]));
+    PageUi.mount("how-meet", Art.group("couple", [Art.person("riley"), Art.of(maya), Art.cafe()]));
+  }
+
+  /** The visitor, as they chose to be drawn. */
+  static me() {
+    return Art.you(App.page.state.me.fields.name);
   }
 
   // ------------------------------------------------------------ the wingman
@@ -516,22 +515,25 @@ export class PageUi {
       PageUi.mount("picks", [
         el("h2", { text: picks.length > 1 ? `Your wingman picked ${picks.length === 2 ? "two" : "three"} people` : "Your wingman picked someone" }),
         el("ol", { class: "picks" }, picks.map((pick, index) => PageUi.pickCard(pick, index === 0))),
-        el("p", { class: "small", text: "The reasons are your wingman's opinion, from public profiles. Your dealbreakers are checked by code on this page, and it never sees them." }),
+        el("p", { class: "small", text: "This is your wingman's opinion, from what they published." }),
       ]);
       return;
     }
     if (PageUi.scouting) {
-      PageUi.mount("picks", [el("div", { class: "scouting" }, [
-        el("p", { class: "said", role: "status", text: "Your wingman is reading everyone's public profile…" }),
-        Art.wire("out"),
+      PageUi.mount("picks", [el("div", { class: "stagebox" }, [
+        Art.group("lineup", [...["ines", "tomas", "maya", "sam", "lena"].map(Art.person), Art.mine()]),
+        el("p", { class: "said", role: "status", text: "Your wingman is looking around…" }),
       ])]);
       return;
     }
-    PageUi.mount("picks", [el("div", { class: "invite" }, [
-      el("h2", { text: "Who would you like to meet?" }),
-      el("p", { text: "Your wingman reads every public profile, compares it with yours, and brings back up to three people with a reason for each." }),
-      el("button", { type: "button", class: PageUi.leads() ? "quiet" : "primary", "data-keep": "scout-people", disabled: PageUi.turn, text: "Find me someone worth a coffee", onclick: PageUi.scout }),
-      el("p", { class: "status", role: "status", text: PageUi.notice.people || "" }),
+    PageUi.mount("picks", [el("div", { class: "stagebox invite" }, [
+      Art.mine(),
+      el("div", {}, [
+        el("h2", { text: "Who would you like to meet?" }),
+        el("p", { text: "Your wingman can read everyone's profile and bring back up to three people." }),
+        el("button", { type: "button", class: PageUi.leads() ? "quiet" : "primary", "data-keep": "scout-people", disabled: PageUi.turn, text: "Find me someone worth a coffee", onclick: PageUi.scout }),
+        el("p", { class: "status", role: "status", text: PageUi.notice.people || "" }),
+      ]),
     ])]);
   }
 
@@ -552,7 +554,7 @@ export class PageUi {
         el("div", { class: "row" }, [
           date
             ? el("button", { type: "button", class: "quiet", disabled: PageUi.busy, text: "Read the verdict", onclick: () => { App.page.select(profile.id); PageUi.show("date", true); } })
-            : el("button", { type: "button", class: top && !PageUi.leads() ? "primary" : "quiet", disabled: PageUi.busy, text: `Send my wingman to meet ${PageUi.firstName(profile)}'s`, onclick: () => PageUi.meet(profile) }),
+            : el("button", { type: "button", class: top && !PageUi.leads() ? "primary" : "quiet", disabled: PageUi.busy, text: top ? `Send my wingman to meet ${PageUi.firstName(profile)}'s` : `Meet ${PageUi.firstName(profile)}'s wingman`, onclick: () => PageUi.meet(profile) }),
           el("button", { type: "button", class: "linklike", "aria-label": `Read ${profile.name}'s profile`, text: "Read profile", onclick: () => PageUi.pick(profile.id) }),
         ]),
       ]),
@@ -566,13 +568,13 @@ export class PageUi {
       return null;
     }
     const deal = page.checkDealbreakers(profile);
-    const text = { hit: `Hits your dealbreaker: ${deal.hits.join("; ")}`, unknown: `Doesn't say: ${deal.unknown.join("; ")}`, clear: "Clears your dealbreakers" }[deal.status];
+    const text = { hit: `Hits your dealbreaker: ${deal.hits.join("; ")}`, unknown: `Doesn't say: ${deal.unknown.join("; ")}`, clear: "None of your dealbreakers" }[deal.status];
     return el("p", { class: `dealline ${deal.status}`, text: text });
   }
 
   /** A name, a city, and whether the person is made up. */
   static nameplate(profile) {
-    const place = [profile.city, profile.fictional && "Fictional"].filter(Boolean).join(" · ");
+    const place = [profile.city, profile.fictional && "made up"].filter(Boolean).join(" · ");
     return el("div", { class: "nameplate" }, [
       el("p", { class: "name", text: profile.name }),
       place ? el("p", { class: "place", text: place }) : null,
@@ -680,7 +682,7 @@ export class PageUi {
       ]);
 
     PageUi.mount("profile-maker", [
-      ready ? PageUi.profileCard(fields, published) : null,
+      ready ? PageUi.profileCard(fields, published) : PageUi.lookPicker(),
       PageUi.fold("write", ready ? "Edit my profile" : "Write it myself", [form]),
       PageUi.fold("assistant", ready ? "Rewrite it with my AI assistant" : "Let my AI assistant write it", [
         el("ol", { class: "steps-list" }, [
@@ -720,15 +722,41 @@ export class PageUi {
     }
   }
 
+  /** Choose how you are drawn. It stays in this browser. */
+  static lookPicker() {
+    const mine = Art.lookFor(App.page.state.me.fields.name);
+    return el("fieldset", { class: "looks" }, [
+      el("legend", { text: "Pick your look" }),
+      el("div", {}, MY_LOOKS.map((look, index) => el("button", {
+        type: "button",
+        class: "look",
+        "data-keep": `look-${look}`,
+        "aria-label": `Look ${index + 1}`,
+        "aria-pressed": String(look === mine),
+        onclick: (event) => {
+          Art.setMyLook(look);
+          // Change only the drawing, so that what is typed in the form below stays.
+          for (const button of event.currentTarget.parentNode.children) {
+            button.setAttribute("aria-pressed", String(button === event.currentTarget));
+          }
+          document.querySelector(".me > .person-art")?.replaceWith(PageUi.me());
+          PageUi.render();
+        },
+      }, [Art.person(look)]))),
+      el("p", { class: "small", text: "Only you see this drawing." }),
+    ]);
+  }
+
   /** What other people's wingmen would learn about the visitor. */
   static profileCard(fields, published) {
     return el("div", { class: "me" }, [
-      Art.you(fields.name),
+      PageUi.me(),
       el("div", { class: "me-text" }, [
         PageUi.nameplate({ name: fields.name, city: fields.city }),
         ...PageUi.prompts(fields),
         el("p", { class: "small where", text: published ? "Public in the square." : "Only in this browser." }),
       ]),
+      PageUi.lookPicker(),
     ]);
   }
 
@@ -757,7 +785,7 @@ export class PageUi {
     PageUi.drawn.profile = ""; // replace unsaved typing too
     PageUi.open.write = false;
     App.page.setMyFields(SAMPLE_ME);
-    PageUi.say("profile", "Sample profile loaded. Riley is made up; change anything you like.");
+    PageUi.say("profile", "This is Riley, who is made up. Change anything you like.");
   }
 
   /** Load the sample profile and go back to the date that needed one. */
@@ -822,7 +850,7 @@ export class PageUi {
       list.append(el("label", { class: "check" }, [box, el("span", { text: rule.label })]));
     }
     PageUi.mount("dealbreakers", [
-      el("p", { class: "small", id: "dealbreakers-note", text: "These stay in this browser. They are checked by code on this page and are never sent to an AI model, another site or our server." }),
+      el("p", { class: "small", id: "dealbreakers-note", text: "Only you see these. They stay in this browser and never reach the AI, another site or our server." }),
       list,
     ]);
   }
@@ -843,14 +871,14 @@ export class PageUi {
     const cards = el("div", { class: "cards" });
     for (const profile of page.profiles) {
       const open = profile.id === PageUi.peek;
-      const state = profile.gone ? "Profile deleted" : profile.flagged ? "Flagged" : page.dateWith(profile) ? "Met" : profile.fictional ? "Fictional" : profile.list === "outside" ? "Hosted elsewhere" : "";
+      const state = profile.gone ? "Profile deleted" : profile.flagged ? "Flagged" : page.dateWith(profile) ? "Met" : profile.list === "outside" ? "Hosted elsewhere" : profile.fictional ? "" : "A visitor";
       cards.append(el("button", {
         type: "button",
         class: `card${open ? " on" : ""}${profile.flagged ? " flagged" : ""}`,
         "data-keep": profile.id,
         "aria-pressed": String(open),
         onclick: () => PageUi.pick(open ? "" : profile.id),
-      }, [Art.of(profile), el("strong", { text: profile.name }), el("span", { class: "place", text: state })]));
+      }, [Art.of(profile), el("strong", { text: profile.name }), state ? el("span", { class: "place", text: state }) : null]));
     }
     const peeked = PageUi.peek ? page.findProfile(PageUi.peek) : null;
     // A background refresh draws the page again. What the visitor is typing must survive it.
@@ -876,14 +904,14 @@ export class PageUi {
     if (profile.flagged) {
       words = [
         el("h2", { text: "Stopped by the catfish check" }),
-        el("p", { text: "The catfish check found text written to steer your wingman, not to introduce a person. Their words stay hidden, and nobody was contacted." }),
+        el("p", { text: "This profile has text in it that's meant to steer your wingman. We've hidden the rest, and nobody was contacted." }),
         PageUi.findings(Catfish.scanFields(profile)),
       ];
     } else if (!profile.about) {
       words = [el("p", { class: "answer", text: "This profile is on another website. Its text is read only after you allow contact." })];
     }
     return el("article", { class: `person${profile.flagged ? " flagged" : ""}`, id: "person", "aria-label": profile.name }, [
-      el("header", {}, [Art.of(profile), PageUi.nameplate(profile)]),
+      el("header", {}, [Art.group("duo", [Art.of(profile), profile.flagged || !profile.fictional ? null : Art.buddy(profile)].filter(Boolean)), PageUi.nameplate(profile)]),
       ...words,
       profile.flagged ? null : PageUi.dealLine(profile),
       host ? el("p", { class: "small", text: `Hosted at ${host}` }) : null,
@@ -909,9 +937,9 @@ export class PageUi {
 
   static squareNote() {
     if (App.page.squareReached) {
-      return "Loaded from the square.";
+      return `The drawn people are made up for this demo.${App.page.profiles.some((profile) => !profile.fictional) ? " A speech bubble is somebody's own profile." : ""}`;
     }
-    return PageUi.loaded ? "The square could not be reached, so this is the built-in demo list." : "Loading the square…";
+    return PageUi.loaded ? "We couldn't reach the square, so these are the built-in demo people." : "Loading the square…";
   }
 
   static pick(id) {
@@ -950,7 +978,7 @@ export class PageUi {
     const date = page.dateWith(profile);
     const name = PageUi.firstName(profile);
     const done = date && !PageUi.busy && outcome?.status !== "flagged";
-    // While a date runs, only the parts under the route change.
+    // While a date runs, only the parts under the picture change.
     if (PageUi.busy && PageUi.drawn.date === profile.url) {
       PageUi.showLive(profile);
       return;
@@ -963,7 +991,11 @@ export class PageUi {
       pending.finish(false);
     }
     if (!done || (outcome && outcome.status !== "done")) {
-      parts.push(el("div", { class: "board" }, PageUi.board(profile)), el("div", { id: "permission" }, [PageUi.permission?.card]));
+      const stage = [el("div", { class: "board" }, PageUi.board(profile)), el("div", { id: "permission" }, [PageUi.permission?.card])];
+      if (!date && !PageUi.busy && !profile.gone && !profile.flagged && (!outcome || outcome.status === "declined")) {
+        stage.push(el("button", { type: "button", class: "primary", id: "send-wingman", "data-keep": "send", text: `Send my wingman to meet ${name}'s`, onclick: () => PageUi.goOnDate(profile) }));
+      }
+      parts.push(el("div", { class: "stagebox" }, stage));
     }
 
     if (outcome?.status === "flagged") {
@@ -976,7 +1008,6 @@ export class PageUi {
           el("button", { type: "button", class: done ? "quiet" : "primary", text: "Try again", onclick: () => PageUi.goOnDate(profile) }),
           outcome.noModel ? el("button", { type: "button", class: "quiet", text: "Use your own AI key", onclick: Drawer.openSettings }) : null,
         ]),
-        el("p", { class: "small", text: "Your wingman only reports when the other wingman was really reached and answered." }),
       ]));
     } else if (outcome?.status === "needs_profile") {
       parts.push(el("div", { class: "panel warn" }, [
@@ -987,14 +1018,6 @@ export class PageUi {
           el("button", { type: "button", class: "quiet", text: "Write my own", onclick: () => { PageUi.open.write = true; PageUi.drawn.profile = ""; PageUi.show("you", true); } }),
         ]),
       ]));
-    } else if (outcome?.status === "declined") {
-      parts.push(el("div", { class: "panel" }, [
-        el("h2", { text: "No contact made" }),
-        el("p", { text: "You said no, so nothing was fetched and nobody was asked anything." }),
-      ]));
-    }
-    if (!date && !PageUi.busy && !profile.gone && !profile.flagged && (!outcome || outcome.status === "declined")) {
-      parts.push(el("button", { type: "button", class: "primary", id: "send-wingman", "data-keep": "send", text: `Send my wingman to meet ${name}'s`, onclick: () => PageUi.goOnDate(profile) }));
     }
 
     if (done) {
@@ -1009,79 +1032,60 @@ export class PageUi {
     PageUi.mount("date", parts);
   }
 
-  /** The row with both sites, what the wingmen say, and the step a running date is at. */
+  /** The picture of the date, what is happening in it, and what the wingmen say. */
   static board(profile, fresh = false) {
+    const { phase } = PageUi.live;
+    if (PageUi.busy) {
+      return [
+        PageUi.scene(profile, phase, PageUi.stage),
+        el("p", { class: "said", role: "status", text: PageUi.stage }),
+        PageUi.live.request ? PageUi.transcript(profile, PageUi.live, fresh) : null,
+      ].filter(Boolean);
+    }
     const outcome = PageUi.last?.url === profile.url ? PageUi.last.outcome : null;
     const name = PageUi.firstName(profile);
-    if (!PageUi.busy) {
-      const status = outcome && Object.hasOwn(ROUTE, outcome.status) ? outcome.status : "";
-      const said = {
-        "": profile.flagged ? `${name}'s profile was stopped by the catfish check.` : `Your wingman hasn't met ${name}'s yet.`,
-        flagged: outcome?.where === "answer" ? "The catfish check stopped this conversation." : "The catfish check stopped this before anyone talked.",
-        done: `Your wingman met ${name}'s wingman.`,
-        no_date: `Your wingman didn't get through to ${name}'s.`,
-        declined: "Nobody was contacted.",
-      }[status];
-      const route = PageUi.routeRow(status === "flagged" ? { ...profile, flagged: true } : profile, ROUTE[status], said);
-      // Every other outcome has a card of its own under the route.
-      return outcome ? [route] : [route, el("p", { class: "said", text: said })];
-    }
-    const { phase } = PageUi.live;
-    const parts = [PageUi.routeRow(profile, ROUTE[phase], PageUi.stage)];
-    if (phase && phase !== "permission") {
-      parts.push(PageUi.transcript(profile, PageUi.live, true, fresh));
-    }
-    if (phase) {
-      const now = PHASES.findIndex(([id]) => id === (phase === "connect" ? "check" : phase));
-      parts.push(el("ol", { class: "phases", "aria-hidden": "true" }, PHASES.map(([, label], index) => el("li", { class: index < now ? "past" : index === now ? "now" : "", text: label }))));
-    }
-    return parts;
+    const said = {
+      "": profile.flagged ? `The catfish check stopped ${name}'s profile.` : `Your wingman hasn't met ${name}'s yet.`,
+      flagged: outcome?.where === "answer" ? "Your wingman left halfway through." : "Your wingman didn't go in.",
+      no_date: `Your wingman didn't get through to ${name}'s.`,
+      declined: "Okay, your wingman stayed here. Nobody was contacted.",
+    };
+    const status = outcome && Object.hasOwn(said, outcome.status) ? outcome.status : "";
+    return [PageUi.scene(profile, status, said[status]), el("p", { class: "said", text: said[status] })];
   }
 
   /**
-   * The row with both ends of a date and the site each one lives on. The row is made once
-   * for each person and then only told its state, so its dot never starts over.
+   * The picture of the date. It is one element for the whole date, so that the wingmen walk
+   * from place to place instead of jumping.
+   *
+   * :param phase: A phase js/date.js reported, an outcome, or "" before any date.
+   * :param label: What the picture shows, for screen readers.
    */
-  static routeRow(profile, state, label) {
-    const key = `${profile.url} ${Boolean(profile.flagged)}`;
-    if (PageUi.route.key !== key) {
-      const end = (art, long, short, [host, path]) => el("div", { class: "end" }, [art, el("div", {}, [
-        el("strong", {}, [el("span", { class: "wide", text: long }), el("span", { class: "narrow", text: short })]),
-        el("code", {}, [el("span", { text: host }), path ? el("span", { class: "path", text: path }) : null]),
-      ])]);
-      const name = PageUi.firstName(profile);
-      PageUi.route = { key: key, node: el("div", { class: "route", role: "img" }, [
-        end(Art.mine(), "Your wingman", "Yours", [globalThis.location?.host || "", ""]),
-        Art.wire(state),
-        end(Art.of(profile), `${name}'s wingman`, `${name}'s`, PageUi.address(profile)),
-      ]) };
+  static scene(profile, phase, label) {
+    const flagged = Boolean(profile.flagged) || phase === "flagged";
+    const key = [profile.url, flagged, Art.myLook(), App.page.state.me.fields.name].join(" ");
+    if (PageUi.stageArt.key !== key) {
+      PageUi.stageArt = { key: key, node: Art.scene(PageUi.me(), { ...profile, flagged: flagged }, PageUi.firstName(profile)) };
     }
-    const row = PageUi.route.node;
-    row.setAttribute("aria-label", label);
-    row.children[1].dataset.state = state;
-    return row;
+    const { node } = PageUi.stageArt;
+    node.dataset.phase = phase || "idle";
+    node.setAttribute("aria-label", label);
+    return node;
   }
 
-  /** Where a profile lives: its host, and its folder when that is short enough to read. */
-  static address(profile) {
-    const url = new URL(profile.url);
-    const folder = url.pathname.replace(/\/[^/]*$/, "");
-    return [url.host, folder.length <= 24 ? folder : ""];
-  }
-
-  /** Show a step of the running date without drawing the route or the permission card again. */
+  /** Show a step of the running date without drawing the picture or the permission card again. */
   static showLive(profile, fresh = false) {
     const board = document.querySelector("#date .board");
     if (board) {
-      const [route, ...rest] = PageUi.board(profile, fresh);
-      if (board.firstChild !== route) {
-        board.prepend(route);
+      const [scene, ...rest] = PageUi.board(profile, fresh);
+      if (board.firstChild !== scene) {
+        board.prepend(scene);
       }
-      while (board.lastChild !== route) {
+      while (board.lastChild !== scene) {
         board.lastChild.remove();
       }
       board.append(...rest);
-      board.querySelector(".turn.new")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      board.querySelector(".bubble.new")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     PageUi.renderNow();
   }
@@ -1091,9 +1095,9 @@ export class PageUi {
     const answer = outcome.where === "answer";
     return el("div", { class: "panel stopped" }, [
       el("h2", { text: "Stopped by the catfish check" }),
-      el("p", { text: answer ? "Their wingman's answer tried to manipulate yours. Yours never read it, and no report was written." : "Their profile tried to manipulate your wingman. Nobody talked, and no report was written." }),
+      el("p", { text: answer ? "Their wingman's answer had text in it that's meant to steer yours. Yours never read it." : "Their profile has text in it that's meant to steer your wingman. Nobody talked." }),
       PageUi.findings(findings),
-      el("p", { class: "small", text: "This check is plain code, not AI. It looks for manipulation, it can miss things, and it does not verify who anyone is." }),
+      el("p", { class: "small", text: "This check can miss things, and it can't tell you who somebody is." }),
       el("button", { type: "button", class: "primary", text: "Meet someone else", onclick: () => PageUi.show("people", true) }),
     ]);
   }
@@ -1101,28 +1105,18 @@ export class PageUi {
   /**
    * What the two wingmen said: ours on the left, theirs on the right.
    *
-   * :param date: {request, answer}. Both may still be empty while a date runs.
-   * :param live: True while the date runs, to show what happens now as the last turn.
+   * :param date: {request, answer}. While a date runs the answer may still be empty.
    * :param fresh: True when the newest words were not on screen before.
    */
-  static transcript(profile, date, live = false, fresh = false) {
-    const turn = (side, who, content, props = {}) => el("div", { class: "turn" }, [el("div", { class: side, ...props }, [el("span", { class: "who", text: who }), content])]);
+  static transcript(profile, date, fresh = false) {
+    const bubble = (side, art, who, words, newest) => el("div", { class: `bubble ${side}${newest ? " new" : ""}` }, [art, el("div", { class: "words" }, [el("span", { class: "who", text: who }), words])]);
     const theirs = `${PageUi.firstName(profile)}'s wingman`;
-    const turns = [];
-    if (date.request) {
-      turns.push(turn(`mine${fresh && !date.answer ? " new" : ""}`, "Your wingman asks", el("p", { text: date.request })));
-    }
-    if (date.answer) {
-      turns.push(turn(`theirs${fresh ? " new" : ""}`, `${theirs} answers`, el("p", { text: date.answer })));
-    }
-    if (live && date.request && !date.answer) {
-      turns.push(turn("theirs", theirs, el("p", { class: "typing", role: "img", "aria-label": `${theirs} is answering` }, [el("i"), el("i"), el("i")])));
-    } else if (live && !(date.answer && PageUi.live.phase === "answer")) {
-      // The label already says who, so "Your wingman is writing…" becomes "Writing…".
-      const doing = PageUi.stage.replace(/^Your wingman is ([a-z])/, (_, letter) => letter.toUpperCase());
-      turns.push(turn("mine", "Your wingman", el("p", { text: doing }), { role: "status" }));
-    }
-    return el("div", { class: "exchange", role: "group", "aria-label": "The date" }, turns);
+    return el("div", { class: "chatlog", role: "group", "aria-label": "The date" }, [
+      bubble("mine", Art.mine(), "Your wingman", el("p", { text: date.request }), fresh && !date.answer),
+      bubble("theirs", Art.buddy(profile), theirs, date.answer
+        ? el("p", { text: date.answer })
+        : el("p", { class: "typing", role: "img", "aria-label": `${theirs} is answering` }, [el("i"), el("i"), el("i")]), fresh && Boolean(date.answer)),
+    ]);
   }
 
   /** The verdict and the yes first, then the reasons. */
@@ -1130,11 +1124,11 @@ export class PageUi {
     const page = App.page;
     const report = date.report;
     const deal = page.checkDealbreakers(date.profile);
-    let dealText = "Clear";
+    let dealText = "None of them came up.";
     if (!page.state.dealbreakers.length) {
       dealText = "You haven't set any.";
     } else if (deal.status === "hit") {
-      dealText = `Not clear: ${deal.hits.join("; ")}.`;
+      dealText = `${deal.hits.join("; ")}.`;
     } else if (deal.status === "unknown") {
       dealText = `Can't tell. Their profile doesn't say: ${deal.unknown.join("; ")}.`;
     }
@@ -1145,12 +1139,16 @@ export class PageUi {
     // The two wingmen talked, but ours wrote no readable report. That is not a "pass".
     const partial = report.partial === true;
     const yes = !partial && report.verdict === "coffee";
+    const name = PageUi.firstName(profile);
     const about = [profile.name, profile.city].filter(Boolean).join(", ");
     return el("article", { class: `report ${partial ? "partial" : yes ? "yes" : "no"}`, id: "report" }, [
       el("header", {}, [
-        el("p", { class: "label", text: `Your wingman on ${about}${profile.fictional ? " · fictional" : ""}` }),
-        el("h2", { class: "verdict", text: partial ? "No verdict." : yes ? "Worth a coffee." : "I'd pass." }),
-        el("p", { class: "why", text: report.why }),
+        Art.group("duo", [Art.of(profile), Art.mine()]),
+        el("div", {}, [
+          el("p", { class: "label", text: `Your wingman on ${about}${profile.fictional ? " · made up" : ""}` }),
+          el("h2", { class: "verdict", text: partial ? "No verdict." : yes ? "Worth a coffee." : "I'd pass." }),
+          el("p", { class: "why", text: report.why }),
+        ]),
       ]),
       PageUi.yesPanel(profile),
       partial ? null : el("div", { class: "findings" }, [
@@ -1160,12 +1158,12 @@ export class PageUi {
           el("section", {}, [el("h3", { text: "What it can't know" }), el("p", { text: report.unknown || "Anything the two profiles don't say." })]),
         ]),
         el("section", { class: `deal ${page.state.dealbreakers.length ? deal.status : "none"}` }, [
-          el("h3", { text: "Your private dealbreakers" }),
+          el("h3", { text: "Your dealbreakers" }),
           el("p", { text: dealText }),
-          el("p", { class: "small", text: "Checked by code on this page. The AI never saw them." }),
+          el("p", { class: "small", text: "The AI didn't see these." }),
         ]),
       ]),
-      el("p", { class: "small", text: `Based only on the two public profiles. Both wingmen ran in your browser, and ${profile.name}'s wingman is their published instructions, not ${profile.name}. No score, no promises.` }),
+      el("p", { class: "small", text: `${name}'s wingman only knows what ${name} published. It isn't ${name}.` }),
     ]);
   }
 
@@ -1178,7 +1176,7 @@ export class PageUi {
       parts.push(el("p", { class: "mutual", text: `It's mutual. You and ${name} both want to meet.` }));
       parts.push(el("button", { type: "button", class: "primary", "data-keep": "to-plan", text: "Plan the first date", onclick: () => PageUi.show("plan", true) }));
     } else if (yes.you && WingmanPage.isDemo(profile)) {
-      parts.push(el("p", { text: `You said yes. ${name} is made up, so the demo answers for them.` }));
+      parts.push(el("p", { text: `You said yes. ${name} is made up, so the demo answers.` }));
       parts.push(el("button", { type: "button", class: "primary", "data-keep": "demo-yes", text: `See if ${name} says yes`, onclick: () => PageUi.sayYes(profile, "match") }));
     } else if (yes.you) {
       parts.push(el("p", { text: `You said yes. ${name} is told nothing unless they say yes too.` }));
@@ -1188,7 +1186,7 @@ export class PageUi {
         el("button", { type: "button", class: "primary", "data-keep": "yes", text: `Yes, I'd meet ${name}`, onclick: () => PageUi.sayYes(profile, "you") }),
         el("button", { type: "button", class: "quiet", text: "Not for me", onclick: () => PageUi.show("people", true) }),
       ]));
-      parts.push(el("p", { class: "small", text: `They never hear about a no, and hear about a yes only if they say yes too.${WingmanPage.isDemo(profile) ? "" : " Our server can see a one-sided yes to a real person."}` }));
+      parts.push(el("p", { class: "small", text: `${name} only hears about a yes, and only after saying yes too.${WingmanPage.isDemo(profile) ? "" : " Our server can see a one-sided yes to a real person."}` }));
     }
     parts.push(el("p", { class: "status", role: "status", text: PageUi.notice.yes || "" }));
     return el("div", { class: "yes-panel", id: "yes" }, parts);
@@ -1213,12 +1211,11 @@ export class PageUi {
       const outside = App.page.isOutside(profile);
       const card = el("div", { class: "panel permission", role: "group", "aria-label": "Permission to contact another site" }, [
         el("h3", { text: `Can I go and meet ${profile.name}'s wingman?` }),
-        el("p", { class: "host" }, [el("span", { text: outside ? "Hosted on another site" : "Hosted in the square" }), el("code", { text: host })]),
+        el("p", { class: "host" }, [el("span", { text: outside ? "On another website" : "In the square" }), el("code", { text: host })]),
         el("p", { text: outside
-          ? `Their profile is hosted on another site: ${host}. If you allow it, this page fetches the profile from there, runs the catfish check on it, and then their wingman answers your wingman's questions, all in your browser.`
-          : `Their profile is in the square at ${host}. If you allow it, this page loads their wingman from there and it answers your wingman's questions, all in your browser.` }),
-        el("p", { class: "small", text: "Your wingman's questions include a one-sentence introduction from your profile. Your dealbreakers are not sent anywhere." }),
-        el("p", { class: "small", text: PageUi.aiNote() }),
+          ? "I'll fetch their profile from there and check it for tricks. Then I'll introduce you in a sentence and ask a few questions."
+          : "I'll introduce you in a sentence and ask a few questions." }),
+        el("p", { class: "small", text: `${PageUi.aiNote()} Your dealbreakers stay in this browser.` }),
         el("div", { class: "row" }, [
           el("button", { type: "button", class: "primary", id: "permission-allow", text: "Allow this date", onclick: () => finish(true) }),
           el("button", { type: "button", class: "quiet", text: "Don't contact them", onclick: () => finish(false) }),
@@ -1244,8 +1241,8 @@ export class PageUi {
   /** Who reads the words of a date, for the AI in use now. */
   static aiNote() {
     return globalThis.__nsweb?.engine?.publisherFundedLLM === false
-      ? "Your profile, theirs, and the questions and answers go to the AI provider whose key you added."
-      : "Your profile, theirs, and the questions and answers go to Cloudflare Workers AI, the free AI this site pays for.";
+      ? "Both profiles and what the wingmen say go to the AI provider whose key you added."
+      : "Both profiles and what the wingmen say go to Cloudflare Workers AI, the free AI this site pays for.";
   }
 
   /** Show one step of a date, and keep it on screen for a moment before the next. */
@@ -1317,10 +1314,13 @@ export class PageUi {
     const page = App.page;
     const profile = page.selectedProfile();
     if (!profile || !page.yesState(profile).mutual) {
-      PageUi.mount("plan", [el("div", { class: "panel" }, [
-        el("h2", { text: "Nothing to plan yet" }),
-        el("p", { text: "When you and someone else both say yes, your wingman asks a café's agent for a table that suits you both." }),
-        el("button", { type: "button", class: "primary", text: "See people", onclick: () => PageUi.show("people", true) }),
+      PageUi.mount("plan", [el("div", { class: "stagebox invite" }, [
+        Art.cafe(),
+        el("div", {}, [
+          el("h2", { text: "Nothing to plan yet" }),
+          el("p", { text: "Once you and someone else both say yes, your wingman asks the café for a table." }),
+          el("button", { type: "button", class: "primary", text: "See people", onclick: () => PageUi.show("people", true) }),
+        ]),
       ])]);
       return;
     }
@@ -1328,7 +1328,7 @@ export class PageUi {
     const name = PageUi.firstName(profile);
     const shared = page.sharedWith(profile);
     const plan = page.planWith(profile);
-    const contact = el("div", { class: "contact" });
+    const contact = el("div", { class: "stagebox contact" });
     const parts = [];
 
     if (plan?.status === "booked") {
@@ -1336,7 +1336,10 @@ export class PageUi {
       return;
     }
     if (!plan) {
-      parts.push(el("p", { class: "said", text: `It's mutual. You and ${name} both want to meet.` }));
+      parts.push(el("div", { class: "stagebox pair" }, [
+        Art.group("couple", [PageUi.me(), Art.of(profile), Art.mine()]),
+        el("h2", { text: `You and ${name} both said yes` }),
+      ]));
     }
     if (!shared.you) {
       if (PageUi.sharing.key !== profile.url) {
@@ -1351,7 +1354,7 @@ export class PageUi {
         const working = PageUi.awaiting === "plan" && (PageUi.turn || PageUi.contact.phase === "wait");
         parts.push(el("div", { class: "panel" }, [
           el("h2", { text: "When suits you?" }),
-          el("p", { text: `You and ${name} are both free then.${demo ? ` ${name}'s times are preset, because they are made up.` : ""} Pick one and your wingman asks the café.` }),
+          el("p", { text: `You and ${name} are both free then. Pick one and your wingman asks the café.` }),
           el("div", { class: "times" }, times.map((time, index) => el("button", { type: "button", class: "quiet time", id: index === 0 ? "plan-date" : null, "data-keep": `plan-${time.slot}`, disabled: working || PageUi.turn, onclick: () => PageUi.askPlan(profile, time) }, [el("strong", { text: PageUi.day(time.date) }), el("span", { text: `${time.from} to ${time.to}` })]))),
         ]));
         parts.push(contact);
@@ -1399,9 +1402,9 @@ export class PageUi {
     const text = words(venue ? CAFE_AGENT : `${profile?.name || "the other person"}'s wingman`);
     return [
       Art.line([
-        { art: Art.you(App.page.state.me.fields.name), name: "You" },
+        { art: PageUi.me(), name: "You" },
         { art: Art.mine(), name: venue ? "Your planner" : "Your wingman" },
-        venue || !profile ? { art: Art.cafe(), name: "Café's agent" } : { art: Art.of(profile), name: `${PageUi.firstName(profile)}'s wingman` },
+        venue || !profile ? { art: Art.cafe(), name: "Café's agent" } : { art: Art.buddy(profile), name: `${PageUi.firstName(profile)}'s wingman` },
       ], links, text),
       el("p", { class: "said", text: text }),
     ];
@@ -1468,7 +1471,7 @@ export class PageUi {
     area.value = preset.area;
     return el("form", { class: "panel share-form", onsubmit: (event) => PageUi.share(event, profile, role) }, [
       el("h2", { text: "When could you go?" }),
-      el("p", { class: "small", text: "Only what you tick here is shared with the other person's wingman, and only for this plan. It is deleted when the date is booked or cancelled, or after about seven days for a real match. The planner's AI model sees the times you share in common, the lower budget and both areas." }),
+      el("p", { class: "small", text: `${PageUi.firstName(profile)} gets only what you tick here, and it's deleted once you've booked or cancelled. The AI sees the times you have in common, the lower budget and both areas.` }),
       el("fieldset", {}, [el("legend", { text: "When you're free" }), times]),
       el("div", { class: "pairs" }, [
         el("label", {}, [el("span", { text: "Budget per person (€)" }), budget]),
@@ -1555,18 +1558,18 @@ export class PageUi {
     const name = PageUi.firstName(profile);
     const booked = plan.status === "booked";
     const parts = [
-      el("div", { class: "ticket-people", "aria-hidden": "true" }, [Art.mine(), Art.of(profile), Art.cafe()]),
+      Art.group("couple", [PageUi.me(), Art.of(profile), Art.cafe()]),
       el("p", { class: "label", text: booked ? `Your first date with ${name} is booked` : `First date with ${name}` }),
       el("h2", { class: "when", text: PageUi.day(plan.date) }),
       el("dl", {}, [
         el("div", {}, [el("dt", { text: "Time" }), el("dd", { text: plan.time })]),
-        el("div", {}, [el("dt", { text: "Place" }), el("dd", { text: `${plan.venueName}, ${plan.area}` }), el("dd", { class: "small", text: "A public place, fictional for this demo." })]),
+        el("div", {}, [el("dt", { text: "Place" }), el("dd", { text: `${plan.venueName}, ${plan.area}` }), el("dd", { class: "small", text: "Made up for this demo" })]),
         el("div", {}, [el("dt", { text: "About" }), el("dd", { text: `€${plan.pricePerPerson} per person` })]),
       ]),
     ];
     if (booked) {
       parts.push(el("p", { class: "reference" }, [el("span", { text: "Booking reference" }), el("strong", { text: plan.reference })]));
-      parts.push(el("p", { class: "small", text: "The date preferences you both shared have been deleted." }));
+      parts.push(el("p", { class: "small", text: "The times, budgets and areas you both shared are deleted." }));
       if (profile.gone) {
         parts.push(el("p", { class: "gone", text: `${name} has deleted their profile since. That doesn't cancel the table.` }));
       }
@@ -1577,7 +1580,7 @@ export class PageUi {
       }
       if (demo || approved.match) {
         parts.push(el("button", { type: "button", class: "primary", id: "book-date", "data-keep": "book", disabled: PageUi.turn, text: "Book it", onclick: () => PageUi.book(profile) }));
-        const both = demo && !approved.you ? `Both people must approve. This button approves for you, and ${name} is made up, so the demo approves for them. ` : approved.you ? "" : "This approves the plan for you. ";
+        const both = demo && !approved.you ? `This approves the plan for you, and the demo approves for ${name}. ` : approved.you ? "" : "This approves the plan for you. ";
         parts.push(el("p", { class: "small", text: `${both}Nothing is booked until you confirm in the café's own window.` }));
       } else if (!approved.you) {
         parts.push(el("button", { type: "button", class: "primary", "data-keep": "approve", text: "Looks good to me", onclick: () => PageUi.approve(profile) }));
@@ -1589,7 +1592,7 @@ export class PageUi {
       el("button", { type: "button", class: "quiet", text: "Share with a friend", onclick: () => PageUi.shareWithFriend(profile) }),
       booked ? null : el("button", { type: "button", class: "linklike", text: "Cancel, no reason needed", onclick: () => PageUi.showResult(page.cancelPlan(profile.id)) }),
     ]));
-    parts.push(el("p", { class: "small", text: "Checked by code: a public venue in its opening hours, a time you both chose, within both budgets, and no surnames, phone numbers or home addresses exchanged. This does not verify who anyone is and does not make a date safe." }));
+    parts.push(el("p", { class: "small", text: "It's a public place, open then, and within both your budgets. We don't check who anyone is, so tell a friend where you'll be." }));
     return el("div", { class: `ticket${booked ? " booked" : ""}` }, parts);
   }
 

@@ -647,7 +647,7 @@ class AgentifiedSiteTest {
     assert.deepEqual(plan, receipt.result.plan);
     assert.deepEqual([plan.date, plan.time, plan.pricePerPerson, plan.status], ["2026-11-14", "15:00", 9, "proposed"]);
     const shown = JSON.stringify(after.page.plan);
-    for (const words of ["Saturday 14 November", "15:00", "Juniper Café, Old town", "€9 per person", "Both people must approve"]) {
+    for (const words of ["Saturday 14 November", "15:00", "Juniper Café, Old town", "€9 per person", "This approves the plan for you, and the demo approves for Maya."]) {
       assert.ok(shown.includes(words), `The page does not show "${words}".`);
     }
     await assert.rejects(dispatchToolCall(ctx, entry, {
@@ -1087,7 +1087,7 @@ class AgentifiedSiteTest {
     await new Promise(setImmediate);
     const byButton = await AgentifiedSiteTest.readState(registry);
     assert.deepEqual(byButton.record.yes, byAgent.record.yes);
-    assert.ok(JSON.stringify(byButton.page.date).includes("You said yes. Tomas is made up, so the demo answers for them."));
+    assert.ok(JSON.stringify(byButton.page.date).includes("You said yes. Tomas is made up, so the demo answers."));
   }
 
   /**

@@ -1,23 +1,29 @@
-// The marks. A made-up person is a drawn head and shoulders. Everyone else, and every agent,
-// is a circle with one letter: we don't know what a real person looks like, so the page never
-// invents a face for them. The line between two circles shows who is talking to whom, and it
-// moves only for a state the caller got from a real event.
+// The drawings. People are drawn, because nobody here has a photo, and every person's wingman
+// is a small talking bubble in that person's colour. Only the made-up people have a face. We
+// don't know what anyone else looks like, so the page shows their wingman instead.
 //
 // Every shape and colour below is a constant. A profile's id only picks from them, and no
 // word of a profile ever reaches the markup.
 
-/** Muted tints that sit on paper, all light enough for dark ink. */
-const TONES = ["#ead2cd", "#dcdfca", "#d3dbdf", "#ebdcbd", "#dfd2dd", "#cfdcd3", "#e6d0b9", "#d8d5e2", "#dbd3c6"];
-/** Chosen so that the demo people all get different colours. */
-const SPREAD = 1481;
-
 const INK = "#1c1714";
 
-/** Backdrops, a little deeper than the tints above, so a drawing stands off the paper. */
+/** Backdrops, deep enough that a drawing stands off the paper. */
 const BACK = { rose: "#e2c8c0", sage: "#ced5bc", slate: "#c6d1d6", sand: "#e7d7b5", mauve: "#d8c9d4", mint: "#c3d3c8", clay: "#e0c3aa", lilac: "#cecada", oat: "#dcd2c2" };
 /** Clothes. */
 const TOP = { wine: "#7a3a42", pine: "#3f5f50", plum: "#6a5368", rust: "#a4623f", navy: "#46586b", ochre: "#b38d4e", teal: "#4b6d6e", ink: "#3b3632", cream: "#f3ebdc", olive: "#777b54", rose: "#b27d76", stone: "#8f8577" };
 const BRASS = "#a5813f";
+
+/** The visitor's own wingman, in the accent colour, and its bow tie. */
+const MINE = "#7a1f2e";
+const BOW = "#dcb96f";
+/** Clothes too pale for a bubble, or too close to MINE, get another colour there. */
+const BUBBLE = { [TOP.cream]: BRASS, [TOP.wine]: "#a86a5c" };
+/** For the wingmen of everyone who isn't made up. */
+const OTHERS = [TOP.pine, TOP.navy, TOP.plum, TOP.rust, TOP.teal, TOP.olive];
+
+/** The looks a visitor can choose for themselves. */
+export const MY_LOOKS = ["riley", "sam", "ines", "arjun", "noor", "tomas", "lena", "kai", "maya", "marcus", "beatriz", "henrik"];
+const LOOK_KEY = "wingman.look";
 
 /** How each made-up person looks. grin is an open smile; without it the smile is a line. */
 const LOOKS = {
@@ -98,28 +104,31 @@ const EXTRA = {
 };
 const pick = (parts, look) => look.extra.filter((name) => Object.hasOwn(parts, name)).map((name) => parts[name](look)).join("");
 
-export class Art {
-  /** Make one circle. The letter is set as text, because a name is written by other people. */
-  static mono(letter, className, tone = "") {
-    const mark = document.createElement("span");
-    mark.className = className;
-    mark.setAttribute("aria-hidden", "true");
-    if (tone) {
-      mark.setAttribute("style", `--tone:${tone}`);
-    }
-    mark.textContent = letter;
-    return mark;
-  }
+/** Someone who hides who they are: a hat, dark glasses and no colours of their own. */
+const STRANGER = `<path d="M84 128h32v34H84z" fill="#9a9086"/><path d="M22 206c2-36 30-48 78-48s76 12 78 48z" fill="#6f655c"/><path d="M61 92c0-28 16-42 39-42s39 14 39 42c0 32-17 50-39 50S61 124 61 92z" fill="#b5aa9e"/><path d="M34 66q66-20 132 0-10 12-22 10-44-9-88 0-12 2-22-10z" fill="#3b3632"/><path d="M62 62c2-30 14-34 38-34s36 4 38 34q-38-9-76 0z" fill="#4c453f"/><rect x="68" y="84" width="28" height="19" rx="9" fill="${INK}"/><rect x="104" y="84" width="28" height="19" rx="9" fill="${INK}"/><path d="M94 90h12" stroke="${INK}" stroke-width="4"/><path d="M88 124q12-7 24 0" fill="none" stroke="#3b3632" stroke-width="4" stroke-linecap="round"/>`;
+/** A visitor who wrote their own name and hasn't picked a look yet: an outline, no face. */
+const BLANK = `<path d="M22 206c2-36 30-48 60-54 10 14 26 14 36 0 30 6 58 18 60 54z" fill="#b8ab9a"/><path d="M82 124h36v30c0 12-36 12-36 0z" fill="#c4b8a8"/><path d="M61 88c0-26 16-40 39-40s39 14 39 40c0 34-17 52-39 52S61 122 61 88z" fill="#d0c5b6"/>`;
 
-  /** The first letter in a text, upper-cased, or "" when it has none. */
-  static initial(text) {
-    return (String(text ?? "").match(/\p{L}/u)?.[0] ?? "").toUpperCase();
+export class Art {
+  /** Put one constant drawing in a box. */
+  static box(className, inner, viewBox, style = "") {
+    const node = document.createElement("span");
+    node.className = `art ${className}`;
+    node.setAttribute("aria-hidden", "true");
+    if (style) {
+      node.setAttribute("style", style);
+    }
+    // Safe as markup: every part of every drawing is a constant above.
+    node.innerHTML = `<svg viewBox="${viewBox}" focusable="false">${inner}</svg>`;
+    return node;
   }
 
   /** The look of a made-up person, or null. */
   static look(id) {
     return Object.hasOwn(LOOKS, id) ? LOOKS[id] : null;
   }
+
+  // ------------------------------------------------------------ people
 
   /** Head and shoulders, from constants only. The class names are what styles.css moves or hides. */
   static bust(look) {
@@ -144,77 +153,145 @@ export class Art {
     return `<path d="M89 119q11 8 22 0" fill="none" stroke="${covered ? "#f0d9c8" : "#7d3436"}" stroke-width="3.2" stroke-linecap="round"/>`;
   }
 
-  /** One drawn person in a circle. It has the class of the letter circle, so it takes its size. */
+  /** One drawn person in a circle. The id only picks a look. */
   static person(id) {
-    const look = LOOKS[id];
-    const node = document.createElement("span");
-    node.className = "mono person-art";
-    node.setAttribute("aria-hidden", "true");
     // Everyone blinks and moves at their own moment.
-    node.setAttribute("style", `--tone:${look.back};--lag:-${((Object.keys(LOOKS).indexOf(id) * 1.7) % 9).toFixed(1)}s`);
-    // Safe as markup: the id only picked a look, and every part of the drawing is a constant above.
-    node.innerHTML = `<svg viewBox="14 10 172 172" focusable="false">${Art.bust(look)}</svg>`;
-    return node;
+    const lag = ((Object.keys(LOOKS).indexOf(id) * 1.7) % 9).toFixed(1);
+    return Art.box("person-art", Art.bust(LOOKS[id]), "14 10 172 172", `--back:${LOOKS[id].back};--lag:-${lag}s`);
   }
 
-  /** The visitor's wingman. */
-  static mine() {
-    return Art.mono("W", "mono mine");
+  /** One profile: a drawn person, their wingman when we don't know what they look like, or a stranger when our own check flagged them. */
+  static of(profile) {
+    if (profile.flagged) {
+      return Art.stranger();
+    }
+    return profile.fictional === true && Art.look(profile.id) ? Art.person(profile.id) : Art.buddy(profile);
+  }
+
+  static stranger() {
+    return Art.box("person-art", STRANGER, "14 10 172 172", "--back:#d6ccbe");
   }
 
   /**
-   * The visitor: the drawing of Riley, the made-up person they play in the demo, or the letter
-   * of the name they wrote themselves.
+   * The look the visitor is drawn with: the one they picked. Until they pick one that is
+   * Riley, the made-up person they play in the demo, or "" once they wrote their own name.
    *
-   * :param name: The name in their own profile, if they wrote one.
+   * :param name: The name in their profile, if they have one.
    */
-  static you(name = "") {
+  static lookFor(name) {
     const own = String(name ?? "").trim();
-    return own && own !== "Riley" ? Art.mono(Art.initial(own) || "Y", "mono you") : Art.person("riley");
+    return Art.myLook() || (own && own !== "Riley" ? "" : "riley");
   }
 
-  /** The same circle under the name js/ui.js uses for a person's place on the line. */
-  static disc(profile) {
-    return Art.of(profile);
+  /** The visitor in that look, or an outline without a face. */
+  static you(name = "") {
+    const look = Art.lookFor(name);
+    return look ? Art.person(look) : Art.box("person-art", BLANK, "14 10 172 172", `--back:${BACK.oat}`);
   }
 
-  /** The agent of Juniper Café. */
-  static cafe() {
-    return Art.mono("J", "mono cafe");
-  }
-
-  /** One profile: a drawing for a made-up person, a letter for anyone else, or a warning mark when our own check flagged it. */
-  static of(profile) {
-    if (profile.flagged) {
-      return Art.mono("!", "mono flagged");
+  /** The look the visitor picked, or "". */
+  static myLook() {
+    let saved = Art.picked;
+    try {
+      saved = globalThis.localStorage?.getItem(LOOK_KEY) || saved;
+    } catch {
+      // Storage is blocked. The look then lasts until the page is closed.
     }
-    if (profile.fictional === true && Art.look(profile.id)) {
-      return Art.person(profile.id);
+    return MY_LOOKS.includes(saved) ? saved : "";
+  }
+
+  /** Keep the look the visitor picked in this browser, or forget it with "". */
+  static setMyLook(look) {
+    Art.picked = look;
+    try {
+      globalThis.localStorage[look ? "setItem" : "removeItem"](LOOK_KEY, look);
+    } catch {
+      // Art.picked still has it.
+    }
+  }
+
+  static picked = "";
+
+  // ------------------------------------------------------------ wingmen
+
+  /** A wingman: a talking bubble with a face. more is drawn on top of it. */
+  static bubble(colour, more = "") {
+    return Art.box("buddy", `<g class="hop"><path d="M20 58c0-26 20-42 46-42s46 16 46 42-20 42-46 42c-7 0-13-1-19-3-8 7-18 10-27 9 5-6 8-12 8-19-5-8-8-17-8-29z" fill="${colour}"/>`
+      + `<g class="eyes" fill="#fffdf9"><ellipse cx="51" cy="54" rx="7.5" ry="9.5"/><ellipse cx="81" cy="54" rx="7.5" ry="9.5"/></g><g class="eyes" fill="${INK}"><circle cx="53" cy="55" r="4.2"/><circle cx="83" cy="55" r="4.2"/></g>`
+      + `<path class="mouth" d="M55 71q11 11 22 0z" fill="#fffdf9"/>${more}</g>`, "10 6 112 112");
+  }
+
+  /** The visitor's own wingman wears a bow tie. */
+  static mine() {
+    return Art.bubble(MINE, `<path d="M66 93 47 83v20zM66 93l19-10v20z" fill="${BOW}"/><circle cx="66" cy="93" r="5" fill="${BRASS}"/>`);
+  }
+
+  /** The wingman of someone else, in the colour of their clothes. */
+  static buddy(profile) {
+    if (profile.flagged) {
+      return Art.bubble("#6f655c");
+    }
+    const look = profile.fictional === true ? Art.look(profile.id) : null;
+    if (look) {
+      return Art.bubble(BUBBLE[look.top] || look.top);
     }
     let sum = 0;
     for (const letter of String(profile.id)) {
-      sum = (sum * SPREAD + letter.charCodeAt(0)) % 9973;
+      sum = (sum * 65 + letter.charCodeAt(0)) % 9973;
     }
-    return Art.mono(Art.initial(profile.name) || Art.initial(profile.id) || "?", "mono", TONES[sum % TONES.length]);
+    return Art.bubble(OTHERS[sum % OTHERS.length]);
+  }
+
+  /** The café's agent, with a cup. */
+  static cafe() {
+    return Art.bubble("#2f5d46", `<path d="M84 78h24v13c0 7-5 11-12 11s-12-4-12-11z" fill="${TOP.cream}"/><path d="M108 82h3a5 5 0 0 1 0 10h-3" fill="none" stroke="${TOP.cream}" stroke-width="3.5"/>`);
+  }
+
+  // ------------------------------------------------------------ pictures of several
+
+  /** A few drawings side by side, for looking at only. */
+  static group(className, drawings) {
+    const node = document.createElement("div");
+    node.className = className;
+    node.setAttribute("aria-hidden", "true");
+    node.append(...drawings);
+    return node;
   }
 
   /**
-   * The line between two circles, with the dot that moves on it.
+   * The date: two people, and the two wingmen between them. styles.css moves the wingmen by
+   * the data-phase on it, which js/ui.js sets from the date's real steps.
    *
-   * :param state: "off", "wait", "out", "back", "done" or "stop".
+   * :param you: The drawing of the visitor.
+   * :param them: The other person's profile.
+   * :param name: Their first name. It is set as text.
    */
-  static wire(state) {
-    const wire = document.createElement("div");
-    wire.className = "wire";
-    wire.dataset.state = state;
-    wire.append(document.createElement("i"));
-    return wire;
+  static scene(you, them, name) {
+    const scene = document.createElement("div");
+    scene.className = "scene";
+    scene.setAttribute("role", "img");
+    const side = (className, art, text) => {
+      const box = document.createElement("div");
+      box.className = `side ${className}`;
+      const label = document.createElement("span");
+      label.textContent = text;
+      box.append(art, label);
+      return box;
+    };
+    const helper = (className, art) => {
+      const box = document.createElement("div");
+      box.className = `helper ${className}`;
+      box.append(art);
+      return box;
+    };
+    scene.append(side("left", you, "You"), side("right", Art.of(them), name), helper("ours", Art.mine()), helper("theirs", Art.buddy(them)));
+    return scene;
   }
 
   /**
-   * Draw a line with the circles on it.
+   * Draw who is talking to whom, as a row with a line between each two.
    *
-   * :param nodes: [{art, name, role}], from left to right.
+   * :param nodes: [{art, name}], from left to right.
    * :param links: One state per gap: "off", "wait", "out", "back", "done" or "stop".
    * :param label: What the line shows, for screen readers.
    */
@@ -232,7 +309,11 @@ export class Art {
       spot.append(node.art, name);
       line.append(spot);
       if (index < links.length) {
-        line.append(Art.wire(links[index]));
+        const wire = document.createElement("div");
+        wire.className = "wire";
+        wire.dataset.state = links[index];
+        wire.append(document.createElement("i"));
+        line.append(wire);
       }
     });
     return line;

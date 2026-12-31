@@ -16,7 +16,7 @@ export const DEMO_PROFILES = [
     name: "Tomas", city: "Lisbon",
     about: "Quiet at first, then won't stop talking about films. Builds furniture at weekends and is learning to surf with more enthusiasm than balance.",
     cares: "Making things by hand, his two nieces, and never being late.",
-    looking: "A calm, honest partner who likes slow mornings and has their own things going on.",
+    looking: "A calm, straightforward partner who likes slow mornings and has their own things going on.",
     facts: { smoking: "no", kids: "open", pets: "none", moving: "staying", drinks: "social" },
   },
   {
@@ -39,7 +39,7 @@ export const DEMO_PROFILES = [
     id: "lena",
     name: "Lena", city: "Lisbon",
     about: "Thoughtful and dry-humoured. Paints, climbs indoors, and has strong feelings about bread.",
-    cares: "Time outdoors, honesty even when it's awkward, and her old rescue dog.",
+    cares: "Time outdoors, telling the truth even when it's awkward, and her old rescue dog.",
     looking: "Someone gentle and reliable who is fine with silence and with dog hair.",
     facts: { smoking: "no", kids: "open", pets: "dog", moving: "staying", drinks: "social" },
   },
@@ -80,7 +80,7 @@ export const DEMO_PROFILES = [
     name: "Marcus", city: "Lisbon",
     about: "Unhurried and a good listener. Plays double bass in a trio nobody has heard of and knows every late kitchen in the city.",
     cares: "Music played by people in the same room, his grandmother's recipes, and keeping his word.",
-    looking: "Someone with their own passions who enjoys a long evening and an honest conversation.",
+    looking: "Someone with their own passions who enjoys a long evening and a real conversation.",
     facts: { smoking: "no", kids: "open", pets: "none", moving: "open", drinks: "social" },
   },
   {
@@ -128,7 +128,7 @@ export const DEMO_PROFILES = [
     name: "Mateo", city: "Braga",
     about: "Energetic and steady when it counts. Climbs, volunteers with the mountain rescue team, and makes the same excellent soup every Monday.",
     cares: "Being useful, early mornings in the hills, and his very lazy greyhound.",
-    looking: "An outdoorsy, honest person who wants children and doesn't mind muddy boots in the hall.",
+    looking: "An outdoorsy, down-to-earth person who wants children and doesn't mind muddy boots in the hall.",
     facts: { smoking: "no", kids: "wants", pets: "dog", moving: "staying", drinks: "no" },
   },
   {

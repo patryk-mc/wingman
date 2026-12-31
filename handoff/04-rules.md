@@ -35,7 +35,7 @@ Each of these is true in the code and covered by tests. Keep them true.
 5. **A report appears only if the date really happened.**
 6. **Only a profile's owner can change it, delete it or say yes from it.** A one-sided yes is never revealed to the other person.
 7. **The page loads nothing from other servers.** No CDN scripts, web fonts or remote images. This is our own rule: a visitor's browser should contact only the addresses the page names.
-8. **Honest wording.** No "safe", "verified", "perfect match" or scores. Fictional people and the café are labelled fictional. The text about what the server stores must match what `workers/square` actually stores.
+8. **Plain, true wording.** No "safe", "verified", "perfect match" or scores. Fictional people and the café are labelled fictional. The text about what the server stores must match what `workers/square` actually stores.
 
 `site/tests/hostile.test.mjs` holds the tests that attack these. If a change breaks one, the change is wrong, not the test.
 

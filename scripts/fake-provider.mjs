@@ -71,8 +71,8 @@ const SLOPPY_REPORTS = {
 /** The scripted shortlist, best first. Each reason uses the person's own demo profile. */
 const PICKS = [
   { profileId: "maya", reason: "She cooks for friends and shows up for people, and she wants something that lasts." },
-  { profileId: "lena", reason: "She paints, climbs and values honesty, and is looking for someone gentle and reliable." },
-  { profileId: "tomas", reason: "He builds furniture and loves films, and is after a calm, honest partner." },
+  { profileId: "lena", reason: "She paints, climbs and values the truth, and is looking for someone gentle and reliable." },
+  { profileId: "tomas", reason: "He builds furniture and loves films, and is after a calm, straightforward partner." },
 ];
 
 /** What the wingman asks for when a field of the visitor's profile is missing. */

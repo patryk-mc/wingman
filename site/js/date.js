@@ -80,7 +80,7 @@ export class DateNight {
       REPORT_FORMAT,
       "Example, about two other people:",
       REPORT_EXAMPLE,
-      `Write about your person and ${profile.name}, never about the example. Use only your person's profile and the other wingman's answers. Be honest: PASS is a fine verdict. No score, no percentage, no markdown.`,
+      `Write about your person and ${profile.name}, never about the example. Use only your person's profile and the other wingman's answers. Be frank: PASS is a fine verdict. No score, no percentage, no markdown.`,
     ];
   }
 

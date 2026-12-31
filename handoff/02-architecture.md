@@ -72,7 +72,7 @@ All of this is in `site/js/date.js`.
 | `wingman.hocon` | The two agents' instructions. Source of `wingman.network.json` |
 | `agent-manifest.json` | What the site publishes about itself: networks, AI route, allowed partners, actions |
 | `js/app.js` | The page object `WingmanPage`: all state and rules, no DOM. Saved in `localStorage` under `wingman.v1` |
-| `js/drawer.js`, `js/art.js` | The panel on a phone; the drawn faces of the fictional people, the letter circles for everyone else and every agent, and the line between them |
+| `js/drawer.js`, `js/art.js` | The panel on a phone; the drawn faces of the fictional people, the speech-bubble wingmen in each person's colour, the picture of a date, and the line to the café. Only fictional people get a face |
 | `js/activity.js` | "Behind the scenes": the runtime's real events in plain words. Never shows another agent's words, because it hears them before the catfish check |
 | `js/ui.js` | Draws the page from that state. Profile text is always set as text, never as HTML |
 | `js/date.js` | One date: permission, catfish check, the call, proof, the report |
