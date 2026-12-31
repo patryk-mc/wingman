@@ -12,10 +12,11 @@
         "open-profiles"
       ],
       "sample_queries": [
+        "Find me someone.",
+        "Go on a date with Maya.",
+        "Here's me: I'm Riley from Lisbon. I'm curious and easy to talk to. I'm looking for someone kind and funny.",
+        "What should I do next?",
         "Who is in the square right now?",
-        "Tell me about Maya's profile.",
-        "Where do things stand with the people my wingman has met?",
-        "Plan a first date with the person I matched with.",
         "What is my compatibility score with Tomas?"
       ]
     }
@@ -77,6 +78,9 @@
       "list_profiles",
       "read_profile",
       "get_match_state",
+      "shortlist_people",
+      "propose_date",
+      "draft_profile",
       "propose_plan",
       "record_booking",
       "send_yes"

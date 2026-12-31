@@ -18,7 +18,7 @@ There are four agents in play:
 
 | Agent | Defined in | Can do |
 |---|---|---|
-| `wingman` | `site/wingman.hocon` | Read the profile list, a profile and the match state. Call the selected profile (the `date` link slot). Hand work to `planner` |
+| `wingman` | `site/wingman.hocon` | Read the profile list, a profile and the match state. Put up to three picks on the page with a reason each, open the permission card for a date, fill in the visitor's own profile from the chat. Call the selected profile (the `date` link slot). Hand work to `planner` |
 | `planner` | `site/wingman.hocon` | Read the match state, propose a plan, record a booking, send a yes. Call the café's agent |
 | A profile's wingman | The profile's own network file, built from `site/js/profile-template.js` | Answer questions from the public profile. No tools |
 | `juniper_host` | `cafe/juniper_cafe.hocon` | Give café facts, list free tables, book a table |
@@ -35,6 +35,13 @@ There are four agents in play:
 6. The wingman writes five fixed lines. The page shows a report only if the profile's agent was really called and really answered.
 
 All of this is in `site/js/date.js`.
+
+## How the wingman leads
+
+1. The visitor asks for someone. `wingman` calls `list_profiles`, which includes the visitor's own public profile and a short, scanned line about each person.
+2. It calls `shortlist_people`. Page code refuses unknown or flagged people and any reason that fails the catfish check, then shows the picks. The visitor's dealbreakers are compared by page code on each card. The AI is not told the result.
+3. "Go on a date with Maya" in the chat calls `propose_date`, which only opens the page's own permission card. The date then runs in `js/date.js` as below.
+4. In the demo, a made-up match answers by itself after the visitor does: their yes on a button press, their free times and approval automatically. The page says so each time.
 
 ## How planning connects two sites
 
@@ -58,12 +65,15 @@ All of this is in `site/js/date.js`.
 
 | File | What it holds |
 |---|---|
-| `index.html`, `styles.css`, `assistant.css` | The page and its styles |
+| `index.html`, `styles.css`, `assistant.css`, `activity.css` | The page and its styles: the wingman's panel on the left (a sheet on a phone), one part of the page at a time on the right |
+| `fonts/` | Bricolage Grotesque and Figtree, served from our own site, with their open font licences |
 | `site.js` | Starts the runtime, the greeting, the "say yes" dialog words |
-| `site-actions.js` | The six actions agents can call: `list_profiles`, `read_profile`, `get_match_state` (read), `propose_plan`, `record_booking` (write), `send_yes` (can't be undone, always asks) |
+| `site-actions.js` | The nine actions agents can call: `list_profiles`, `read_profile`, `get_match_state` (read), `shortlist_people`, `propose_date`, `draft_profile`, `propose_plan`, `record_booking` (write, on this page only), `send_yes` (can't be undone, always asks) |
 | `wingman.hocon` | The two agents' instructions. Source of `wingman.network.json` |
 | `agent-manifest.json` | What the site publishes about itself: networks, AI route, allowed partners, actions |
 | `js/app.js` | The page object `WingmanPage`: all state and rules, no DOM. Saved in `localStorage` under `wingman.v1` |
+| `js/drawer.js`, `js/art.js` | The panel on a phone; the birds and the wire |
+| `js/activity.js` | "Behind the scenes": the runtime's real events in plain words. Never shows another agent's words, because it hears them before the catfish check |
 | `js/ui.js` | Draws the page from that state. Profile text is always set as text, never as HTML |
 | `js/date.js` | One date: permission, catfish check, the call, proof, the report |
 | `js/catfish.js` | The catfish check: patterns for manipulation, and structure rules for profile files |

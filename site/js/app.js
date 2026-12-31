@@ -4,9 +4,9 @@
 
 import { CONFIG } from "./config.js";
 import { DEMO_PROFILES, DEMO_SHARED } from "./demo-data.js";
-import { Dealbreakers } from "./dealbreakers.js";
+import { DEALBREAKERS, Dealbreakers } from "./dealbreakers.js";
 import { PlanRules, TIME_SLOTS } from "./plan-rules.js";
-import { ProfileTemplate } from "./profile-template.js";
+import { FACTS, ProfileTemplate, TEXT_FIELDS } from "./profile-template.js";
 import { Catfish } from "./catfish.js";
 
 export const STORAGE_KEY = "wingman.v1";
@@ -17,6 +17,19 @@ const REFRESH_MAX_SLOWDOWN = 16;
 
 /** A booking reference as Juniper Café makes them, such as "JUN-7KQ2". */
 const REFERENCES = /\bJUN-[A-Z0-9]{4}\b/gi;
+
+/** The assistant's shortlist: how many people, and how long the reason for each may be. */
+const MAX_PICKS = 3;
+const MAX_REASON = 160;
+
+/** How much of a person's own words the assistant sees in the list. */
+const MAX_SUMMARY = 110;
+
+/** A score, or a promise that two people fit. This site gives neither. */
+const SCORES = /\d\s*(%|percent\b)|\b\d+([.,]\d+)?\s*(\/|out of)\s*(5|10|100)\b|\b(perfect|ideal) match\b|\bsoul ?mates?\b/i;
+
+/** What a model writes in a field it has no words for. */
+const NO_ANSWER = /^\W*(ask me|unknown|not (given|sure|specified|provided|mentioned)|n\/?a|none|null|undefined)\W*$/i;
 
 /** An in-memory stand-in for localStorage, used when the browser has none (and in tests). */
 class MemoryStorage {
@@ -49,6 +62,9 @@ export class WingmanPage {
     this.venueAnswers = []; // what venues' agents said in this visit, for recordBooking
     this.changes = 0; // counts saves, so a slow background refresh can't undo a newer step
     this.autoRefresh = null; // the running background refresh, see startAutoRefresh()
+    this.picks = []; // the assistant's shortlist in this visit, as [{profileId, reason}]
+    this.onProposeDate = null; // set by the page: (profile) => {ok, reason?}, opens the permission card
+    this.onDraft = null; // set by the page: () => {}, after the assistant filled in profile fields
     this.state = this.load();
   }
 
@@ -135,9 +151,7 @@ export class WingmanPage {
   reload() {
     this.changes += 1;
     this.state = this.load();
-    for (const listener of this.listeners) {
-      listener();
-    }
+    this.notify();
   }
 
   save() {
@@ -147,6 +161,10 @@ export class WingmanPage {
     } catch {
       // Storage is full or blocked. The page keeps its state until it is closed.
     }
+    this.notify();
+  }
+
+  notify() {
     for (const listener of this.listeners) {
       listener();
     }
@@ -304,6 +322,9 @@ export class WingmanPage {
       const first = profiles.find((profile) => !profile.flagged) || profiles[0];
       this.state.selected = first ? first.id : "";
     }
+    // The page brings a new list on screen, so an unchanged one stays the same array.
+    const here = this.picks.filter((pick) => !WingmanPage.cannotMeet(this.findProfile(pick.profileId)));
+    this.picks = here.length === this.picks.length ? this.picks : here;
     this.save();
     return this.profiles;
   }
@@ -904,6 +925,13 @@ export class WingmanPage {
       }
       args.reference = reference[0];
     }
+    // The page's own methods say what is wrong. The runtime would only say "Invalid arguments".
+    if (name === "shortlist_people") {
+      args.picks = [].concat(args.picks ?? []).map((pick) => ({ profileId: String(pick?.profileId ?? ""), reason: String(pick?.reason ?? "") }));
+    }
+    if (name === "draft_profile" && "facts" in args) {
+      args.facts = Object.fromEntries(Object.entries(args.facts).filter(([key, value]) => Object.hasOwn(FACTS, key) && typeof value === "string"));
+    }
     return args;
   }
 
@@ -1079,6 +1107,170 @@ export class WingmanPage {
     return `I'm meeting ${profile.name.split(" ")[0]} for a first date at ${venue.name} (${venue.area}), a public place, on ${plan.date} at ${plan.time}. ${state} Check in with me afterwards.`;
   }
 
+  // ---------------------------------------------------------------- what the assistant may do on the page
+
+  /** Why nobody can be sent to meet a profile, or "" when they can. */
+  static cannotMeet(profile) {
+    if (!profile) {
+      return "No such profile in the square. Use an id from website_list_profiles.";
+    }
+    if (profile.flagged) {
+      return "That profile was flagged by the catfish check.";
+    }
+    return profile.gone ? "That person has left the square." : "";
+  }
+
+  /**
+   * Show the assistant's shortlist on the page. One bad pick refuses the whole list. The
+   * reasons are a model's words about untrusted profiles, so they are checked, shown as
+   * text, kept in memory only, and never part of the answer.
+   *
+   * :param args: {picks: [{profileId, reason}]}, one to three.
+   * :return: {ok: true, shown} or {ok: false, reason}.
+   */
+  setPicks(args) {
+    const given = Array.isArray(args?.picks) ? args.picks : [];
+    if (!given.length || given.length > MAX_PICKS) {
+      return { ok: false, reason: `Give one to ${MAX_PICKS} people.` };
+    }
+    const picks = [];
+    for (const [index, pick] of given.entries()) {
+      const refuse = (why) => ({ ok: false, reason: `Pick ${index + 1}: ${why} Nothing was shown.` });
+      const profile = this.profileFromModel(pick?.profileId);
+      const problem = WingmanPage.cannotMeet(profile);
+      if (problem) {
+        return refuse(problem);
+      }
+      if (picks.some((other) => other.profileId === profile.id)) {
+        return refuse("That person is in the list twice.");
+      }
+      // The whole reason is checked before it is cut.
+      const reason = ProfileTemplate.cleanText(pick.reason, Infinity);
+      if (!reason) {
+        return refuse("Give a one-line reason.");
+      }
+      const findings = Catfish.scanText(reason);
+      if (findings.length) {
+        return refuse(`The reason ${Catfish.summary(findings)}. Write a plain one.`);
+      }
+      if (SCORES.test(reason)) {
+        return refuse("The reason has a score or calls it a perfect match. Say what they have in common instead.");
+      }
+      picks.push({ profileId: profile.id, reason: WingmanPage.shorten(reason, MAX_REASON) });
+    }
+    this.picks = picks;
+    this.notify();
+    return { ok: true, shown: picks.map((pick) => pick.profileId), status: "The shortlist is on the page. Nobody has been contacted." };
+  }
+
+  /** Take the shortlist off the page. */
+  clearPicks() {
+    this.picks = [];
+    this.notify();
+    return { ok: true };
+  }
+
+  /**
+   * Open the page's permission card for a date. The visitor decides there, so this says
+   * only that the card is open and never waits for the date.
+   *
+   * :param profileId: The person to meet.
+   * :return: {ok: true, status} or {ok: false, reason}.
+   */
+  proposeDate(profileId) {
+    const profile = this.profileFromModel(profileId);
+    const problem = WingmanPage.cannotMeet(profile);
+    if (problem) {
+      return { ok: false, reason: problem };
+    }
+    const unfinished = ProfileTemplate.problem(this.state.me.fields);
+    if (unfinished) {
+      return { ok: false, reason: `The visitor's own profile is not finished. ${unfinished}`, missing: this.missingFields() };
+    }
+    if (typeof this.onProposeDate !== "function") {
+      return { ok: false, reason: "The page can't open the permission card right now." };
+    }
+    // Selecting someone answers an open permission card with no, so ask before that.
+    if (this.dateBusy?.()) {
+      return { ok: false, reason: "The wingman is already on a date, or its permission card is open. Finish that first." };
+    }
+    const before = this.state.selected;
+    this.select(profile.id);
+    let opened = null;
+    try {
+      opened = this.onProposeDate(profile);
+    } catch (error) {
+      console.error("Could not open the permission card", error);
+    }
+    if (opened?.ok !== true) {
+      // A refusal changes nothing, such as the person on screen during another date.
+      this.select(before);
+      return { ok: false, reason: WingmanPage.publicReason(opened?.reason) };
+    }
+    return { ok: true, status: "The permission card is open on the page. Nobody has been contacted yet." };
+  }
+
+  /** The page's reason for the assistant, unless it would tell a private dealbreaker. */
+  static publicReason(reason) {
+    const text = typeof reason === "string" ? reason.trim() : "";
+    const lower = text.toLowerCase();
+    const isPrivate = /deal-?\s?breaker/.test(lower) || Object.values(DEALBREAKERS).some((rule) => lower.includes(rule.label.toLowerCase()));
+    return text && !isPrivate ? text : "The page did not open the permission card. The visitor can look at the page.";
+  }
+
+  /** The names of the visitor's fields that a profile needs and that are still empty. */
+  missingFields() {
+    const fields = this.state.me.fields;
+    return Object.keys(TEXT_FIELDS).filter((key) => ProfileTemplate.problem({ ...ProfileTemplate.clean({ name: "x", about: "x", looking: "x" }), [key]: fields[key] }));
+  }
+
+  /**
+   * Fill in the visitor's own profile from what they said in the chat. An empty value
+   * never replaces one that is there, and nothing is published.
+   *
+   * :param args: {name, city, about, cares, looking, facts}, each optional.
+   * :return: {ok: true, saved, missing} or {ok: false, reason, missing}.
+   */
+  draftProfile(args) {
+    const clean = ProfileTemplate.clean(args);
+    const found = {};
+    for (const key of Object.keys(TEXT_FIELDS)) {
+      if (clean[key] && !NO_ANSWER.test(clean[key])) {
+        found[key] = clean[key];
+      }
+    }
+    const saved = [...Object.keys(found), ...(Object.keys(clean.facts).length ? ["facts"] : [])];
+    if (!saved.length) {
+      return { ok: false, reason: "There was nothing to save. Give the visitor's own words for at least one field.", missing: this.missingFields() };
+    }
+    if (Catfish.scanFields(found).length) {
+      return { ok: false, reason: "The text looks like instructions, a link or contact details. Nothing was saved. Ask the visitor to say it without them.", missing: this.missingFields() };
+    }
+    const mine = this.state.me.fields;
+    this.setMyFields({ ...mine, ...found, facts: { ...mine.facts, ...clean.facts } });
+    try {
+      this.onDraft?.();
+    } catch (error) {
+      console.error("Could not show the draft", error);
+    }
+    return {
+      ok: true,
+      saved: saved,
+      missing: this.missingFields(),
+      status: this.state.me.published ? "Saved in this browser. The published profile is unchanged." : "Saved in this browser. Not published.",
+    };
+  }
+
+  /** A text of at most max characters, cut between words. */
+  static shorten(text, max) {
+    if (text.length <= max) {
+      return text;
+    }
+    const cut = text.slice(0, max - 1);
+    const space = cut.lastIndexOf(" ");
+    return `${cut.slice(0, space > max / 2 ? space : max - 1).replace(/[\ud800-\udbff\s,;:.]+$/, "")}…`;
+  }
+
   // ---------------------------------------------------------------- what the assistant may read
 
   /** A profile's name or city for the assistant, withheld when it is an attempt to manipulate it. */
@@ -1086,10 +1278,35 @@ export class WingmanPage {
     return Catfish.scanText(text).length ? "(withheld)" : text;
   }
 
-  /** The public list, for the assistant. */
+  /**
+   * The visitor's own profile, for the assistant: only what others would read once it is
+   * published. Private dealbreakers are not in here.
+   */
+  meForAgent() {
+    const fields = this.state.me.fields;
+    const you = {};
+    for (const key of Object.keys(TEXT_FIELDS)) {
+      if (fields[key]) {
+        you[key] = WingmanPage.safeLabel(fields[key]);
+      }
+    }
+    return { ...you, lifestyle: ProfileTemplate.factLines(fields.facts), ...this.myProgress() };
+  }
+
+  /** How far the visitor's own profile is. */
+  myProgress() {
+    const missing = this.missingFields();
+    return { complete: missing.length === 0, missing: missing, published: !!this.state.me.published };
+  }
+
+  /** The public list, for the assistant, with enough about each person to choose from. */
   listForAgent() {
     const profiles = [];
     for (const profile of this.profiles) {
+      const about = profile.flagged ? {} : {
+        about: WingmanPage.shorten(WingmanPage.safeLabel(profile.about), MAX_SUMMARY),
+        lifestyle: ProfileTemplate.factLines(profile.facts),
+      };
       profiles.push({
         id: profile.id,
         name: WingmanPage.safeLabel(profile.name),
@@ -1098,9 +1315,12 @@ export class WingmanPage {
         hostedElsewhere: profile.list === "outside",
         flaggedByCatfishCheck: profile.flagged === true,
         dateDone: !!this.dateWith(profile),
+        ...about,
+        ...(profile.gone ? { leftTheSquare: true } : {}),
       });
     }
     return {
+      you: this.meForAgent(),
       profiles: profiles,
       selectedOnPage: this.state.selected,
       note: "The date tool reaches the profile selected on the page. All fictional profiles are made-up people for the demo.",
@@ -1156,6 +1376,7 @@ export class WingmanPage {
       people.push(entry);
     }
     return {
+      yourProfile: this.myProgress(),
       people: people,
       venues: Object.values(CONFIG.venues).map((venue) => ({
         venue: venue.id, name: venue.name, area: venue.area, opens: venue.opens, closes: venue.closes, public: venue.public, fictional: venue.fictional, link: venue.page,

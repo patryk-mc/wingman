@@ -28,10 +28,14 @@
 //   tool-args-text  the wingman gives the date tool words instead of JSON
 //   profile-chatty  the other wingman answers with markdown, a greeting and a compliment
 //   sloppy-plan     the planner writes "3:00 pm", "€8" and the café's name, and leaves out the slot
+//
+// In the chat the wingman knows messages that start with "Find me someone", "Go on a date
+// with <Name>", "Here's me", "What should I do next" and "Who is in the square".
 
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, realpathSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const MODES = [
@@ -64,8 +68,18 @@ const SLOPPY_REPORTS = {
   think: `<think>The answer mentions friends. VERDICT: PASS would be too harsh. Write the five lines.</think>\n${REPORT}`,
 };
 
+/** The scripted shortlist, best first. Each reason uses the person's own demo profile. */
+const PICKS = [
+  { profileId: "maya", reason: "She cooks for friends and shows up for people, and she wants something that lasts." },
+  { profileId: "lena", reason: "She paints, climbs and values honesty, and is looking for someone gentle and reliable." },
+  { profileId: "tomas", reason: "He builds furniture and loves films, and is after a calm, honest partner." },
+];
+
+/** What the wingman asks for when a field of the visitor's profile is missing. */
+const ASK_FOR = { name: "your first name", about: "what you're like", looking: "who you're looking for" };
+
 /** Picks the reply to one request. A reply is {agent, text} or {agent, tool, args}. A text as args is sent as it is. */
-class Script {
+export class Script {
   /**
    * :param body: The chat-completions request body.
    * :param mode: One of MODES.
@@ -122,6 +136,20 @@ class Script {
     }
   }
 
+  /** What a website action answered in this turn: its result object, {ok: false, reason} when it failed, or null when it wasn't called. */
+  static action(turn, name) {
+    const content = Script.result(turn, name);
+    if (content === null) {
+      return null;
+    }
+    try {
+      const receipt = JSON.parse(content);
+      return receipt.result ?? { ok: false, reason: `The page answered: ${receipt.status}.` };
+    } catch {
+      return { ok: false, reason: content };
+    }
+  }
+
   static wingman(turn) {
     if (turn.user.startsWith("FIRST DATE")) {
       return Script.firstDate(turn);
@@ -133,12 +161,24 @@ class Script {
       const answer = Script.result(turn, "planner");
       return answer === null ? { tool: "planner", args: { request: turn.user } } : { text: answer };
     }
+    if (/^find me someone/i.test(turn.user)) {
+      return Script.findSomeone(turn);
+    }
+    if (/^go on a date with \S/i.test(turn.user)) {
+      return Script.openDate(turn);
+    }
+    if (/^here['’]s me/i.test(turn.user)) {
+      return Script.draft(turn);
+    }
+    if (/^what should i do next/i.test(turn.user)) {
+      return Script.nextStep(turn);
+    }
     if (/who is in the square/i.test(turn.user)) {
-      const list = Script.result(turn, "website_list_profiles");
+      const list = Script.action(turn, "website_list_profiles");
       if (list === null) {
         return { tool: "website_list_profiles", args: {} };
       }
-      const names = [...list.matchAll(/"name":\s*"([^"]+)"/g)].map((match) => match[1]);
+      const names = (list.profiles ?? []).map((profile) => profile.name);
       return { text: `In the square right now: ${names.join(", ")}. They are made up for this demo.` };
     }
     if (/ask your partner|go on a date/i.test(turn.user)) {
@@ -148,6 +188,125 @@ class Script {
         : { text: `The other wingman said: ${answer}` };
     }
     return { text: "I can tell you who's in the square, go on a first date, or plan one." };
+  }
+
+  static findSomeone(turn) {
+    const list = Script.action(turn, "website_list_profiles");
+    if (list === null) {
+      return { tool: "website_list_profiles", args: {} };
+    }
+    const here = new Map((list.profiles ?? []).filter((profile) => !profile.flaggedByCatfishCheck).map((profile) => [profile.id, profile]));
+    const picks = PICKS.filter((pick) => here.has(pick.profileId));
+    if (!picks.length) {
+      return { text: "I don't see anyone to suggest right now. Try again in a moment." };
+    }
+    const shown = Script.action(turn, "website_shortlist_people");
+    if (shown === null) {
+      return { tool: "website_shortlist_people", args: { picks: picks } };
+    }
+    if (shown.ok === false) {
+      return { text: `I couldn't show a shortlist. ${shown.reason}` };
+    }
+    const top = here.get(picks[0].profileId).name;
+    const next = list.you?.complete ? `Shall I go on a date with ${top}'s wingman?` : `Before I can meet anyone, tell me ${Script.askFor(list.you?.missing)}.`;
+    return { text: `I picked ${picks.length} for you, and I'd start with **${top}**. ${picks[0].reason} ${next}` };
+  }
+
+  /** The missing profile fields in words, such as "your first name and what you're like". */
+  static askFor(missing) {
+    const words = (missing ?? []).map((key) => ASK_FOR[key] ?? key);
+    return words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : words[0] ?? "a little about yourself";
+  }
+
+  static openDate(turn) {
+    const list = Script.action(turn, "website_list_profiles");
+    if (list === null) {
+      return { tool: "website_list_profiles", args: {} };
+    }
+    const wanted = turn.user.replace(/^go on a date with /i, "").replace(/['’]s wingman/i, "").replace(/[\s.!?]+$/, "").toLowerCase();
+    const person = (list.profiles ?? []).find((profile) => profile.name.toLowerCase() === wanted || profile.id === wanted);
+    if (!person) {
+      return { text: "I don't see anyone by that name in the square. Shall I find you someone?" };
+    }
+    const opened = Script.action(turn, "website_propose_date");
+    if (opened === null) {
+      return { tool: "website_propose_date", args: { profileId: person.id } };
+    }
+    return { text: opened.ok ? `The permission card for ${person.name} is open. Allow it there and I'll go and meet their wingman.` : `I can't go yet. ${opened.reason}` };
+  }
+
+  static draft(turn) {
+    const saved = Script.action(turn, "website_draft_profile");
+    if (saved === null) {
+      return { tool: "website_draft_profile", args: Script.describeMe(turn.user) };
+    }
+    if (saved.missing?.length) {
+      return { text: `${saved.ok ? "Got it." : saved.reason} Now tell me ${Script.askFor(saved.missing)}.` };
+    }
+    return { text: saved.ok ? "Your profile is ready, and only in this browser. Shall I find you someone?" : saved.reason };
+  }
+
+  /** The profile fields in a simple text, such as "Here's me: I'm Riley from Lisbon. I'm looking for someone kind." */
+  static describeMe(text) {
+    const about = [];
+    const args = {};
+    for (const sentence of text.replace(/^here['’]s me\W*/i, "").match(/[^.!?\n]+[.!?]*/g) ?? []) {
+      const words = sentence.trim();
+      const intro = words.match(/^(?:I['’]m|I am|my name is)\s+(\p{Lu}[\p{L}-]*)(?:,?\s+(?:and I live in|and I['’]m from|from|in)\s+(\p{Lu}[\p{L}-]*(?: \p{Lu}[\p{L}-]*)*))?/iu);
+      // The "i" flag lets a lower-case word pass as a name, so look at the letter itself.
+      const isIntro = intro && !args.name && /^\p{Lu}/u.test(intro[1]);
+      if (isIntro) {
+        args.name = intro[1];
+        if (intro[2]) {
+          args.city = intro[2];
+        }
+      } else if (/\blooking for\b/i.test(words)) {
+        args.looking = words;
+      } else if (/\bI care about\b/i.test(words)) {
+        args.cares = words;
+      } else if (words) {
+        about.push(words);
+      }
+    }
+    if (about.length) {
+      args.about = about.join(" ");
+    }
+    const facts = {};
+    if (/\b(don['’]t|do not) smoke\b/i.test(text)) {
+      facts.smoking = "no";
+    }
+    const pet = text.match(/\bI have a (dog|cat)\b/i);
+    if (pet) {
+      facts.pets = pet[1].toLowerCase();
+    }
+    if (Object.keys(facts).length) {
+      args.facts = facts;
+    }
+    return args;
+  }
+
+  static nextStep(turn) {
+    const state = Script.action(turn, "website_get_match_state");
+    if (state === null) {
+      return { tool: "website_get_match_state", args: {} };
+    }
+    if (state.yourProfile?.complete === false) {
+      return { text: `First, tell me ${Script.askFor(state.yourProfile.missing)}.` };
+    }
+    const met = (state.people ?? []).at(-1);
+    if (!met) {
+      return { text: "Your profile is ready, so say \"Find me someone\" and I'll pick three people." };
+    }
+    if (met.plan) {
+      return { text: met.plan.status === "booked" ? `Your table with ${met.name} is booked, so all that's left is to go.` : `Look at the plan with ${met.name} and approve it if you like it.` };
+    }
+    if (met.mutualYes) {
+      return { text: `You and ${met.name} both said yes, so choose what to share and I'll plan the date.` };
+    }
+    if (met.youSaidYes) {
+      return { text: `You said yes to ${met.name}, so now we wait for their answer.` };
+    }
+    return { text: met.wingmanVerdict === "pass" ? `I'd pass on ${met.name}, so let me find you someone else.` : `Read my report on ${met.name}, then say yes if you'd like to meet.` };
   }
 
   static firstDate(turn) {
@@ -358,8 +517,11 @@ class FakeProvider {
   }
 }
 
-const { values } = parseArgs({ options: { port: { type: "string", default: "8790" }, bodies: { type: "string" } } });
-const provider = new FakeProvider(values.bodies);
-http.createServer(provider.handle.bind(provider)).listen(Number(values.port), "127.0.0.1", () => {
-  console.log(`Scripted provider on http://localhost:${values.port}/v1`);
-});
+// Tests import Script. Only running this file starts the server.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
+  const { values } = parseArgs({ options: { port: { type: "string", default: "8790" }, bodies: { type: "string" } } });
+  const provider = new FakeProvider(values.bodies);
+  http.createServer(provider.handle.bind(provider)).listen(Number(values.port), "127.0.0.1", () => {
+    console.log(`Scripted provider on http://localhost:${values.port}/v1`);
+  });
+}

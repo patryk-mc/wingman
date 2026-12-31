@@ -1,5 +1,6 @@
 // Mounts the assistant inside the page, then draws the page. Load it with:
 //   <script type="module" src="site.js"></script>
+import { Activity } from "./js/activity.js";
 import { App } from "./js/app.js";
 import { CONFIG } from "./js/config.js";
 import { DateNight, RELAY_NOTE_MODEL } from "./js/date.js";
@@ -17,7 +18,7 @@ export class AssistantMount {
   /**
    * The first chat message: what the assistant can do here.
    */
-  static GREETING = "I'm your wingman. I can tell you who's in the square, go on a first date with another person's wingman, and plan a first date at a café once you both say yes. The demo people in the square are made up.";
+  static GREETING = "Hi, I'm your wingman. Tell me to find you someone and I'll look around the square, meet their wingmen and come back with an honest verdict. The demo people here are made up.";
 
   /**
    * The confirmation dialog's words for each irreversible action.
@@ -52,7 +53,9 @@ export class AssistantMount {
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
       DateNight.protectChat(booted.engine);
+      Activity.attach(booted.trace, "chat");
       AssistantMount.follow(booted.trace);
+      PageUi.watchTurn();
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey
         ? "Assistant needs your AI provider key. Add it in AI model settings below."
