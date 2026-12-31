@@ -7,7 +7,7 @@ Last updated 31 December 2026.
 | Check | Result |
 |---|---|
 | Organisers' Stage 1 checker, main site and café, run locally with a scripted model | PASS for both |
-| Main site and café tests | 261 pass, 0 fail, 1 left open on purpose |
+| Main site and café tests | 264 pass, 0 fail, 1 left open on purpose |
 | Square tests | 30 pass |
 | AI relay tests | 26 pass |
 | Whole demo flow in a real browser, through to a booked table | Works |
@@ -21,7 +21,7 @@ Last updated 31 December 2026.
 |---|---|
 | A real AI model | Never run. Every test used the scripted stand-in. The relay is set up for Gemini (`gemini-3.5-flash-lite`), but no key has been used yet |
 | Deployment | Nothing is live. Needs Patryk's Cloudflare login |
-| Visual redesign | In progress on Patryk's machine, not yet in the repo. Until it lands, avoid restyling `site/index.html`, `site/styles.css`, `site/assistant.css`, `site/js/ui.js`, `site/site.js` and the café's page and styles, or the two sets of changes will clash |
+| Visual redesign | Done and in the repo. Screenshots were checked in headless Chrome only: no Safari, Firefox or real phone yet |
 | Devpost rules | Known only from summaries. Someone should read `/rules` and `/updates` in a browser |
 | Real testers | None yet |
 | A profile hosted outside our sites | The kit and a fictional example exist in `kit/profile/`. Nothing is published yet |
