@@ -3,8 +3,10 @@
 // With a real person, messages go to the square and nowhere else: no file that talks to an
 // AI ever reads them, and neither does the wingman's view of the page. They are kept in
 // memory only, and fetched again from the square.
-// With a made-up person there is nobody to write to, so their wingman answers. That talk
-// stays in this browser.
+// The visitor can also ask the other person's wingman, which is an AI. With a made-up person
+// there is nobody to write to, so their wingman always answers. That talk stays in this
+// browser. The two threads with a real person are kept apart: "wingman" below is true for
+// the one with their wingman, and a message without it can only go to the person.
 
 import { CHAT, ChatRules } from "./chat-rules.js";
 
@@ -30,7 +32,7 @@ export class Messages {
   reset() {
     this.fetched = new Map(); // what the square holds, by the person's address
     this.upTo = new Map(); // the newest message fetched, by the person's address
-    this.outbox = new Map(); // messages not sent yet, as [{key, text, at, failed}]
+    this.outbox = new Map(); // messages not sent yet, as [{key, text, at, failed, wingman}], by the person's address
     this.due = new Map(); // when to look again, by the person's address
   }
 
@@ -46,18 +48,24 @@ export class Messages {
     return this.page.profiles.filter((profile) => this.canWrite(profile));
   }
 
-  /** The messages with one person, oldest first, as [{id, mine, text, at}]. */
-  with(profile) {
-    return (profile.list === "demo" ? this.page.state.chats[profile.url] : this.fetched.get(profile.url)) ?? [];
+  /** True when an AI answers in this thread, not a person. */
+  static isAi(profile, wingman) {
+    return profile.list === "demo" || wingman === true;
   }
 
-  /** What the visitor wrote that has not arrived. */
-  unsent(profile) {
-    return this.outbox.get(profile.url) ?? [];
+  /** The messages with one person, or with their wingman, oldest first, as [{id, mine, text, at}]. */
+  with(profile, wingman = false) {
+    return (Messages.isAi(profile, wingman) ? this.page.state.chats[profile.url] : this.fetched.get(profile.url)) ?? [];
+  }
+
+  /** What the visitor wrote in that thread that has not arrived. */
+  unsent(profile, wingman = false) {
+    return (this.outbox.get(profile.url) ?? []).filter((message) => message.wingman === Messages.isAi(profile, wingman));
   }
 
   // ---------------------------------------------------------------- read and unread
 
+  /** True when the person wrote something new. An answer of a real person's wingman doesn't count. */
   hasNew(profile) {
     const seen = this.page.state.read[profile.url] ?? 0;
     return this.with(profile).some((message) => !message.mine && message.id > seen);
@@ -74,45 +82,46 @@ export class Messages {
   // ---------------------------------------------------------------- writing
 
   /**
-   * Send a message, or answer for a made-up person.
+   * Send a message to a person, or ask their wingman.
    *
    * :param profile: Who it is for.
    * :param value: What the visitor typed.
+   * :param wingman: True to ask their wingman. A made-up person's always answers.
    * :return: {ok: true} or {ok: false, reason}. A message that did not arrive stays in unsent().
    */
-  async send(profile, value) {
+  async send(profile, value, wingman = false) {
     const text = ChatRules.clean(value);
     const problem = this.canWrite(profile) ? ChatRules.problem(text) : "You can only write to each other after you both said yes.";
     if (problem) {
       return { ok: false, reason: problem };
     }
     // The square knows a message by its key, so sending it again can't add it twice.
-    const message = { key: globalThis.crypto.randomUUID(), text: text, at: this.page.now().getTime(), failed: "" };
-    this.outbox.set(profile.url, [...this.unsent(profile), message]);
+    const message = { key: globalThis.crypto.randomUUID(), text: text, at: this.page.now().getTime(), failed: "", wingman: Messages.isAi(profile, wingman) };
+    this.outbox.set(profile.url, [...(this.outbox.get(profile.url) ?? []), message]);
     return this.deliver(profile, message);
   }
 
   /** Try a message that failed once more. */
   async retry(profile, key) {
-    const message = this.unsent(profile).find((one) => one.key === key && one.failed);
+    const message = this.outbox.get(profile.url)?.find((one) => one.key === key && one.failed);
     return message ? this.deliver(profile, message) : { ok: false, reason: "That message is not waiting." };
   }
 
   /** Take back a message that was never sent. */
   drop(profile, key) {
-    this.outbox.set(profile.url, this.unsent(profile).filter((message) => message.key !== key));
+    this.outbox.set(profile.url, (this.outbox.get(profile.url) ?? []).filter((message) => message.key !== key));
     this.page.notify();
   }
 
   async deliver(profile, message) {
     message.failed = "";
     this.page.notify();
-    const result = await (profile.list === "demo" ? this.askWingman(profile, message) : this.post(profile, message));
+    const result = await (message.wingman ? this.askWingman(profile, message) : this.post(profile, message));
     if (this.hasEnded(profile)) {
       return result;
     }
     if (result.ok) {
-      this.outbox.set(profile.url, this.unsent(profile).filter((one) => one !== message));
+      this.outbox.set(profile.url, (this.outbox.get(profile.url) ?? []).filter((one) => one !== message));
       this.page.save();
     } else {
       message.failed = result.reason;
@@ -130,12 +139,13 @@ export class Messages {
   }
 
   async askWingman(profile, message) {
-    const earlier = this.with(profile);
+    const earlier = this.with(profile, true);
     const result = await this.answerFor(profile, earlier.slice(-4), message.text);
     if (result.ok && this.canWrite(profile)) {
-      const next = (this.with(profile).at(-1)?.id ?? 0) + 1;
+      const before = this.with(profile, true);
+      const next = (before.at(-1)?.id ?? 0) + 1;
       this.page.state.chats[profile.url] = [
-        ...this.with(profile),
+        ...before,
         { id: next, mine: true, text: message.text, at: message.at },
         { id: next + 1, mine: false, text: result.answer, at: this.page.now().getTime() },
       ].slice(-CHAT.kept);

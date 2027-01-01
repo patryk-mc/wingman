@@ -120,7 +120,7 @@ export class WingmanPage {
       yes: {},
       shared: {},
       plans: {},
-      chats: {}, // with made-up people only, as {url: [{id, mine, text, at}]}
+      chats: {}, // with other people's wingmen only, as {url: [{id, mine, text, at}]}
       read: {}, // the last message seen, by profile url
       ended: [], // the profile urls of matches that are over
     };
@@ -348,6 +348,9 @@ export class WingmanPage {
     // The square deleted every yes, preference and plan of this profile with it. A booked
     // table still stands at the venue, so its details stay in this browser.
     for (const [url, date] of Object.entries(this.state.dates)) {
+      if (date.profile.list === "live") {
+        delete this.state.chats[url];
+      }
       if (date.profile.list === "live" && this.state.plans[url]?.status !== "booked") {
         delete this.state.yes[url];
         delete this.state.shared[url];

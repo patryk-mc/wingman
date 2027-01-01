@@ -52,8 +52,8 @@ The guard and the order are in `site/js/date.js`. The rounds, prompts and limits
 It opens only after both said yes. `site/js/messages.js` holds the messages, `site/js/chat-ui.js` draws them, and `site/js/chat-rules.js` has the limits, which the square uses too: 500 characters a message, the last 200 messages of a pair, 20 messages a minute from one person.
 
 - **Two real people:** the messages go through the square, with the same owner token as everything else. The square checks the mutual yes on every request. The page asks for new ones every 4 seconds while the chat is open, every 15 seconds for other matches, and once a minute while the tab is hidden. They are kept in the page's memory only, never in `localStorage`. No file that talks to an AI reads them.
-- **Someone made up:** their wingman answers, through the same guard as a date (`DateNight.message`). One permission card covers 20 messages in that visit, with at most 50 model calls and 60,000 estimated tokens. This chat is kept in `localStorage` and never sent to the square.
-- **The end:** "Unmatch", "Block and delete", or deleting a profile removes the messages for both. The other person only sees that the match has ended. Cancelling a plan keeps the match and the messages.
+- **Someone's wingman:** the switch in the chat opens it for a real person, as a second thread of its own. Someone made up has only this thread, shown under both names. It answers through the same guard as a date (`DateNight.message`). One permission card covers 20 messages in that visit, with at most 50 model calls and 60,000 estimated tokens. This chat is kept in `localStorage` and never sent to the square.
+- **The end:** "Unmatch", "Block and delete", or deleting a profile removes the messages for both, and the visitor's own chat with that person's wingman from their browser. The other person only sees that the match has ended. Cancelling a plan keeps the match and the messages.
 
 ## How the wingman leads
 
@@ -103,9 +103,9 @@ It opens only after both said yes. `site/js/messages.js` holds the messages, `si
 | `js/ai-choice.js` | The first popup, the remembered choice, and whether the chat is on the page |
 | `js/activity.js` | "Behind the scenes": the runtime's real events in plain words. Never shows another agent's words, because it hears them before the catfish check |
 | `js/ui.js` | Draws the page from that state. Profile text is always set as text, never as HTML |
-| `js/date.js` | One date: permission, catfish check, the calls, proof, the report. Also passes messages to a made-up person's wingman |
+| `js/date.js` | One date: permission, catfish check, the calls, proof, the report. Also passes on what the visitor asks another person's wingman in the chat |
 | `js/date-script.js` | The five rounds, every message our wingman's model gets on a date, and the limits |
-| `js/messages.js`, `js/chat-ui.js`, `js/chat-rules.js` | Two people writing to each other: the messages, the drawing, the limits |
+| `js/messages.js`, `js/chat-ui.js`, `js/chat-rules.js` | Two people writing to each other, and the visitor asking the other's wingman: the messages, the drawing, the limits |
 | `js/el.js` | Makes an element, with text as text |
 | `js/catfish.js` | The catfish check: patterns for manipulation, and structure rules for profile files |
 | `js/dealbreakers.js` | The fixed dealbreaker list and the check against published facts |

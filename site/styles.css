@@ -386,7 +386,12 @@ button.match-chip[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .letter { display: grid; place-items: center; border-radius: 50%; background: var(--back); color: #fff; font-family: var(--display); font-weight: 700; line-height: 1; }
 
 .chat { justify-items: stretch; gap: 12px; }
-.chat > p { max-width: none; text-wrap: pretty; }
+.chat-thread { display: grid; gap: 12px; min-width: 0; }
+.chat-thread > p { max-width: none; text-wrap: pretty; }
+.chat-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-width: 440px; padding: 4px; border-radius: 27px; box-shadow: inset 0 0 0 1.5px var(--field); }
+button[role="tab"] { min-width: 0; padding: 8px 12px; background: transparent; color: var(--ink); overflow-wrap: anywhere; }
+button[role="tab"]:hover { background: #1c171414; }
+button[role="tab"][aria-selected="true"] { background: var(--ink); color: #fff; }
 .assistant-review p + p { margin-top: 10px; }
 .chat header { display: flex; align-items: center; gap: 14px; }
 .chat header .art { width: 58px; height: 58px; font-size: 1.7rem; }

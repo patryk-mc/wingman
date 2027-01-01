@@ -1,7 +1,9 @@
 // Draws the messages between two people who both said yes, under the plan. js/messages.js
-// holds them and knows the rules. The chat is built once for a person and then only added to,
-// so that typing and the keyboard's place survive a new message. Everything anyone wrote is
-// set as text, never as HTML.
+// holds them and knows the rules. A switch on top chooses between the person and their
+// wingman. With a real person those are two threads. A made-up person can't write, so both
+// show the one thread with their wingman. The chat is built once for a person and then only
+// added to, so that typing and the keyboard's place survive a new message. Everything anyone
+// wrote is set as text, never as HTML.
 
 import { Activity } from "./activity.js";
 import { AiChoice } from "./ai-choice.js";
@@ -11,13 +13,15 @@ import { CHAT, ChatRules } from "./chat-rules.js";
 import { DateNight } from "./date.js";
 import { CHAT_LIMITS } from "./date-script.js";
 import { el } from "./el.js";
+import { Messages } from "./messages.js";
 import { PageUi } from "./ui.js";
 
 /** From how many characters left on the page says how many. */
 const FEW_LEFT = 80;
 
 export class ChatUi {
-  static view = null; // the chat on screen: {url, node, log, nodes, input, send, status, ask}
+  static view = null; // the chat on screen: {url, node, line, tabs, threads, shown}. tabs and threads are {person, wingman}
+  static tab = "person"; // whom the visitor writes to: "person" or "wingman"
   static inView = !globalThis.IntersectionObserver; // true while the chat is in the window
   static permission = null; // the open permission card: {finish}
 
@@ -50,7 +54,8 @@ export class ChatUi {
   /** A message counts as read once its chat was in the window. */
   static markSeen() {
     const profile = ChatUi.person();
-    if (profile && PageUi.current === "plan" && ChatUi.inView && !document.hidden) {
+    const shown = profile?.list === "demo" || ChatUi.tab === "person";
+    if (profile && shown && PageUi.current === "plan" && ChatUi.inView && !document.hidden) {
       App.page.messages.markRead(profile);
     }
   }
@@ -72,12 +77,19 @@ export class ChatUi {
     return el("button", { type: "button", class: className, "data-keep": "to-chat", text: text, onclick: () => ChatUi.open(profile) });
   }
 
-  /** Show someone's chat and put the keyboard in it. */
-  static open(profile) {
+  /** Show someone's chat, or the one with their wingman, and put the keyboard in it. */
+  static open(profile, wingman = false) {
     App.page.select(profile.id);
     PageUi.show("plan");
+    ChatUi.pick(wingman ? "wingman" : "person");
     ChatUi.view?.node.scrollIntoView({ block: "start", behavior: "instant" });
-    ChatUi.view?.input.focus({ preventScroll: true });
+    ChatUi.view?.threads[ChatUi.tab].input.focus({ preventScroll: true });
+  }
+
+  /** Switch between the person and their wingman. */
+  static pick(tab) {
+    ChatUi.tab = tab;
+    PageUi.render();
   }
 
   // ------------------------------------------------------------ drawing
@@ -90,13 +102,17 @@ export class ChatUi {
     if (ChatUi.view && ChatUi.view.url !== profile?.url) {
       ChatUi.permission?.finish(false);
       ChatUi.view = null;
+      ChatUi.tab = "person";
     }
     if (profile) {
       if (!ChatUi.view) {
         ChatUi.view = ChatUi.build(profile);
         PageUi.mount("message-room", [ChatUi.view.node]);
       }
-      ChatUi.update(profile);
+      ChatUi.showTab(profile);
+      for (const thread of new Set(Object.values(ChatUi.view.threads))) {
+        ChatUi.update(profile, thread);
+      }
       return;
     }
     const selected = page.selectedProfile();
@@ -130,9 +146,82 @@ export class ChatUi {
   static build(profile) {
     const demo = profile.list === "demo";
     const name = PageUi.firstName(profile);
+    const person = ChatUi.buildThread(profile, false);
+    const threads = { person: person, wingman: demo ? person : ChatUi.buildThread(profile, true) };
+    const tabs = Object.fromEntries(Object.entries({ person: name, wingman: `${name}'s wingman` }).map(([tab, label]) => [tab, el("button", {
+      type: "button",
+      role: "tab",
+      id: `chat-tab-${tab}`,
+      "aria-controls": demo ? "chat-person" : `chat-${tab}`,
+      onclick: () => ChatUi.pick(tab),
+      onkeydown: (event) => {
+        const next = { ArrowLeft: "person", Home: "person", ArrowRight: "wingman", End: "wingman" }[event.key];
+        if (next) {
+          event.preventDefault();
+          ChatUi.pick(next);
+          tabs[next].focus();
+        }
+      },
+    }, [label])]));
+    const line = demo ? el("p", { class: "made-up" }) : null;
+    const [mine, theirs] = Art.tints(profile);
+    const node = el("section", { class: "panel chat", "aria-labelledby": "chat-heading", style: `--mine:${mine};--theirs:${theirs}` }, [
+      el("header", {}, [ChatUi.picture(profile), el("div", {}, [el("h2", { id: "chat-heading", text: name }), line])]),
+      el("div", { class: "chat-tabs", role: "tablist", "aria-label": "Who you write to" }, Object.values(tabs)),
+      ...new Set(Object.values(threads).map((thread) => thread.panel)),
+      demo ? null : el("div", { class: "row chat-end" }, [
+        el("button", { type: "button", class: "linklike", text: `Unmatch ${name}`, onclick: () => ChatUi.askEnd(profile, false) }),
+        el("button", { type: "button", class: "linklike", text: "Block and delete", onclick: () => ChatUi.askEnd(profile, true) }),
+      ]),
+    ]);
+    return { url: profile.url, node: node, line: line, tabs: tabs, threads: threads, shown: "" };
+  }
+
+  /** Bring the switch up to date, and show the thread it stands on. */
+  static showTab(profile) {
+    const { view, tab } = ChatUi;
+    const demo = profile.list === "demo";
+    const name = PageUi.firstName(profile);
+    const news = !demo && tab === "wingman" && App.page.messages.hasNew(profile);
+    if (view.shown === tab && view.news === news) {
+      return;
+    }
+    view.tabs.person.replaceChildren(...[name, news ? el("i", { class: "dot" }) : null].filter(Boolean));
+    view.tabs.person.setAttribute("aria-label", `${name}${news ? ", new message" : ""}`);
+    view.news = news;
+    if (view.shown === tab) {
+      return;
+    }
+    view.shown = tab;
+    for (const [key, button] of Object.entries(view.tabs)) {
+      button.setAttribute("aria-selected", String(key === tab));
+      button.setAttribute("tabindex", key === tab ? "0" : "-1");
+      view.threads[key].panel.hidden = view.threads[key] !== view.threads[tab];
+    }
+    const { panel, log, label, empty } = view.threads[tab];
+    panel.setAttribute("aria-labelledby", `chat-tab-${tab}`);
+    const who = tab === "wingman" ? `${name}'s wingman` : name;
+    label.textContent = `Message ${who}`;
+    empty.textContent = tab === "wingman" && !demo ? `Nothing here yet. Ask ${who} something about ${name}.` : `Nothing here yet. Say hello to ${who}.`;
+    if (demo) {
+      view.line.textContent = tab === "person" ? `${name} is made up, so their wingman answers for them.` : `This is the same chat as under ${name}, who is made up.`;
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
+  /**
+   * One thread: what to know first, the messages, and where to write.
+   *
+   * :param wingman: True for the thread with a real person's wingman.
+   */
+  static buildThread(profile, wingman) {
+    const ai = Messages.isAi(profile, wingman);
+    const name = PageUi.firstName(profile);
+    const field = wingman ? "wingman-text" : "message-text";
+    const thread = { wingman: wingman, ai: ai, nodes: new Map() };
     const status = el("p", { class: "status", role: "status" });
     const input = el("textarea", {
-      id: "message-text",
+      id: field,
       rows: "2",
       maxlength: String(CHAT.maxText),
       enterkeyhint: "send",
@@ -143,54 +232,45 @@ export class ChatUi {
       onkeydown: (event) => {
         if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
           event.preventDefault();
-          ChatUi.send(profile);
+          ChatUi.send(profile, thread);
         }
       },
     });
     const send = el("button", { type: "submit", text: "Send" });
-    const log = el("div", { class: "messages-log", role: "log", tabindex: "0", "aria-label": `Messages with ${demo ? `${name}'s wingman` : name}` });
+    const log = el("div", { class: "messages-log", role: "log", tabindex: "0", "aria-label": `Messages with ${ai ? `${name}'s wingman` : name}` });
     const ask = el("div", { class: "chat-permission" });
-    const empty = el("p", { class: "chat-empty", text: `Nothing here yet. Say hello to ${demo ? `${name}'s wingman` : name}.` });
-    const [mine, theirs] = Art.tints(profile);
-    const node = el("section", { class: "panel chat", "aria-labelledby": "chat-heading", style: `--mine:${mine};--theirs:${theirs}` }, [
-      el("header", {}, [
-        ChatUi.picture(profile),
-        el("div", {}, [
-          el("h2", { id: "chat-heading", text: demo ? `${name}'s wingman` : name }),
-          demo ? el("p", { class: "made-up", text: `${name} is made up. Their wingman answers for them.` }) : null,
-        ]),
-      ]),
-      el("p", { class: "small", text: demo
-        ? "This chat is kept in this browser only. What you write goes to the AI that runs their wingman."
+    const empty = el("p", { class: "chat-empty" });
+    const label = el("label", { for: field });
+    const panel = el("div", { class: "chat-thread", role: "tabpanel", id: wingman ? "chat-wingman" : "chat-person" }, [
+      wingman ? el("p", { class: "small", text: `Their wingman is an AI. It answers from ${name}'s public profile, and ${name} isn't told.` }) : null,
+      el("p", { class: "small", text: ai
+        ? "This chat is kept in this browser only. What you write here goes to the AI that runs their wingman."
         : "Messages are stored on our server until one of you deletes them, and our server can read them. No AI gets them." }),
-      demo ? null : el("p", { class: "small", text: "Stick to first names. Don't share your address or send money, and meet in a public place." }),
+      ai ? null : el("p", { class: "small", text: "Stick to first names. Don't share your address or send money, and meet in a public place." }),
       empty,
       log,
       ask,
-      el("form", { novalidate: true, onsubmit: (event) => { event.preventDefault(); ChatUi.send(profile); } }, [
-        el("label", { for: "message-text", text: `Message ${demo ? `${name}'s wingman` : name}` }),
+      el("form", { novalidate: true, onsubmit: (event) => { event.preventDefault(); ChatUi.send(profile, thread); } }, [
+        label,
         input,
         send,
       ]),
       status,
-      demo ? null : el("div", { class: "row chat-end" }, [
-        el("button", { type: "button", class: "linklike", text: `Unmatch ${name}`, onclick: () => ChatUi.askEnd(profile, false) }),
-        el("button", { type: "button", class: "linklike", text: "Block and delete", onclick: () => ChatUi.askEnd(profile, true) }),
-      ]),
     ]);
-    return { url: profile.url, node: node, log: log, nodes: new Map(), input: input, send: send, status: status, ask: ask, empty: empty };
+    return Object.assign(thread, { panel: panel, log: log, label: label, input: input, send: send, status: status, ask: ask, empty: empty });
   }
 
-  /** Bring the chat on screen up to date, touching only what changed. */
-  static update(profile) {
-    const { log, nodes, send, empty } = ChatUi.view;
+  /** Bring one thread up to date, touching only what changed. */
+  static update(profile, thread) {
+    const { log, nodes, send, empty, ai, wingman } = thread;
     const { messages } = App.page;
-    const unsent = messages.unsent(profile);
+    const asking = ai && !!ChatUi.permission;
+    const unsent = messages.unsent(profile, wingman);
     const sending = unsent.some((message) => !message.failed);
     const items = [
-      ...messages.with(profile).map((message) => ({ ...message, key: `m${message.id}` })),
-      ...unsent.map((message) => ({ ...message, sendKey: message.key, key: `${message.key} ${message.failed} ${!!ChatUi.permission}`, mine: true, unsent: true })),
-      ...(sending && profile.list === "demo" && !ChatUi.permission ? [{ key: "typing", mine: false, typing: true }] : []),
+      ...messages.with(profile, wingman).map((message) => ({ ...message, key: `m${message.id}` })),
+      ...unsent.map((message) => ({ ...message, sendKey: message.key, key: `${message.key} ${message.failed} ${asking}`, asking: asking, mine: true, unsent: true })),
+      ...(sending && ai && !asking ? [{ key: "typing", mine: false, typing: true }] : []),
     ];
     send.disabled = sending;
     empty.hidden = items.length > 0;
@@ -210,7 +290,7 @@ export class ChatUi {
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
     items.slice(same).forEach((item, index) => {
       if (!nodes.has(item.key)) {
-        nodes.set(item.key, ChatUi.bubble(profile, item, items[same + index - 1]?.mine === item.mine));
+        nodes.set(item.key, ChatUi.bubble(profile, thread, item, items[same + index - 1]?.mine === item.mine));
       }
       log.append(nodes.get(item.key));
     });
@@ -222,24 +302,23 @@ export class ChatUi {
   /**
    * One message.
    *
-   * :param item: {mine, text, at}, and {unsent, failed, sendKey} while it has not arrived.
+   * :param item: {mine, text, at}, and {unsent, failed, sendKey, asking} while it has not arrived.
    * :param follows: True after another message from the same side, which has the picture.
    */
-  static bubble(profile, item, follows) {
-    const demo = profile.list === "demo";
+  static bubble(profile, thread, item, follows) {
     const name = PageUi.firstName(profile);
-    const who = item.mine ? "You" : demo ? `${name}'s wingman` : name;
+    const who = item.mine ? "You" : thread.ai ? `${name}'s wingman` : name;
     const { messages } = App.page;
-    const picture = item.mine ? Art.you() : ChatUi.picture(profile);
+    const picture = item.mine ? Art.you() : thread.ai ? Art.buddy(profile) : ChatUi.picture(profile);
     if (item.typing) {
       return el("div", { class: "message theirs" }, [picture, el("div", { class: "typing", role: "img", "aria-label": `${who} is answering` }, [el("i"), el("i"), el("i")])]);
     }
     const foot = !item.unsent ? el("time", { datetime: new Date(item.at).toISOString(), text: ChatUi.time(item.at) })
-      : !item.failed ? el("span", { class: "message-foot", text: ChatUi.permission ? "Waiting for your OK" : "Sending…" })
+      : !item.failed ? el("span", { class: "message-foot", text: item.asking ? "Waiting for your OK" : "Sending…" })
         : el("span", { class: "message-foot failed" }, [
           el("span", { text: `Not sent. ${item.failed}` }),
-          el("button", { type: "button", class: "linklike", text: "Try again", onclick: () => { ChatUi.view.input.focus(); messages.retry(profile, item.sendKey); } }),
-          el("button", { type: "button", class: "linklike", text: "Remove", onclick: () => { ChatUi.view.input.focus(); messages.drop(profile, item.sendKey); } }),
+          el("button", { type: "button", class: "linklike", text: "Try again", onclick: () => { thread.input.focus(); messages.retry(profile, item.sendKey); } }),
+          el("button", { type: "button", class: "linklike", text: "Remove", onclick: () => { thread.input.focus(); messages.drop(profile, item.sendKey); } }),
         ]);
     return el("div", { class: `message ${item.mine ? "mine" : "theirs"}${follows ? " follows" : ""}` }, [
       picture,
@@ -256,13 +335,12 @@ export class ChatUi {
 
   // ------------------------------------------------------------ what the visitor does
 
-  static async send(profile) {
-    const { input, status } = ChatUi.view;
+  static async send(profile, { input, status, ai, wingman }) {
     const { messages } = App.page;
-    if (messages.unsent(profile).some((message) => !message.failed)) {
+    if (messages.unsent(profile, wingman).some((message) => !message.failed)) {
       return; // One at a time, so they arrive in order.
     }
-    if (profile.list === "demo" && !AiChoice.ready({ do: "chat", id: profile.id })) {
+    if (ai && !AiChoice.ready({ do: "chat", id: profile.id, wingman: wingman })) {
       return;
     }
     const text = input.value;
@@ -271,11 +349,11 @@ export class ChatUi {
     input.focus();
     if (!problem) {
       input.value = "";
-      await messages.send(profile, text);
+      await messages.send(profile, text, wingman);
     }
   }
 
-  /** Ask before a made-up person's wingman is contacted from the chat. */
+  /** Ask before another person's wingman is contacted from the chat. */
   static askPermission(profile) {
     return new Promise((resolve) => {
       const name = PageUi.firstName(profile);
@@ -284,13 +362,13 @@ export class ChatUi {
         title,
         el("p", { class: "host" }, [el("span", { text: "Hosted in the square" }), el("code", { text: new URL(profile.url).host })]),
         el("p", { text: `If you allow it, up to ${CHAT_LIMITS.contacts} messages you send here go to their wingman, which answers in your browser. Then you're asked again.` }),
-        el("p", { class: "small", text: `What you write, the last few messages and ${name}'s public profile go to ${PageUi.aiName()}.` }),
+        el("p", { class: "small", text: `What you write here, the last few messages of this chat and ${name}'s public profile go to ${PageUi.aiName()}.` }),
         el("div", { class: "row" }, [
           el("button", { type: "button", id: "chat-allow", text: "Allow this chat", onclick: () => finish(true) }),
           el("button", { type: "button", class: "quiet", text: "Don't contact them", onclick: () => finish(false) }),
         ]),
       ]);
-      const { ask, input } = ChatUi.view;
+      const { ask, input } = ChatUi.view.threads.wingman;
       const finish = (answer) => {
         ChatUi.permission = null;
         card.remove();
@@ -313,7 +391,7 @@ export class ChatUi {
     const status = el("p", { class: "status", role: "status" });
     const dialog = el("dialog", { class: "assistant-review", "aria-labelledby": "end-title", onclose: () => dialog.remove() }, [
       el("h2", { id: "end-title", tabindex: "-1", autofocus: true, text: block ? `Block ${name}?` : `Unmatch ${name}?` }),
-      el("p", { text: `This deletes your messages for both of you${booked ? "" : ", and any plan you haven't booked"}. You can't undo it. ${name} only sees that the match has ended.` }),
+      el("p", { text: `This deletes your messages for both of you${booked ? "" : ", and any plan you haven't booked"}. Your chat with their wingman goes too. You can't undo it. ${name} only sees that the match has ended.` }),
       block ? el("p", { text: `${name} can't match with this profile of yours or write to it again.` }) : null,
       booked ? el("p", { text: "Your table stays booked at the café." }) : null,
       status,

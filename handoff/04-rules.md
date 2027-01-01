@@ -35,8 +35,8 @@ Each of these is true in the code and covered by tests. Keep them true.
 5. **A report appears only if the date really happened**, in every round, and only "Send my wingman" starts a date. The chat can't.
 6. **Only a profile's owner can change it, delete it or say yes from it.** A one-sided yes is never revealed to the other person.
 7. **Nobody can write to anyone before both said yes.** The square checks it on every request, not only the page.
-8. **Messages between two real people never go to any AI**, ours or the visitor's. Before the first one the page says that our server stores them and can read them. Unmatching, blocking or deleting a profile deletes them, and a block stays on the server.
-9. **A made-up person's answers are never shown as a human's.** The chat says at the top that their wingman answers.
+8. **Messages between two real people never go to any AI**, ours or the visitor's. Before the first one the page says that our server stores them and can read them. Unmatching, blocking or deleting a profile deletes them, and a block stays on the server. The visitor can ask a real match's wingman, which is an AI. That is a separate thread, kept in this browser only, and the page says that what is written there goes to the AI. Nothing from the thread between the two people is ever added to it.
+9. **A made-up person's answers are never shown as a human's.** The chat has the person's name, so the line right under it, "<Name> is made up, so their wingman answers for them.", must always be visible there, and each answer is signed "<Name>'s wingman". The same signature goes on a real person's wingman's answers.
 10. **The page loads nothing from other servers.** No CDN scripts, web fonts or remote images. This is our own rule: a visitor's browser should contact only the addresses the page names.
 11. **Plain, true wording.** No "safe", "verified", "perfect match" or scores. Fictional people and the café are labelled fictional. The text about what the server stores must match what `workers/square` actually stores.
 

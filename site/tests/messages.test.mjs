@@ -1,5 +1,6 @@
 // Two people who both said yes write to each other. Real people's messages go to the square
-// and nowhere else. A made-up person's wingman answers, and that chat stays in this browser.
+// and nowhere else. What the visitor asks someone's wingman is a thread of its own, which goes
+// to an AI and stays in this browser. A made-up person has only that one.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -56,14 +57,60 @@ test("a message to a real match goes to the square with the owner's token, and o
 test("a real match's messages reach no code that talks to an AI", async () => {
   const { page, messages, square, jo } = await real();
   messages.answerFor = () => assert.fail("Nobody's wingman answers for a real person.");
+  square.down = true;
   await messages.send(jo, SECRET);
+  square.down = false;
+  await messages.retry(jo, messages.unsent(jo)[0].key);
   square.write("My street is Elm Lane.");
   await messages.load(jo);
   const seen = JSON.stringify([page.matchStateForAgent(), page.listForAgent(), page.profileForAgent(LIVE.id)]);
   assert.ok(!seen.includes(SECRET) && !seen.includes("Elm Lane"));
-  const { DateNight } = await import("../js/date.js");
-  const refused = await DateNight.message(jo, [], SECRET, { askPermission: () => assert.fail("Not even asked."), makeEngine: () => assert.fail("No engine.") });
-  assert.equal(refused.ok, false);
+});
+
+test("asking a real match's wingman is a thread of its own: no word crosses over, either way", async () => {
+  const { page, messages, square, storage, jo } = await real();
+  const asked = [];
+  messages.answerFor = async (...given) => { asked.push(given); return { ok: true, answer: "Jo plays the cello." }; };
+  await messages.send(jo, SECRET);
+  square.write("My street is Elm Lane.");
+  await messages.load(jo);
+  messages.markRead(jo);
+  square.requests.length = 0;
+  await messages.send(jo, "What does Jo play?", true);
+  await messages.send(jo, "How well?", true);
+  assert.deepEqual(square.requests, [], "The square hears nothing of it.");
+  assert.equal(asked.length, 2);
+  assert.ok(!/river|Elm Lane/.test(JSON.stringify(asked)), "The AI gets nothing the two people wrote.");
+  assert.deepEqual(asked[1][1].map((message) => message.text), ["What does Jo play?", "Jo plays the cello."]);
+  assert.deepEqual(texts(messages.with(jo)), [`me: ${SECRET}`, "them: My street is Elm Lane."]);
+  assert.equal(messages.with(jo, true).length, 4);
+  assert.equal(messages.hasNew(jo), false, "A wingman's answer is not a message from Jo.");
+  assert.equal(makePage({ storage: storage }).page.messages.with(jo, true).length, 4, "This browser keeps it.");
+  assert.ok(!JSON.stringify([page.matchStateForAgent(), page.listForAgent()]).includes("cello."));
+});
+
+test("a question that got no answer waits in the wingman's thread, and tries the wingman again", async () => {
+  const { messages, square, jo } = await real();
+  const answers = [{ ok: false, reason: "The AI took too long." }, { ok: true, answer: "The cello." }];
+  messages.answerFor = async () => answers.shift();
+  await messages.send(jo, "What does Jo play?", true);
+  assert.deepEqual([messages.unsent(jo), messages.unsent(jo, true).length], [[], 1]);
+  await messages.retry(jo, messages.unsent(jo, true)[0].key);
+  assert.deepEqual([messages.unsent(jo, true), messages.with(jo, true).length, square.requests], [[], 2, []]);
+});
+
+test("nobody's wingman can be asked before a mutual yes, and the end of a match clears that thread", async () => {
+  const { page } = makePage();
+  await page.refreshProfiles();
+  page.messages.answerFor = () => assert.fail("Not before both said yes.");
+  assert.equal((await page.messages.send(giveDate(page, LIVE.id), "Hello", true)).ok, false);
+  for (const end of [(made) => made.messages.end(made.jo), (made) => made.page.unpublish(), (made) => made.page.forget()]) {
+    const made = await real();
+    made.messages.answerFor = async () => ({ ok: true, answer: "The cello." });
+    await made.messages.send(made.jo, "What does Jo play?", true);
+    await end(made);
+    assert.deepEqual([made.messages.with(made.jo, true), made.page.state.chats], [[], {}]);
+  }
 });
 
 test("the wingman's view has nothing from a made-up chat either", async () => {

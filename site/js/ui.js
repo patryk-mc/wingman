@@ -209,7 +209,7 @@ export class PageUi {
     ].join("");
     const dialog = el("dialog", { class: "assistant-review", "aria-labelledby": "start-again-title", onclose: () => dialog.remove() }, [
       el("h2", { id: "start-again-title", tabindex: "-1", autofocus: true, text: "Start the demo again?" }),
-      el("p", { text: `This clears your profile, dealbreakers, dates and plans from this browser, and empties both chats, with your wingman and with anyone made up.${also} A table you booked stays booked at the café.` }),
+      el("p", { text: `This clears your profile, dealbreakers, dates and plans from this browser, and empties your chats with your wingman and with other people's.${also} A table you booked stays booked at the café.` }),
       status,
       el("button", { type: "button", text: "Start again", onclick: async (event) => {
         event.target.disabled = true;
@@ -429,7 +429,7 @@ export class PageUi {
       Drawer.open();
       Drawer.focus();
     } else if (profile && next.do === "chat") {
-      ChatUi.open(profile);
+      ChatUi.open(profile, next.wingman);
     } else if (profile) {
       PageUi.meet(profile);
     }

@@ -16,7 +16,7 @@ export const DATE_LIMITS = {
   spent: "This date used up the AI calls one date may take, so it was stopped.",
 };
 
-/** The most the chat with one made-up person's wingman may use before it asks again. */
+/** The most the chat with one person's wingman may use before it asks again. */
 export const CHAT_LIMITS = {
   contacts: 20, // messages one yes on the card covers
   modelCalls: 50,
@@ -228,7 +228,7 @@ export class DateScript {
   }
 
   /**
-   * What the made-up person's wingman reads when the visitor writes to it: the visitor's
+   * What another person's wingman reads when the visitor writes to it: the visitor's
    * own words, after the last few messages, because it remembers nothing itself.
    *
    * :param earlier: The messages before this one, as [{mine, text}].

@@ -13,7 +13,7 @@ Dating apps own your profile and decide who you see. Here a profile is two small
 1. **Make a profile.** Type five short answers, or paste the message we give you into the AI assistant you already use and paste its answer back.
 2. **Pick private dealbreakers** from a fixed list. They stay in your browser.
 3. **See who they are, then send your wingman.** Each person has a card. "Send my wingman" is the only thing that starts a date. One permission card names who will be contacted. The two wingmen talk for five rounds, the other one answering from its person's public profile, and you get the conversation plus a short report.
-4. **Say yes.** The other person is told only if they say yes too. Then you can write to each other. No AI gets the messages of two real people. A made-up person's wingman answers for them, and the page says so.
+4. **Say yes.** The other person is told only if they say yes too. Then you can write to each other. No AI gets the messages of two real people. You can also switch to the other person's wingman, an AI that answers from their public profile. A made-up person's wingman answers for them, and the page says so.
 5. **Plan.** Each of you chooses which free times, budget and area to share. The planner asks the café's agent for free tables and proposes one plan. Code checks it. You both approve, and the table is booked in the café's own window.
 
 A published profile gets a public link to share. Whoever opens it sees that person's card and can send their own wingman.

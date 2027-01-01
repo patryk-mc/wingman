@@ -51,13 +51,14 @@ Typed in the chat: "find me someone who likes hiking" put Kai on the page throug
 | Check | Result |
 |---|---|
 | Organisers' Stage 1 checker, main site and café, run locally with a scripted model | PASS for both |
-| Main site and café tests | 475 pass, 0 fail, 1 left open on purpose |
+| Main site and café tests | 485 pass, 0 fail, 1 left open on purpose |
 | Square tests | 52 pass |
 | AI relay tests | 35 pass |
 | Whole demo flow in headless Chrome, through to a booked table, then "Start the demo again" and a second booked run | Works, at 1360 and 390 wide |
 | Published profile: public link opened in a fresh browser, seen in the square, updated, deleted | Works |
 | Two real people in two separate browsers | Mutual yes, messages both ways without a reload, a failed message sent again, block and delete, and a deleted profile taking its messages with it all work. A third person's token gets nothing. Through to a booked table was last checked before the wingman-first redesign |
-| A made-up match's chat | Their wingman answers, and nothing of it is sent to the square |
+| A made-up match's chat | Their wingman answers under both names of the switch, and nothing of it is sent to the square |
+| A real match's wingman, asked in the chat (1 January 2027, local, real model) | Answered from the profile. The question went only to the AI, the messages between the two only to the square, and unmatching cleared both |
 | Profile hosted on another address (`kit/profile/example`) | Read, checked, shown and met, from another local port |
 | Catfish caught, invented date refused, manipulated answer withheld | Works |
 | Dealbreakers absent from every request sent during a date | Confirmed by reading the requests |

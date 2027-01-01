@@ -45,7 +45,7 @@ export class DateNight {
   static BUDGET_MS = 240_000;
   static STEP_MS = 75_000;
   static loading = Promise.resolve(); // one profile load at a time, see loadScanned()
-  static chats = new Map(); // {engine, capture} of the chats with made-up people in this visit, by profile url
+  static chats = new Map(); // {engine, capture} of the chats with other people's wingmen in this visit, by profile url
 
   /**
    * Read a profile's two public files. Both must come from the approved address itself.
@@ -284,11 +284,11 @@ export class DateNight {
   }
 
   /**
-   * Pass on what the visitor typed to a made-up person's wingman, the same way a date does:
-   * asked first, their files checked, one contact, and the answer checked. A real person's
-   * messages never come here.
+   * Pass on what the visitor typed to another person's wingman, the same way a date does:
+   * asked first, their files checked, one contact, and the answer checked. What two real
+   * people write to each other never comes here: js/messages.js keeps that thread apart.
    *
-   * :param profile: The made-up person.
+   * :param profile: The person whose wingman is asked.
    * :param earlier: The last few messages, as [{mine, text}]. Their wingman remembers nothing.
    * :param text: The visitor's message.
    * :param hooks: {askPermission(profile) -> Promise<boolean>, makeEngine()}. One yes covers
@@ -296,9 +296,6 @@ export class DateNight {
    * :return: {ok: true, answer} or {ok: false, reason}.
    */
   static async message(profile, earlier, text, hooks) {
-    if (profile.list !== "demo") {
-      return { ok: false, reason: "Only a made-up person's wingman answers messages." };
-    }
     if (profile.flagged) {
       return { ok: false, reason: "That profile was flagged by the catfish check." };
     }

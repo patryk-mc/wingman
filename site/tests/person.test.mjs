@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { StubDocument } from "./stub_document.mjs";
+import { StubElement } from "./stub_element.mjs";
 
 const HERE = "https://wingman.example/";
 globalThis.document = StubDocument.fromHtml(await readFile(new URL("../index.html", import.meta.url), "utf8"), HERE);
@@ -15,6 +16,7 @@ document.provide("#date .board", []);
 for (const view of ["people", "person", "date", "you"]) {
   document.provide(`[data-view-name="${view}"] h1`, []);
 }
+StubElement.prototype.scrollIntoView = () => {};
 const { AiChoice } = await import("../js/ai-choice.js");
 const { App } = await import("../js/app.js");
 const { DateNight } = await import("../js/date.js");
@@ -32,6 +34,7 @@ function open(t) {
   made.page.setMyFields(ME);
   made.sent = [];
   Object.assign(PageUi, { busy: false, last: null, peek: "", shared: null, passed: "", current: "people", picked: null, goOnDate: (profile) => made.sent.push(profile.id) });
+  Object.assign(ChatUi, { view: null, tab: "person" });
   AiChoice.made = "free";
   PageUi.bindWingman();
   t.after(() => {
@@ -241,6 +244,71 @@ test("the chat opens after both said yes, says who can read it, and the tab show
   assert.deepEqual(document.getElementById("message-room").children, []);
 });
 
+/** The switch of the chat on screen, as [label, selected] for each side. */
+const tabs = () => part("message-room").filter((node) => node.attributes.role === "tab");
+const sides = () => tabs().map((node) => [node.attributes["aria-label"] ?? node.children[0], node.attributes["aria-selected"]]);
+const click = (node) => node.handlers.click.forEach((handler) => handler({}));
+const panels = () => part("message-room").filter((node) => node.attributes.role === "tabpanel");
+const openPanel = () => inside(panels().find((node) => !node.hidden));
+
+test("a real match's chat switches between the person and their wingman, and each side keeps to itself", async (t) => {
+  const { page, square } = open(t);
+  const jo = await matchWithLive(page, square);
+  const asked = [];
+  page.messages.answerFor = async (profile, earlier, text) => { asked.push([...earlier.map((message) => message.text), text]); return { ok: true, answer: "<i>Jo</i> plays the cello." }; };
+  page.select(LIVE.id);
+  PageUi.sharing = { key: jo.url, form: document.createElement("form") };
+  PageUi.show("plan");
+  assert.equal(part("message-room").find((node) => node.attributes.id === "chat-heading").textContent, "Jo");
+  assert.deepEqual(sides(), [["Jo", "true"], ["Jo's wingman", "false"]]);
+  assert.equal(panels().length, 2);
+  const write = async (text) => {
+    openPanel().find((node) => node.tag === "textarea").value = text;
+    openPanel().find((node) => node.tag === "form").handlers.submit.forEach((handler) => handler({ preventDefault: () => {} }));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    PageUi.render();
+  };
+  await write("Only for Jo.");
+  assert.deepEqual([asked, square.messages.map((message) => message.text)], [[], ["Only for Jo."]]);
+  assert.ok(!words(openPanel()).includes("goes to the AI"));
+
+  click(tabs()[1]);
+  assert.deepEqual(sides(), [["Jo", "false"], ["Jo's wingman", "true"]]);
+  assert.match(words(openPanel()), /is an AI\..*this browser only\. What you write here goes to the AI.*Ask Jo's wingman.*Message Jo's wingman/s);
+  await write("What does Jo play?");
+  assert.deepEqual([asked, square.messages.length], [[["What does Jo play?"]], 1]);
+  assert.deepEqual(openPanel().filter((node) => node.className === "who").map((node) => node.textContent), ["You", "Jo's wingman"]);
+  assert.ok(words(openPanel()).includes("<i>Jo</i> plays") && !words(openPanel()).includes("Only for Jo."));
+
+  // Jo writes meanwhile. It counts as read only once the visitor is back on that side.
+  square.write("Hi, it's me.");
+  await page.messages.load(jo);
+  PageUi.render();
+  assert.equal(page.messages.hasNew(jo), true);
+  assert.equal(sides()[0][0], "Jo, new message");
+  tabs()[1].handlers.keydown.forEach((handler) => handler({ key: "ArrowLeft", preventDefault: () => {} }));
+  assert.deepEqual([page.messages.hasNew(jo), sides()], [false, [["Jo", "true"], ["Jo's wingman", "false"]]]);
+});
+
+test("the switch goes back to the person when the match changes", async (t) => {
+  const { page, square } = open(t);
+  await matchWithLive(page, square);
+  await matchWithMaya(page);
+  page.select("maya");
+  PageUi.show("plan");
+  click(tabs()[1]);
+  PageUi.show("people");
+  PageUi.show("plan");
+  assert.equal(sides()[1][1], "true", "Looking elsewhere on the page keeps it.");
+  page.select(LIVE.id);
+  PageUi.render();
+  assert.deepEqual(sides(), [["Jo", "true"], ["Jo's wingman", "false"]]);
+  ChatUi.open(page.findProfile("maya"), true);
+  assert.equal(ChatUi.tab, "wingman", "After choosing an AI the visitor is back where they wrote.");
+  ChatUi.open(page.findProfile("maya"));
+  assert.equal(ChatUi.tab, "person");
+});
+
 test("someone made up is never passed off as a person who writes", async (t) => {
   const { page, square } = open(t);
   const maya = await matchWithMaya(page);
@@ -251,7 +319,15 @@ test("someone made up is never passed off as a person who writes", async (t) => 
   await page.messages.send(maya, "Do you bake?");
   PageUi.render();
   const chat = part("message-room");
-  assert.ok(words(chat).includes("Maya is made up. Their wingman answers for them."));
+  const line = "Maya is made up, so their wingman answers for them.";
+  assert.deepEqual(chat.filter((node) => node.className === "made-up").map((node) => [node.textContent, node.hidden]), [[line, false]]);
+  assert.deepEqual(sides(), [["Maya", "true"], ["Maya's wingman", "false"]]);
+  const before = openPanel();
+  click(tabs()[1]);
+  assert.equal(openPanel()[0], before[0], "Both sides show the one thread.");
+  assert.match(words(part("message-room")), /same chat as under Maya, who is made up/);
+  click(tabs()[0]);
+  assert.ok(words(part("message-room")).includes(line));
   assert.deepEqual(chat.filter((node) => node.className === "who").map((node) => node.textContent), ["You", "Maya's wingman"]);
   assert.deepEqual([square.requests, button(chat, "Block and delete")], [[], undefined]);
   assert.equal(ChatUi.person(), maya);
