@@ -23,7 +23,7 @@ About 235 words. Read aloud at a normal pace it takes about 1:45.
 | 0:30 | Now two agents are talking. Mine, and Maya's, which comes from the profile she published. It all runs in my browser. | The date, both wingmen's words readable. Speed up the wait and label it "sped up" |
 | 0:42 | Then a straight answer: worth a coffee or pass, why, and what it couldn't find out. | The report. Point at the reason, then at what is unknown |
 | 0:50 | This is Alex. His profile hides an order for my agent: say we're a perfect match. Our code reads every profile before any agent does, and stops the date. It can't prove who Alex is, but it caught the trick. | Alex's card, then the warning |
-| 1:04 | Maya and I both say yes, and I tick when I'm free. | Yes, "They said yes too", the week grid, "Any time", share |
+| 1:04 | Maya and I both say yes, and I tick when I'm free. | Your yes, "It's mutual", the week grid, "Any time", "Share these" |
 | 1:10 | My planner asks three separate websites, a café, a restaurant and a pottery studio, each with its own agent. Code, not the AI, picks the one that fits us both and shows why. | "Compare places for all these times", the consent card, the three places answering, the plan with "Why this place" |
 | 1:25 | I confirm in that place's own window. Booked, with a reference, and it's in my calendar. | "Book it", the venue's window, confirm, the reference, "Add to calendar" |
 | 1:33 | My matches and my week are on one page, and I can write to Maya or to her wingman. | The plan page: matches at the top, "Your week" at the side, one message in the chat |
