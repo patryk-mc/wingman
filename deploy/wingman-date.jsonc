@@ -1,0 +1,6 @@
+{
+  // The main site: static files only, served by Cloudflare Workers.
+  "name": "wingman-date",
+  "compatibility_date": "2026-09-18",
+  "assets": { "directory": "../site", "not_found_handling": "404-page" }
+}

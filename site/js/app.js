@@ -24,6 +24,8 @@ const REFERENCES = /\bJUN-[A-Z0-9]{4}\b/gi;
 /** The assistant's shortlist: how many people, and how long the reason for each may be. */
 const MAX_PICKS = 3;
 const MAX_REASON = 160;
+/** A visitor's message that asks for people to meet, such as "find me someone who likes hiking". */
+const ASKS_FOR_SOMEONE = /\b(find|show|pick|suggest|recommend|get)\b.{0,20}\b(someone|somebody|anyone|people|person|picks)\b/i;
 
 /** How much of a person's own words the assistant sees in the list. */
 const MAX_SUMMARY = 110;
@@ -68,6 +70,7 @@ export class WingmanPage {
     this.profiles = WingmanPage.demoProfiles(this.squareUrl);
     this.squareReached = false;
     this.publishing = false;
+    this.planning = false; // true while the chat answers a request for a plan or a booking
     this.venueAnswers = []; // what venues' agents said in this visit, for recordBooking
     this.changes = 0; // counts saves, so a slow background refresh can't undo a newer step
     this.autoRefresh = null; // the running background refresh, see startAutoRefresh()
@@ -1095,9 +1098,11 @@ export class WingmanPage {
    * For a real match it also goes to the square, so the other person can see it.
    *
    * :param input: {profileId, slot, date, time, venue, pricePerPerson}, as a model wrote them.
+   * :param byAssistant: True when a model proposes it. Then the venue's own agent must have
+   *   given the time and the price in this visit, or the model made them up.
    * :return: {ok: true, plan} or {ok: false, reason}.
    */
-  async proposePlan(input) {
+  async proposePlan(input, byAssistant = false) {
     const read = this.readPlan(input);
     if (!read.ok) {
       return read;
@@ -1107,6 +1112,9 @@ export class WingmanPage {
     const check = PlanRules.check(args, shared.you, shared.match, venue, this.now());
     if (!check.ok) {
       return check;
+    }
+    if (byAssistant && !this.venueAnswers.some((heard) => PlanRules.saidByVenue(args, heard.text, heard.asked))) {
+      return { ok: false, reason: `The café's assistant has not given ${args.time} on ${args.date} at ${args.pricePerPerson} euros per person. Ask the café what is free then and what it costs, and use only its answer.` };
     }
     const fields = WingmanPage.planFields(args);
     if (profile.list === "live") {
@@ -1346,7 +1354,7 @@ export class WingmanPage {
     if (!reference) {
       return { ok: false, reason: "The booking reference from the venue is missing." };
     }
-    if (byAssistant && !this.venueAnswers.some((answer) => WingmanPage.referencesIn(answer).includes(reference))) {
+    if (byAssistant && !this.venueAnswers.some(({ text }) => WingmanPage.referencesIn(text).includes(reference))) {
       return { ok: false, reason: "The café's assistant did not give that reference. Ask the café to book first." };
     }
     if (profile.list === "live") {
@@ -1366,9 +1374,9 @@ export class WingmanPage {
     return { ok: true, plan: plan };
   }
 
-  /** Keep what a venue's agent answered, so a made-up booking reference can be told apart. */
-  hearVenue(text) {
-    this.venueAnswers.push(String(text));
+  /** Keep what a venue's agent was asked and answered, so a made-up time, price or reference can be told apart. */
+  hearVenue(text, asked = "") {
+    this.venueAnswers.push({ text: String(text), asked: String(asked) });
   }
 
   /**
@@ -1448,7 +1456,42 @@ export class WingmanPage {
     }
     this.picks = picks;
     this.notify();
-    return { ok: true, shown: picks.map((pick) => pick.profileId), status: "The shortlist is on the page. Nobody has been contacted." };
+    return { ok: true, shown: picks.map((pick) => pick.profileId), status: "The shortlist and your reasons are on the page. Nobody has been contacted. Now answer in one or two plain sentences: your top pick and why. No table and no list." };
+  }
+
+  /**
+   * Put the people on the page whom the wingman only named in the chat. A small model often
+   * answers "find me someone" with a list in its text and never calls the shortlist action.
+   * Every rule of setPicks still applies, and people it can't show are left out.
+   *
+   * :param asked: The visitor's message. Only a request for someone to meet counts.
+   * :param answer: The wingman's answer to it.
+   * :return: The same as setPicks, or {ok: false} when there is nobody to show.
+   */
+  picksFromAnswer(asked, answer) {
+    if (!ASKS_FOR_SOMEONE.test(String(asked))) {
+      return { ok: false, reason: "The visitor did not ask for someone." };
+    }
+    const picks = [];
+    for (const source of String(answer ?? "").split("\n")) {
+      const line = source.replace(/[*_`#>]/g, "");
+      const named = this.profiles.filter((profile) => !WingmanPage.cannotMeet(profile) && !this.isPassed(profile)
+        && new RegExp(`(?<!\\p{L})${profile.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\p{L})`, "u").test(line));
+      for (const profile of named) {
+        if (picks.length < MAX_PICKS && !picks.some((pick) => pick.profileId === profile.id)) {
+          // A line about one person is its reason. Otherwise the chat has it.
+          const reason = named.length === 1 ? line.slice(line.indexOf(profile.name) + profile.name.length).replace(/\|/g, " ").replace(/^[^\p{L}]+/u, "").trim() : "";
+          const fine = reason.length > 20 && !Catfish.scanText(reason).length && !SCORES.test(reason);
+          picks.push({ profileId: profile.id, reason: fine ? reason : "Your wingman says why in the chat." });
+        }
+      }
+    }
+    return picks.length ? this.setPicks({ picks: picks }) : { ok: false, reason: "The answer named nobody." };
+  }
+
+  /** Why the chat may not ask a person's wingman now, or "" when it may. */
+  dateToolRefusal() {
+    return this.planning ? "This is a plan or a booking, and a person's wingman can't help with that. Call planner, with the visitor's whole message as the request." : "";
   }
 
   /** Take the shortlist off the page. */
@@ -1621,7 +1664,7 @@ export class WingmanPage {
       you: this.meForAgent(),
       profiles: profiles,
       selectedOnPage: this.state.selected,
-      note: "The date tool reaches the profile selected on the page. All fictional profiles are made-up people for the demo.",
+      note: (this.myProgress().complete ? "" : "You know nothing about the visitor yet, so give only reasons about the other person. ") + "If the visitor asked for someone to meet, call website_shortlist_people next: people you only name in the chat are not on the page. The date tool reaches the profile selected on the page. All fictional profiles are made-up people for the demo.",
     };
   }
 

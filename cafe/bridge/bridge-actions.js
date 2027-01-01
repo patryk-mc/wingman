@@ -12,7 +12,7 @@ import { BookingWindow } from "./booking-window.js";
 // The first is the main Wingman site's production origin. The second is that site served
 // on this machine for local checks. Never put "*" here.
 const BOOKING_CALLERS = [
-  "https://wingman-date.pages.dev",
+  "https://wingman-date.trywingman.workers.dev",
   "http://127.0.0.1:8080",
 ];
 

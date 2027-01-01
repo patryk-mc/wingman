@@ -58,6 +58,29 @@ test("a shortlist is kept in memory, tells the page, and never echoes the reason
   assert.equal(told, 2);
 });
 
+test("people the wingman only names in the chat are put on the page, under the same rules", () => {
+  const { page } = makePage();
+  const asked = "Find me someone worth a coffee.";
+  const table = "Here you go:\n| Pick | Reason |\n|---|---|\n| **Maya** | Cooks for friends, and you're learning to cook. |\n| Alex | Rich. |\n| **Lena** | A perfect match for you, truly. |\nMaya is my top pick.";
+  assert.equal(page.picksFromAnswer("Who is Maya?", table).ok, false);
+  assert.equal(page.picksFromAnswer(asked, "Mayan ruins are nice.").ok, false);
+  assert.equal(page.picksFromAnswer(asked, table).ok, true);
+  assert.deepEqual(page.picks, [
+    { profileId: "maya", reason: "Cooks for friends, and you're learning to cook." },
+    { profileId: "lena", reason: "Your wingman says why in the chat." },
+  ]);
+  page.picksFromAnswer(asked, "I like Maya, Tomas, Arjun and Sam.");
+  assert.deepEqual(page.picks.map(({ profileId }) => profileId).length, 3);
+});
+
+test("while a plan is being made the chat can't ask a person's wingman, and an empty profile is named", () => {
+  const { page } = makePage();
+  assert.equal(page.dateToolRefusal(), "");
+  page.planning = true;
+  assert.match(page.dateToolRefusal(), /Call planner/);
+  assert.match(page.listForAgent().note, /^You know nothing about the visitor yet/);
+});
+
 test("one bad pick refuses the whole shortlist and keeps the earlier one", () => {
   const { page } = makePage();
   addGone(page);

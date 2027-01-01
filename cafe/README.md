@@ -75,7 +75,7 @@ it offers that booking and its reference again, and makes no second one.
 ### When the main site's address changes
 
 Change `BOOKING_CALLERS` at the top of `bridge/bridge-actions.js`. It holds the exact
-origins that may book: `https://wingman-date.pages.dev`, the main Wingman site, and
+origins that may book: `https://wingman-date.trywingman.workers.dev`, the main Wingman site, and
 `http://127.0.0.1:8080`, that site on this machine. Never put `"*"` there. Update the list
 in `tests/bridge_actions.test.mjs` too.
 

@@ -33,7 +33,7 @@ There are four agents in play:
 4. A fresh engine, with no memory of earlier dates, runs five rounds. Each is one message to our wingman, whose only tool is one call to the approved profile. The runtime asks for consent before every call and allows a partner one call per message, so the permission card says "up to 5 messages" and page code counts them.
 5. The profile's agent answers each time. Page code runs the catfish check on the answer before the wingman reads it. The conversation so far goes into the next round's message.
 6. A round without an answer ends the date. The page shows what was said until then, and no report.
-7. After the fifth round the wingman writes six fixed lines. The page shows a report only if the profile's agent was really called and really answered in every round.
+7. After the fifth round the wingman writes six fixed lines. For that it also gets the other person's public profile, to check the answers against, and the differences in the public facts that page code found. The page shows a report only if the profile's agent was really called and really answered in every round.
 
 The guard and the order are in `site/js/date.js`. The rounds, prompts and limits are in `site/js/date-script.js`.
 
@@ -58,7 +58,7 @@ It opens only after both said yes. `site/js/messages.js` holds the messages, `si
 ## How the wingman leads
 
 1. The visitor asks for someone. `wingman` calls `list_profiles`, which includes the visitor's own public profile and a short, scanned line about each person.
-2. It calls `shortlist_people`. Page code refuses unknown or flagged people and any reason that fails the catfish check, then shows the picks. The visitor's dealbreakers are compared by page code on each card. The AI is not told the result.
+2. It calls `shortlist_people`. Page code refuses unknown or flagged people and any reason that fails the catfish check, then shows the picks. If the model only names people in its answer, page code puts those on the page under the same rules (`picksFromAnswer`). The visitor's dealbreakers are compared by page code on each card. The AI is not told the result.
 3. "Go on a date with Maya" in the chat calls `propose_date`, which only opens Maya's card on the page. The visitor presses "Send my wingman" there. The date then runs in `js/date.js` as below.
 4. In the demo, a made-up match answers by itself after the visitor does: their yes on a button press, their free times and approval automatically. The page says so each time.
 
@@ -75,7 +75,7 @@ It opens only after both said yes. `site/js/messages.js` holds the messages, `si
 2. The page sends a planning message into the chat. `wingman` hands it to `planner`.
 3. `planner` calls the café's agent. The runtime shows its standard consent card first.
 4. The café's agent reads free tables through the café's own code (`cafe/bridge/bridge-actions.js`, shared with any site) and answers.
-5. `planner` proposes one plan. `PlanRules.check` in `site/js/plan-rules.js` accepts or refuses it.
+5. `planner` proposes one plan. `PlanRules.check` in `site/js/plan-rules.js` accepts or refuses it, and `PlanRules.saidByVenue` refuses a time or price the café's agent did not give.
 6. Both approve. For real people the plan goes through the square, and each browser re-checks it.
 7. Booking runs in the café's own window (`cafe/bridge/booking-window.js`). The café allows it only from the main site's exact address.
 

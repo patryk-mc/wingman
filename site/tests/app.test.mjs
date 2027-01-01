@@ -6,7 +6,7 @@ import { DEMO_PROFILES, DEMO_SHARED } from "../js/demo-data.js";
 import { ProfileTemplate } from "../js/profile-template.js";
 import { PageUi } from "../js/ui.js";
 import { registerActions } from "../site-actions.js";
-import { GOOD_PLAN, LIVE, ME, NOW, SQUARE, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage } from "./helpers.mjs";
+import { CAFE_ANSWER, GOOD_PLAN, LIVE, ME, NOW, SQUARE, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage } from "./helpers.mjs";
 
 const refused = (result, pattern) => {
   assert.equal(result.ok, false);
@@ -812,6 +812,7 @@ test("no agent-facing read and no site action's result contains the dealbreakers
     assertNoDealbreakers(page.profileForAgent(profile.id), `profileForAgent ${profile.id}`);
   }
 
+  page.hearVenue(CAFE_ANSWER);
   const actions = new Map();
   registerActions({ register: (definition) => actions.set(definition.name, definition) });
   const calls = [
@@ -868,6 +869,20 @@ test("a proposal that can't be read says exactly what to give", async () => {
     refused(await page.proposePlan({ ...SLOPPY_PLAN, ...change }), reason);
   }
   assert.equal(page.planWith(maya), null);
+});
+
+test("a model's plan needs a time and a price the café's assistant gave", async () => {
+  const { page } = makePage();
+  const maya = await matchWithMaya(page);
+  const propose = (change = {}) => page.proposePlan({ ...GOOD_PLAN, ...change }, true);
+  refused(await propose(), /has not given 15:00 on 2026-11-14/);
+  page.hearVenue("Free on 2026-11-21: 15:00. About €9 per person.");
+  refused(await propose(), /Ask the café/);
+  page.hearVenue("15:00 is free. About €9 per person.", "What is free for two on 2026-11-14?");
+  refused(await propose({ time: "15:30" }), /15:30/);
+  refused(await propose({ pricePerPerson: 8 }), /8 euros/);
+  assert.equal(page.planWith(maya), null);
+  assert.equal((await propose()).ok, true);
 });
 
 test("reading a proposal loosens no rule", async () => {

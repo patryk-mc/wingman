@@ -340,7 +340,7 @@ test("the chat's engine runs the same check on square profiles and leaves partne
   DateNight.protectChat(bad.engine);
   await assert.rejects(bad.engine.resolveRemote(bad.profile.url), /catfish check stopped/);
   assert.deepEqual(bad.engine.log, [], "The runtime never loaded it.");
-  const cafe = "https://wingman-cafe.pages.dev/juniper_cafe";
+  const cafe = "https://wingman-cafe.trywingman.workers.dev/juniper_cafe";
   await bad.engine.resolveRemote(cafe);
   assert.deepEqual(bad.engine.log, [`load ${cafe}`]);
 
@@ -535,6 +535,42 @@ test("the sticking point comes from public facts, and says so when there is none
   for (const none of [about({ kids: "open" }, { kids: "wants" }, "Lisbon"), DateScript.stickingPoint({}, {})]) {
     assert.match(none, /don't clash/);
   }
+});
+
+test("the age gap is a sticking point, and the report gets every difference", () => {
+  const me = { name: "Riley", age: 32, city: "Lisbon", facts: { smoking: "no" } };
+  const them = { name: "Henrik", age: 58, city: "Porto", facts: { smoking: "yes" } };
+  assert.match(DateScript.stickingPoint(me, them), /26 years apart/);
+  assert.doesNotMatch(DateScript.stickingPoint(me, { ...them, age: 40 }), /years apart/);
+  const prompt = DateScript.report(me, them, []);
+  for (const fact of [/26 years apart/, /Riley is in Lisbon and Henrik is in Porto/, /Riley: Doesn't smoke\. Henrik: Smokes\./]) {
+    assert.match(prompt, fact);
+  }
+  assert.match(DateScript.report(me, me, []), /found by the page: none\./);
+});
+
+test("our wingman is told what it was just asked", () => {
+  const me = { name: "Riley", facts: {} };
+  const round = (answer) => DateScript.round(me, { name: "Maya", facts: {} }, [{ request: "Hi?", answer: answer }]);
+  assert.match(round("Maya cooks. Does Riley cook too?"), /just asked you: "Does Riley cook too\?"/);
+  assert.doesNotMatch(round("Does Riley cook? Maya does."), /just asked you/);
+});
+
+test("a question handed back to the wingman that asked it is replaced", async () => {
+  const { profile, hooks, engine } = setUp();
+  engine.answer = "Maya cooks. Does Riley cook?";
+  const sent = ["What is she like?", "Does Riley cook?", "A?", "B?", "C?"];
+  engine.callDate = async () => {
+    await engine.onConsent({ kind: "network", peerOrigin: new URL(profile.url).host });
+    await (await engine.resolveRemote(profile.url)).invoke({ user_message: { text: sent.shift() } }, {});
+  };
+  const { rounds } = await DateNight.run(profile, hooks);
+  assert.equal(rounds[1].request, ROUNDS[1].plain);
+});
+
+test("the label our wingman copied from the conversation is not sent", () => {
+  assert.equal(DateNight.plainRequest("You: What is Maya like?"), "What is Maya like?");
+  assert.equal(DateNight.plainRequest("You said Maya cooks: what?"), "You said Maya cooks: what?");
 });
 
 test("a repeated, wordless or endless question is put right before it is sent", async () => {

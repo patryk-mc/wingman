@@ -57,7 +57,7 @@ class StubStorage {
  */
 class BridgeActionsTest {
   static DATE = "2026-11-20";
-  static CALLER = {callerOrigin: "https://wingman-date.pages.dev"};
+  static CALLER = {callerOrigin: "https://wingman-date.trywingman.workers.dev"};
 
   /**
    * Register a module's actions with the runtime's own registry, which checks them.
@@ -137,7 +137,7 @@ class BridgeActionsTest {
     const booking = shared.get("book_table");
     assert.equal(booking.effect, "irreversible");
     assert.equal(booking.confirmsInWindow, true);
-    assert.deepEqual(booking.callerOrigins, ["https://wingman-date.pages.dev", "http://127.0.0.1:8080"]);
+    assert.deepEqual(booking.callerOrigins, ["https://wingman-date.trywingman.workers.dev", "http://127.0.0.1:8080"]);
     assert.ok(booking.description.includes("never ask for a name"));
   }
 

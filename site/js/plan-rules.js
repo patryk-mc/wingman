@@ -214,6 +214,23 @@ export class PlanRules {
   }
 
   /**
+   * True when a venue's answer has a plan's time and price. Its words are a model's, so the
+   * clock times and numbers are read from them. The date may be in the question only.
+   *
+   * :param plan: {date, time, pricePerPerson}.
+   * :param answer: What the venue's agent said.
+   * :param asked: What it was asked.
+   */
+  static saidByVenue(plan, answer, asked = "") {
+    const clock = /\b\d{1,2}:\d\d(?:\s*[ap]\.?m\b)?|\b\d{1,2}\s*[ap]\.?m\b/gi;
+    const dashes = (text) => text.replace(/[\u2010-\u2015]/g, "-").replace(/[\u00a0\u202f]/g, " ");
+    const text = dashes(answer);
+    const times = (text.match(clock) ?? []).map(PlanRules.readTime);
+    const numbers = (text.replace(clock, " ").replace(/\d{4}-\d\d-\d\d/g, " ").match(/\d+(?:[.,]\d{1,2})?/g) ?? []).map((number) => Number(number.replace(",", ".")));
+    return `${dashes(asked)} ${text}`.includes(plan.date) && times.includes(plan.time) && numbers.includes(plan.pricePerPerson);
+  }
+
+  /**
    * The venue meant by an id, a name, or an address on the venue's own site.
    *
    * :param value: Such as "juniper", "Juniper Café" or "https://…/juniper_cafe".

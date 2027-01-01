@@ -3,8 +3,8 @@
 // Run it once, after the Cloudflare projects exist and you know their addresses:
 //
 //   node scripts/set-addresses.mjs \
-//     --main https://<pages project>.pages.dev \
-//     --cafe https://<pages project>.pages.dev \
+//     --main https://<site worker>.<account>.workers.dev \
+//     --cafe https://<cafe worker>.<account>.workers.dev \
 //     --relay https://<worker>.<account>.workers.dev \
 //     --square https://<worker>.<account>.workers.dev
 //
@@ -31,6 +31,7 @@ const FILES = [
   "cafe/README.md",
   "scripts/dev-build.mjs",
   "workers/square/wrangler.jsonc",
+  "site/tests/hostile.test.mjs",
 ];
 
 const current = JSON.parse(readFileSync(STATE, "utf8"));

@@ -10,6 +10,7 @@ import { PEOPLE, THEMES } from "./fake-people.mjs";
 const STICKING = {
   kids: [/about kids/, /children/],
   pets: [/allergic/, /pets/],
+  age: [/years apart/, /age gap/],
   distance: [/different cities/, /distance/],
   smoking: [/smokes/, /smoking/],
   drinks: [/drinks/, /drinking/],
@@ -138,6 +139,7 @@ export class FakeDate {
     return {
       kids: `Now something that could matter. On children, ${me.name}'s profile says "${fact("Kids")}". Where does ${them} stand?`,
       pets: `One practical thing: pets. ${me.name}'s profile says "${fact("Pets")}". Would that be a problem for ${them}?`,
+      age: `There's an age gap between ${me.name} and ${them}. How does ${them} see that?`,
       distance: `They don't live in the same city: ${me.name} is in ${me.city}. How would ${them} feel about the distance?`,
       smoking: `A plain question about smoking. ${me.name}'s profile says "${fact("Smoking")}". How is that for ${them}?`,
       drinks: `About drinking: ${me.name}'s profile says "${fact("Drinking")}". Does it matter to ${them}?`,
@@ -162,6 +164,7 @@ export class FakeDate {
     const doubt = {
       kids: `They don't want the same thing when it comes to children, and neither profile leaves much room.`,
       pets: `One is allergic to pets and the other has one, which doesn't go away with good will.`,
+      age: "There's an age gap between them, and they may be at different stages of life.",
       distance: `They live in different cities${staying ? `, and ${them} is staying put` : `, though ${them} is open to moving`}.`,
       smoking: `One of them smokes and the other doesn't.`,
       drinks: `One of them drinks socially and the other doesn't drink.`,
@@ -230,6 +233,8 @@ export class FakeDate {
         return has("Has a dog") ? `There's a dog at home, and the dog isn't going anywhere. For an allergy that's hard.`
           : has("Has a cat") ? `There's a cat, and the cat was there first. For an allergy that's hard.`
             : has("Allergic") ? `${name} is allergic to pets, so yes, that would be a real problem.` : has("No pets") ? `${name} has no pets. How animals in general go down, I don't know.` : silent;
+      case "age":
+        return `I don't know how ${name} sees that, it isn't in the profile. The closest thing is what ${name} is looking for: "${person.looking}"`;
       case "distance":
         return has("Open to moving") ? `${name} lives in ${city} and is open to moving, so it isn't a wall. Weekends on a train, though? I don't know, that isn't in the profile.`
           : has("Staying put") ? `${name} lives in ${city} and is staying put. A first coffee can be arranged, but somebody would do a lot of travelling.` : silent;

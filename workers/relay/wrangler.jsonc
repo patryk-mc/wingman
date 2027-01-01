@@ -8,7 +8,7 @@
   "vars": {
     // Cloudflare Workers AI, through its OpenAI-style address. Replace ACCOUNT_ID with the
     // Cloudflare account id that `wrangler whoami` prints. The id is not a secret.
-    "UPSTREAM_URL": "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1",
+    "UPSTREAM_URL": "https://api.cloudflare.com/client/v4/accounts/1cf4d16a9a2178cce5dbd43159539a22/ai/v1",
     "ALLOWED_MODELS": "alibaba/qwen3.8-flash",
     // The site asks for its own model name. Every call is sent to this Workers AI model instead.
     "UPSTREAM_MODEL": "@cf/openai/gpt-oss-20b",

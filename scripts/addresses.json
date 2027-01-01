@@ -1,6 +1,6 @@
 {
-  "main": "https://wingman-date.pages.dev",
-  "cafe": "https://wingman-cafe.pages.dev",
-  "relay": "https://wingman-relay.patryk-mc.workers.dev",
-  "square": "https://wingman-square.patryk-mc.workers.dev"
+  "main": "https://wingman-date.trywingman.workers.dev",
+  "cafe": "https://wingman-cafe.trywingman.workers.dev",
+  "relay": "https://wingman-relay.trywingman.workers.dev",
+  "square": "https://wingman-square.trywingman.workers.dev"
 }

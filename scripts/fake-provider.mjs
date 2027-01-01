@@ -160,7 +160,7 @@ export class Script {
     if (turn.user.startsWith("MESSAGE")) {
       return { tool: "date", args: { request: "Pass on my message" } };
     }
-    if (/^(plan my|book the plan|say yes)/i.test(turn.user)) {
+    if (/^(ask the planner to )?(plan my|book the plan|say yes)/i.test(turn.user)) {
       const answer = Script.result(turn, "planner");
       return answer === null ? { tool: "planner", args: { request: turn.user } } : { text: answer };
     }
@@ -352,7 +352,7 @@ export class Script {
     const date = (turn.user.match(/\d{4}-\d\d-\d\d/) || [])[0] || "";
     const cafeTool = turn.tools.find((name) => /juniper/.test(name));
     const cafe = Script.result(turn, cafeTool);
-    if (/^book the plan/i.test(turn.user)) {
+    if (/^(ask the planner to )?book the plan/i.test(turn.user)) {
       const time = (turn.user.match(/ at (\d\d:\d\d)/) || [])[1];
       if (cafe === null) {
         return { tool: cafeTool, args: { request: `Book a table for two on ${date} at ${time}.` } };

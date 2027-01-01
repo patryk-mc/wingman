@@ -246,6 +246,9 @@ export async function matchWithMaya(page) {
 /** A plan for Maya that passes every rule. 14 November 2026 is a Saturday. */
 export const GOOD_PLAN = { profileId: "maya", slot: "sat_afternoon", date: "2026-11-14", time: "15:00", venue: "juniper", pricePerPerson: 9 };
 
+/** What the café's assistant says before GOOD_PLAN may be proposed by a model. */
+export const CAFE_ANSWER = "Free for two on 2026-11-14: 14:30, 15:00 and 16:00. A coffee date is about €9 per person.";
+
 /** Publish the visitor, load the live list and reach a mutual yes with LIVE. */
 export async function matchWithLive(page, square) {
   page.setMyFields(ME);

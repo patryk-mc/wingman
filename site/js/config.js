@@ -5,7 +5,7 @@ const LOCAL = typeof location !== "undefined" && /^(127\.0\.0\.1|localhost|\[::1
 
 export const CONFIG = {
   /** The square: profile list, profile files, yes signals, shared date preferences and plans. */
-  squareUrl: LOCAL ? "http://localhost:8787" : "https://wingman-square.patryk-mc.workers.dev",
+  squareUrl: LOCAL ? "http://localhost:8787" : "https://wingman-square.trywingman.workers.dev",
 
   /** Public venues a plan may use. Code checks a plan against this list, not the AI. */
   venues: {
@@ -17,7 +17,7 @@ export const CONFIG = {
       area: "Old town",
       opens: "09:00",
       closes: "20:00",
-      page: LOCAL ? "http://localhost:8081/" : "https://wingman-cafe.pages.dev/",
+      page: LOCAL ? "http://localhost:8081/" : "https://wingman-cafe.trywingman.workers.dev/",
     },
   },
 };

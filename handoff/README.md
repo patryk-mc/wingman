@@ -23,8 +23,8 @@ This folder tells a new person, or their AI agent, everything needed to understa
 | The spec we follow | `docs/` in the organisers' repo |
 | The Stage 1 checker judges run | `conformance/check_site.mjs` in the organisers' repo |
 | The skill both sites were built with | `skills/agentify-website/` in the organisers' repo |
-| Live main site | Not deployed yet. Planned: `https://wingman-date.pages.dev` |
-| Live café | Not deployed yet. Planned: `https://wingman-cafe.pages.dev` |
+| Live main site | `https://wingman-date.trywingman.workers.dev` (deployed 1 Jan 2027) |
+| Live café | `https://wingman-cafe.trywingman.workers.dev` (deployed 1 Jan 2027) |
 | Live AI relay | Not deployed yet. Planned: `https://wingman-relay.<account>.workers.dev` |
 | Live square | Not deployed yet. Planned: `https://wingman-square.<account>.workers.dev` |
 | The free AI | Cloudflare Workers AI, on Patryk's Cloudflare account. Its free allowance is 10,000 "neurons" a day |

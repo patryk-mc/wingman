@@ -70,4 +70,16 @@ Each takes a few minutes and must end with `Result: PASS`. Locally it can't test
 
 ## Deploy
 
-Only Patryk deploys; it needs his Cloudflare login. The order is: create the D1 database and apply `workers/square/schema.sql`, deploy the two Workers, set the relay's key with `wrangler secret put PROVIDER_API_KEY`, deploy the two Pages sites, run `scripts/set-addresses.mjs` with the real addresses (this also sets the square's `SITE_ORIGIN`), rebuild both network files, redeploy the sites and the square, then run the checker on the live address.
+Only Patryk deploys; it needs his Cloudflare login (a Cloudflare account used for Wingman only). Everything is live since 1 Jan 2027, and the real addresses are already in the files (`scripts/addresses.json`).
+
+To deploy a change:
+
+```
+cd workers/square && wrangler d1 execute wingman-square --remote --file=schema.sql   # only when schema.sql changed
+cd deploy && wrangler deploy -c wingman-date.jsonc      # the main site, from site/
+cd deploy && wrangler deploy -c wingman-cafe.jsonc      # the café, from cafe/
+cd workers/square && wrangler deploy                    # straight after the site, every time
+cd workers/relay && wrangler deploy                     # only when the relay changed
+```
+
+The two sites are static files served by Cloudflare Workers (Cloudflare has folded Pages into Workers). `site/.assetsignore` and `cafe/.assetsignore` keep tests out of the upload. The relay's key is a secret on Cloudflare (`wrangler secret put PROVIDER_API_KEY`), never a file in the repo. After a deploy, run the checker on the live address without `--local-site --scripted-only`. If an address ever changes, run `scripts/set-addresses.mjs`, rebuild both network files and deploy everything again.

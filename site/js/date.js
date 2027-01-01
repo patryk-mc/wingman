@@ -228,8 +228,9 @@ export class DateNight {
       words: (raw) => {
         const { plain } = ROUNDS[rounds.length];
         const request = DateScript.clip(DateNight.plainRequest(raw, plain), DATE_LIMITS.request);
-        // A small model may ask the same thing again. Then the round's own question goes out.
-        return rounds.some((round) => round.request === request) ? plain : request;
+        // A small model may ask the same thing again, or hand back the question it was just
+        // asked. Then the round's own question goes out.
+        return rounds.some((round) => round.request === request || round.answer.endsWith(request)) ? plain : request;
       },
       onRequest: (request) => {
         tell({ request: request, answer: "" });
@@ -579,6 +580,10 @@ export class DateNight {
     // is the only answer, or the card would name one person and reach another.
     const resolveLink = engine.resolveLink.bind(engine);
     engine.resolveLink = async (reference, network, ...rest) => {
+      // The word "date" in "plan my first date" leads a small model to the wrong agent.
+      if (App.page.dateToolRefusal()) {
+        throw new Error(App.page.dateToolRefusal());
+      }
       const profile = App.page.selectedProfile();
       if (!profile || profile.flagged) {
         throw new Error(profile ? "The selected profile was flagged by the catfish check, so it can't be contacted." : "No profile is selected on the page.");
@@ -633,7 +638,7 @@ export class DateNight {
     const wrapped = Object.create(session);
     wrapped.invoke = async (request, options) => {
       const output = await session.invoke(request, options);
-      App.page.hearVenue(JSON.stringify(output?.result ?? ""));
+      App.page.hearVenue(JSON.stringify(output?.result ?? ""), String(request?.user_message?.text ?? ""));
       return output;
     };
     return wrapped;
@@ -698,7 +703,8 @@ export class DateNight {
         plain = text.replace(/^\{\s*["']?\w+["']?\s*:\s*/, "").replace(/\s*\}$/, "").replace(/^["']|["']$/g, "");
       }
     }
-    return plain.trim() || nothing;
+    // It may also copy the label its own lines have in the conversation so far.
+    return plain.trim().replace(/^(?:you|your wingman|message|request)\s*:\s*/i, "") || nothing;
   }
 
   /** A short reason a visitor can read. */

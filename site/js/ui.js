@@ -90,6 +90,7 @@ export class PageUi {
   static passed = ""; // the id of the person the visitor just said "Not for me" to
   static reading = false; // true while a profile on another website is being read
   static scouting = false; // true while the wingman looks for people
+  static picksBefore = null; // the picks when the wingman's turn began
   static picked = null; // the picks that were last brought on screen
   static stageArt = { key: "", node: null }; // the picture of the date, kept through redraws
   static turn = false; // true while the chat is answering
@@ -274,12 +275,24 @@ export class PageUi {
         return;
       }
       PageUi.turn = active;
-      if (!active) {
+      if (active) {
+        PageUi.picksBefore = App.page.picks;
+      } else {
+        App.page.planning = false;
+        PageUi.showNamed();
         PageUi.scouting = false;
         PageUi.endBooking();
       }
       PageUi.render();
     }).observe(bar, { attributes: true, attributeFilter: ["data-turn-active"] });
+  }
+
+  /** When a turn ended without new picks, show the people the wingman only named in the chat. */
+  static showNamed() {
+    const history = globalThis.__nsweb?.engine?.history ?? [];
+    if (App.page.picks === PageUi.picksBefore && history.at(-1)?.role === "assistant") {
+      App.page.picksFromAnswer(history.at(-2)?.content, history.at(-1).content);
+    }
   }
 
   static render() {
@@ -463,7 +476,7 @@ export class PageUi {
     PageUi.passed = "";
     App.page.clearPicks?.();
     PageUi.show("people", true);
-    if (!(await PageUi.tell("Find me someone worth a coffee.", false))) {
+    if (!(await PageUi.tell("Find me someone worth a coffee, and show your picks on the page.", false))) {
       PageUi.scouting = false;
       PageUi.say("people", "Your wingman isn't connected yet. Try again in a moment, or pick someone yourself below.");
     }
@@ -1867,7 +1880,9 @@ export class PageUi {
   }
 
   static async sendToChat(text) {
+    App.page.planning = true; // until this turn ends
     if (!(await PageUi.tell(text))) {
+      App.page.planning = false;
       PageUi.say("plan", "Your wingman isn't connected. Try again in a moment.");
     }
   }
@@ -1877,7 +1892,7 @@ export class PageUi {
   static askPlan(profile, time) {
     PageUi.awaiting = "plan";
     PageUi.contact = { phase: "idle", venue: true };
-    PageUi.sendToChat(`Plan my first date with ${profile.name.split(" ")[0]} (profile id ${profile.id}). We are both free on ${time.label}, ${time.date}, between ${time.from} and ${time.to} (slot ${time.slot}). Ask the café what is free then for two and what it costs, then propose a plan.`);
+    PageUi.sendToChat(`Ask the planner to plan my first date with ${profile.name.split(" ")[0]} (profile id ${profile.id}). We are both free on ${time.label}, ${time.date}, between ${time.from} and ${time.to} (slot ${time.slot}). Ask the café what is free then for two and what it costs, then propose a plan.`);
   }
 
   /**
@@ -1909,7 +1924,7 @@ export class PageUi {
     PageUi.say("plan", "");
     const plan = App.page.planWith(profile);
     PageUi.awaiting = "booking";
-    await PageUi.sendToChat(`Book the plan with ${profile.name.split(" ")[0]} (profile id ${profile.id}): a table for two at ${plan.venueName} on ${plan.date} at ${plan.time}. Then record the café's booking reference.`);
+    await PageUi.sendToChat(`Ask the planner to book the plan with ${profile.name.split(" ")[0]} (profile id ${profile.id}): a table for two at ${plan.venueName} on ${plan.date} at ${plan.time}. Then record the café's booking reference.`);
   }
 
   /** Who has approved a plan with a real match. */

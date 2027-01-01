@@ -22,13 +22,13 @@
     }
   ],
   "llm_router": {
-    "base_url": "https://wingman-relay.patryk-mc.workers.dev/v1",
+    "base_url": "https://wingman-relay.trywingman.workers.dev/v1",
     "publisher_funded": true,
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "allowed_peers": [
-    "https://wingman-cafe.pages.dev"
+    "https://wingman-cafe.trywingman.workers.dev"
   ],
   "peer_policy": {
     "mode": "open",

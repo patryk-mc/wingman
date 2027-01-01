@@ -10,7 +10,7 @@ import { PlanRules } from "../js/plan-rules.js";
 import { ProfileTemplate, TEXT_FIELDS } from "../js/profile-template.js";
 import { ROUNDS } from "../js/date-script.js";
 import { Engine } from "../runtime/engine.js";
-import { COFFEE_REPORT, GOOD_PLAN, LIVE, ME, SQUARE, NOW, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage } from "./helpers.mjs";
+import { CAFE_ANSWER, COFFEE_REPORT, GOOD_PLAN, LIVE, ME, SQUARE, NOW, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage } from "./helpers.mjs";
 
 const HOST = "https://someone.example";
 const ADDRESS = `${HOST}/zoe_profile`;
@@ -175,7 +175,7 @@ test("the assistant can record only a reference the café gave in this visit", a
   const session = { invoke: async () => ({ result: { text: "Booked. Reference JUN-ZZ22." } }) };
   const engine = { resolveRemote: async () => session, resolveLink: async () => null };
   DateNight.protectChat(engine);
-  await (await engine.resolveRemote("https://wingman-cafe.pages.dev/juniper_cafe")).invoke({});
+  await (await engine.resolveRemote("https://wingman-cafe.trywingman.workers.dev/juniper_cafe")).invoke({});
   assert.equal((await record()).ok, true);
 });
 
@@ -301,7 +301,7 @@ async function chatActions() {
   registerActions({ register: (action) => actions.register({ base: base, network: "wingman" }, action) });
   const booked = [];
   const text = { type: "string" };
-  actions.register({ base: "https://wingman-cafe.pages.dev", network: "juniper_cafe" }, {
+  actions.register({ base: "https://wingman-cafe.trywingman.workers.dev", network: "juniper_cafe" }, {
     name: "book_table", description: "Book.", inputSchema: { type: "object", properties: { date: text, time: text }, required: ["date", "time"] },
     execute: (args) => { booked.push(args); return { ok: true }; },
   });
@@ -317,6 +317,7 @@ async function chatActions() {
 test("a small model's plan passes the runtime's strict check once it is put in order", async () => {
   App.page.now = NOW;
   await matchWithMaya(App.page);
+  App.page.hearVenue(CAFE_ANSWER);
   const { run } = await chatActions();
   const result = await run("propose_plan", { profileId: "maya", date: "2026-11-14", time: "15:00:00", venue: "Juniper Café", pricePerPerson: "€9", note: "nice" });
   assert.equal(result.ok, true);

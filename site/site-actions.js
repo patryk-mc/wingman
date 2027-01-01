@@ -80,7 +80,7 @@ class SiteActions {
   static shortlistPeopleAction() {
     return {
       name: "shortlist_people",
-      description: "Show one to three people from website_list_profiles on the page as the wingman's picks, best first, each with a reason. Call it only when the visitor asks for someone to meet. Contacts nobody. The site refuses an unknown, flagged or repeated person.",
+      description: "Show one to three people from website_list_profiles on the page as the wingman's picks, best first, each with a reason. Call website_list_profiles first. Call it only when the visitor asks for someone to meet, and then every time. Contacts nobody. The site refuses an unknown, flagged or repeated person.",
       effect: "write",
       inputSchema: {
         type: "object",
@@ -96,7 +96,7 @@ class SiteActions {
               required: ["profileId", "reason"],
               properties: {
                 profileId: { type: "string", description: "A profile id from website_list_profiles." },
-                reason: { type: "string", description: "One plain, true line, at most 160 characters, from both profiles. No score." },
+                reason: { type: "string", description: "One plain, true sentence to the visitor, at most 160 characters: something this person does or cares about, and what in 'you' it goes with. Not their pets, city or habits. Such as: Plays in a band, and you're learning the drums. No score." },
               },
             },
           },
@@ -185,7 +185,7 @@ class SiteActions {
   }
 
   static proposePlan(args) {
-    return App.page.proposePlan(args);
+    return App.page.proposePlan(args, true);
   }
 
   static recordBookingAction() {

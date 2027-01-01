@@ -5,13 +5,13 @@
   // Invocation logs keep request headers, with the visitor's IP address. Leave them off.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
   // Our own site. A profile address opened in a browser leads to that person's page there.
-  "vars": { "SITE_ORIGIN": "https://wingman-date.pages.dev" },
+  "vars": { "SITE_ORIGIN": "https://wingman-date.trywingman.workers.dev" },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "wingman-square",
       // Paste the id that `wrangler d1 create wingman-square` prints. Local runs don't need it.
-      "database_id": "REPLACE_WITH_YOUR_DATABASE_ID"
+      "database_id": "377b6133-ac0c-4c4b-8255-d26e4b082256"
     }
   ],
   // Once a day at 03:17 UTC: delete shared preferences and plans older than 7 days.

@@ -35,7 +35,7 @@ const { AssistantMount } = await import("../site.js");
 // The page object and the code that draws it live in js/, not in a script.js.
 const { App, WingmanPage } = await import("../js/app.js");
 const { PageUi } = await import("../js/ui.js");
-const { GOOD_PLAN, NOW, giveDate, matchWithMaya } = await import("./helpers.mjs");
+const { CAFE_ANSWER, GOOD_PLAN, NOW, giveDate, matchWithMaya } = await import("./helpers.mjs");
 // The site uses today's date. Pin it through the page's own hook, so fixed dates pass on
 // any day. It is Wednesday 11 November 2026.
 App.page.now = NOW;
@@ -407,7 +407,7 @@ class AgentifiedSiteTest {
     // This site differs from the template: a profile can be hosted on any origin, chosen
     // at run time, so the policy must be open. The café stays the only listed partner.
     assert.equal(loaded.manifest.peer_policy.mode, "open");
-    assert.deepEqual(loaded.manifest.allowed_peers, ["https://wingman-cafe.pages.dev"]);
+    assert.deepEqual(loaded.manifest.allowed_peers, ["https://wingman-cafe.trywingman.workers.dev"]);
     assert.deepEqual(Object.keys(loaded.config.link_slots), ["date"], "The date slot is the only run-time link.");
     // The partner rules stay exactly when the front agent calls a partner site.
     // This site has two agents that call out: wingman through the date link slot, which is
@@ -416,7 +416,7 @@ class AgentifiedSiteTest {
     for (const spec of AgentifiedSiteTest.agents(loaded)) {
       partners.set(spec.name, (spec.tools || []).filter((ref) => ["remote", "link"].includes(loaded.network.classifyTool(ref).kind)));
     }
-    assert.deepEqual(Object.fromEntries(partners), {wingman: ["date"], planner: ["https://wingman-cafe.pages.dev/juniper_cafe"]});
+    assert.deepEqual(Object.fromEntries(partners), {wingman: ["date"], planner: ["https://wingman-cafe.trywingman.workers.dev/juniper_cafe"]});
     for (const [agent, refs] of partners) {
       const instructions = loaded.network.getAgentSpec(agent).instructions;
       assert.equal(instructions.includes("Partner tools ask another site's assistant"), refs.length > 0, "Keep {partner_rules} exactly when the agent calls a partner site.");
@@ -634,6 +634,7 @@ class AgentifiedSiteTest {
     const ctx = AgentifiedSiteTest.context(loaded, registry, new ScriptedModel([]), AgentifiedSiteTest.approve);
     const entry = await AgentifiedSiteTest.tool(loaded, ctx, WRITE_ACTION);
     await AgentifiedSiteTest.arrangeIrreversibleState(registry);
+    App.page.hearVenue(CAFE_ANSWER);
     const before = await AgentifiedSiteTest.readState(registry);
     AgentifiedSiteTest.clearFocus();
     const receipt = await dispatchToolCall(ctx, entry, GOOD_PLAN, null, []);
