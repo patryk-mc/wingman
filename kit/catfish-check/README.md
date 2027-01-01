@@ -25,7 +25,7 @@ Give it a folder that holds `agent-manifest.json`, or the address of a hosted pr
 
 - Tools, links to other sites, website actions, or more than one agent. A profile only has to answer questions.
 - Text that gives a visiting agent orders, changes its role or tells it what to recommend.
-- Requests for contact details, talk of money, web links and phone numbers.
+- Requests for contact details, talk of money, web links, email addresses and phone numbers.
 
 ## What it can't do
 

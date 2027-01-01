@@ -45,7 +45,7 @@ On the Wingman site, open **People** and paste the address into **Add someone wh
 Wingman checks every outside profile in plain code before its agent runs, and refuses it if any of these fail:
 
 - One agent only, with no tools, links, actions, MCP servers or coded tools. A profile only answers questions.
-- No text that tries to instruct the other wingman, asks for contact details or money, or contains links or phone numbers.
+- No text that tries to instruct the other wingman, asks for contact details or money, or contains links, email addresses or phone numbers.
 
 Files built with `make-profile.mjs` pass these checks. If you edit the instructions by hand, the whole text is checked, not only your answers.
 

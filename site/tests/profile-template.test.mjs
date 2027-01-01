@@ -133,3 +133,16 @@ test("factLines lists only known facts, in the fixed order", () => {
   assert.deepEqual(ProfileTemplate.factLines(null), []);
   assert.equal(Object.keys(FACTS).length, 5);
 });
+
+test("an age with a decimal counts as its whole years, and never passes for no age", () => {
+  for (const age of [17.5, "17.9", "16,9", "0017"]) {
+    assert.ok(ProfileTemplate.isMinor(age), String(age));
+    assert.equal(ProfileTemplate.clean({ age }).age, undefined, String(age));
+  }
+  assert.equal(ProfileTemplate.isMinor("18.5"), false);
+  assert.equal(ProfileTemplate.clean({ age: "18.5" }).age, 18);
+  for (const age of ["", "old", null, 1000]) {
+    assert.equal(ProfileTemplate.isMinor(age), false, String(age));
+    assert.equal(ProfileTemplate.clean({ age }).age, undefined, String(age));
+  }
+});

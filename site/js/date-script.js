@@ -213,6 +213,14 @@ export class DateScript {
     ].join("\n");
   }
 
+  /** A model's markdown as plain words: no headings, list marks, bold, italics or code marks. */
+  static withoutMarkdown(text) {
+    return text
+      .replace(/^[ \t]*(?:#{1,6}|[-*+>])[ \t]+/gm, "")
+      .replace(/\*\*|__|`/g, "")
+      .replace(/\*(\S(?:[^*\n]*\S)?)\*/g, "$1");
+  }
+
   /** A text of at most max characters, cut after a sentence when there is one, or between words. */
   static clip(text, max) {
     if (text.length <= max) {

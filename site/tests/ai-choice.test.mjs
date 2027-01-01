@@ -142,7 +142,7 @@ test("only the words free and own are ever stored or believed", () => {
 });
 
 test("our own code never touches the key field or the runtime's saved key", async () => {
-  const names = (await readdir(SITE, { recursive: true })).filter((name) => /\.(js|html)$/.test(name) && !/^(runtime|tests)\//.test(name));
+  const names = (await readdir(SITE, { recursive: true })).map((name) => name.replaceAll("\\", "/")).filter((name) => /\.(js|html)$/.test(name) && !/^(runtime|tests)\//.test(name));
   assert.ok(names.includes("js/ai-choice.js") && names.includes("site.js") && names.includes("index.html"));
   // The runtime's engine holds the key in use. Only these two lines may name it: one asks
   // whether there is one, the other gives a date's engine the same setup as the chat's.

@@ -167,6 +167,23 @@ test("a deleted person's link says so, and an unreachable square offers another 
   assert.equal(document.getElementById("person-heading").textContent, "Meet Jo");
 });
 
+test("what was said while booking is gone once the table is booked", async (t) => {
+  const { page, square } = open(t);
+  const jo = await matchWithLive(page, square);
+  page.select(jo.id);
+  const plan = { venue: "juniper", venueName: "Juniper Café", area: "Old town", date: "2026-11-14", time: "15:00", pricePerPerson: 8, approved: { you: true, match: true } };
+  const times = { times: ["sat_afternoon"], budget: 15, area: "No preference" };
+  page.state.shared[jo.url] = { you: times, match: times };
+  page.state.plans[jo.url] = { ...plan, status: "proposed", reference: "" };
+  PageUi.render();
+  PageUi.say("plan", "Your match is booking the table right now.");
+  assert.match(words(part("plan")), /booking the table right now/);
+  page.state.plans[jo.url] = { ...plan, status: "booked", reference: "JUN-7KQ2" };
+  PageUi.render();
+  assert.match(words(part("plan")), /JUN-7KQ2/);
+  assert.doesNotMatch(words(part("plan")), /booking the table right now/);
+});
+
 test("a published profile gives its owner a link to copy", async (t) => {
   const { page } = open(t);
   await page.publish(true);
