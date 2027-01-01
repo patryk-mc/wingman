@@ -2,6 +2,10 @@
 
 Dating without the dating app. Your AI wingman meets another person's wingman, reports back on whether you two should meet, and on a mutual yes asks three places' own agents what is free and plans a first date at the one that suits you both.
 
+**Try it: [wingman-date.trywingman.workers.dev](https://wingman-date.trywingman.workers.dev)**. No sign-up and no key needed.
+
+![The Wingman landing page: "Meet someone new. Your wingman goes first."](docs/landing.png)
+
 Built for the Open Agentic Web Challenge on the organisers' open [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) runtime. Everything runs in the visitor's browser. There is no app, no account and no matching algorithm on a server.
 
 ## Why it is different
@@ -31,6 +35,17 @@ The demo people and the three places are fictional and labelled so. A made-up ma
 | Harbour Table | `harbour/` | The same, for a restaurant. Riverside, dinner, about €24, evenings, closed on Mondays |
 | The Kiln Room | `kiln/` | The same, for a pottery studio. Old town, taster sessions at fixed times, about €14, closed on Mondays and Tuesdays |
 | Profile kit | `kit/profile/` | Build and host your own profile anywhere |
+
+Live addresses:
+
+| Site | Address |
+|---|---|
+| Wingman | https://wingman-date.trywingman.workers.dev |
+| Juniper Café | https://wingman-cafe.trywingman.workers.dev |
+| Harbour Table | https://wingman-harbour.trywingman.workers.dev |
+| The Kiln Room | https://wingman-kiln.trywingman.workers.dev |
+
+Plain JavaScript with no framework and no build step for the pages. The organisers' browser runtime is used unchanged.
 
 ### Code decides, the AI explains
 
@@ -76,6 +91,10 @@ node conformance/check_site.mjs http://127.0.0.1:8080/ --local-site --scripted-o
 
 See [kit/profile/README.md](kit/profile/README.md).
 
+## Who made it
+
+Patryk McGlynn and Leo, for the Open Agentic Web Challenge (January 2027).
+
 ## Licence
 
-Apache-2.0. The browser runtime in each site's `runtime/` folder is copied unchanged from the organisers' repo, also Apache-2.0.
+[Apache-2.0](LICENSE). The browser runtime in each site's `runtime/` folder is copied unchanged from the organisers' repo, also Apache-2.0.
