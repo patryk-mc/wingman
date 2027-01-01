@@ -34,6 +34,10 @@ const LOOKS = {
   wei: { skin: "#f1cda6", shade: "#d9ab80", hair: "crop", tone: "#17151b", top: "#4b4f63", back: "#dfd2dd", extra: ["glasses"] },
   rosa: { skin: "#e2a980", shade: "#c5885e", hair: "bob", tone: "#8e8580", top: "#5d3f63", back: "#ead2cd", extra: ["frames", "lines"] },
   eli: { skin: "#f8d3bb", shade: "#e3ae90", hair: "shag", tone: "#c9743a", top: "#64763f", back: "#dfd2dd", extra: ["freckles"] },
+  clara: { skin: "#eec3a0", shade: "#d3a07a", hair: "pony", tone: "#2a1a17", top: "#2f6672", back: "#efd9b0", extra: ["hoops"] },
+  felix: { skin: "#f2cbaa", shade: "#d9a883", hair: "short", tone: "#8a8078", top: "#5a5348", back: "#d3dbdf", extra: ["glasses", "stubble"] },
+  layla: { skin: "#cf9566", shade: "#b1784c", hair: "straight", tone: "#241719", top: "#b0532f", back: "#dcdfca", extra: ["studs"] },
+  theo: { skin: "#8a5536", shade: "#6f4128", hair: "quiff", tone: "#1e1517", top: "#3f6b45", back: "#ead2cd", extra: ["beard"] },
   riley: { skin: "#f4c6a5", shade: "#dda37d", hair: "waves", tone: "#a8452a", top: "#7a1f2e", back: "#ead2cd", extra: ["freckles"] },
 };
 /** The looks a visitor can choose for themselves. */

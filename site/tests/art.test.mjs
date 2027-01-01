@@ -18,7 +18,7 @@ test("every made-up person has their own drawing, and the flagged one is a stran
     assert.doesNotMatch(art.innerHTML, /undefined|NaN/, profile.id);
     drawings.add(art.innerHTML);
   }
-  assert.equal(drawings.size, 24);
+  assert.equal(drawings.size, 28);
   const catfish = DEMO_PROFILES.find((profile) => profile.catfish);
   assert.equal(Art.of({ ...catfish, flagged: true }).innerHTML, Art.stranger().innerHTML);
 });

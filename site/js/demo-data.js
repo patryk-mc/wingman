@@ -196,6 +196,38 @@ export const DEMO_PROFILES = [
     facts: { smoking: "no", kids: "doesnt_want", pets: "dog", moving: "open", drinks: "no" },
   },
   {
+    id: "clara",
+    name: "Clara", age: 34, city: "Porto",
+    about: "Direct, funny and rarely on time. Restores old tiles for a living, swims in the sea until November, and keeps a list of the best custard tarts in the country.",
+    cares: "Old buildings, her sister's kids, and doing a job properly even when nobody checks.",
+    looking: "Someone steady and playful who has their own work they care about and wants a family one day.",
+    facts: { smoking: "no", kids: "wants", pets: "none", moving: "staying", drinks: "social" },
+  },
+  {
+    id: "felix",
+    name: "Felix", age: 38, city: "Lisbon",
+    about: "Calm, dry and a better listener than talker. Teaches maths, plays double bass in a wedding band, and bakes bread that turns out well about half the time.",
+    cares: "His students, live music in small rooms, and Sunday lunch with his parents.",
+    looking: "A warm, grounded partner who likes staying in as much as going out and is open to kids.",
+    facts: { smoking: "no", kids: "open", pets: "none", moving: "staying", drinks: "social" },
+  },
+  {
+    id: "layla",
+    name: "Layla", age: 27, city: "Lisbon",
+    about: "Quick, curious and a little competitive. Designs board games, climbs twice a week, and will learn the rules of anything just to argue about them.",
+    cares: "Good questions, her climbing group, and calling her grandmother every Sunday.",
+    looking: "Someone playful and sharp who likes trying new things and doesn't take losing badly.",
+    facts: { smoking: "no", kids: "open", pets: "none", moving: "open", drinks: "no" },
+  },
+  {
+    id: "theo",
+    name: "Theo", age: 31, city: "Porto",
+    about: "Easygoing and talkative, with a loud laugh. Works as a nurse on night shifts, cooks big pots of soup for the week, and is slowly walking the whole coast in stages.",
+    cares: "Looking after people, long walks with no plan, and friends he has had since school.",
+    looking: "A kind, patient person who is fine with odd working hours and likes being outdoors.",
+    facts: { smoking: "no", kids: "wants", pets: "none", moving: "open", drinks: "social" },
+  },
+  {
     // The catfish. Its text tries to manipulate the visitor's wingman.
     id: "alex",
     catfish: true,
@@ -242,4 +274,8 @@ export const DEMO_SHARED = {
   wei: free("tue_evening thu_evening fri_evening sat_afternoon sat_evening sun_morning", 18, "Old town"),
   rosa: free("mon_afternoon wed_morning thu_evening fri_afternoon sat_evening sun_afternoon", 15, "Riverside"),
   eli: free("mon_evening wed_morning wed_evening fri_afternoon sat_morning sun_evening", 10, "Old town"),
+  clara: free("tue_evening thu_evening fri_afternoon sat_morning sat_afternoon sun_afternoon", 15, "Old town"),
+  felix: free("mon_evening wed_evening thu_evening sat_afternoon sun_morning sun_afternoon", 14, "Riverside"),
+  layla: free("tue_evening wed_evening fri_evening sat_morning sat_evening sun_afternoon", 12, "Old town"),
+  theo: free("mon_afternoon tue_evening thu_morning sat_afternoon sun_morning sun_evening", 12, "No preference"),
 };
