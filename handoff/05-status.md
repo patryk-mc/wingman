@@ -111,9 +111,9 @@ Typed in the chat: "find me someone who likes hiking" put Kai on the page throug
 
 For the teammate, in rough order of value:
 
-1. Read the Devpost rules in a browser and correct [06-submission.md](06-submission.md) where it disagrees.
+1. Read the Devpost rules in a browser and correct the submission text where it disagrees.
 2. Find testers: up to ten single adults in one city, 18 or over, opted in, first names only. Record real numbers.
-3. Once the site is live, take the screenshots listed in [06-submission.md](06-submission.md).
+3. Once the site is live, take the screenshots for the submission.
 4. Record the video once the redesign is in.
 5. Host one real or fictional profile outside our sites with `kit/profile/`, for example on GitHub Pages, and run a date with it from the live site.
 
