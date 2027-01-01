@@ -83,10 +83,16 @@
 
       <section id="plan-section" data-view-name="plan" aria-labelledby="plan-heading">
         <h1 id="plan-heading" class="view-title">The plan</h1>
-        <div id="plan"></div>
-        <!-- What two people who both said yes write to each other (js/chat-ui.js). -->
+        <!-- Everyone who said yes back, first. Below: the plan with the chosen one, then what
+             the two write to each other (js/chat-ui.js). Beside it: every date at a glance. -->
         <div id="message-people" class="message-people"></div>
-        <div id="message-room"></div>
+        <div class="plan-cols">
+          <div class="plan-main">
+            <div id="plan"></div>
+            <div id="message-room"></div>
+          </div>
+          <aside id="plan-week" class="plan-week" aria-label="Your week"></aside>
+        </div>
       </section>
 
       <section id="you" data-view-name="you" aria-labelledby="you-heading">

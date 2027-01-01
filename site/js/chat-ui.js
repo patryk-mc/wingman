@@ -120,12 +120,11 @@ export class ChatUi {
     PageUi.mount("message-room", booked ? [el("p", { class: "panel", text: `Your match with ${PageUi.firstName(selected)} has ended, so you can't write to each other. The date is still booked at the venue.` })] : []);
   }
 
-  /** Whom else the visitor can write to. */
+  /** Everyone who said yes back, at the top of the plan. */
   static renderPeople(current) {
     const { messages } = App.page;
     const people = messages.people();
-    const others = people.some((profile) => profile !== current);
-    PageUi.mount("message-people", others ? [
+    PageUi.mount("message-people", people.length ? [
       el("h2", { text: "Your matches" }),
       el("div", { class: "row" }, people.map((profile) => el("button", {
         type: "button",
@@ -136,6 +135,39 @@ export class ChatUi {
         onclick: () => App.page.select(profile.id),
       }, [ChatUi.picture(profile), profile.name, messages.hasNew(profile) ? el("i", { class: "dot" }) : null]))),
     ] : []);
+    ChatUi.renderWeek(people, current);
+  }
+
+  /**
+   * Every date at a glance, soonest first, then the matches with no date yet. Pressing one
+   * shows that person's plan.
+   */
+  static renderWeek(people, current) {
+    const rows = people.map((profile) => ({ profile: profile, plan: App.page.planWith(profile) }))
+      .sort((a, b) => ChatUi.weekKey(a).localeCompare(ChatUi.weekKey(b)));
+    PageUi.mount("plan-week", rows.length ? [
+      el("h2", { text: "Your week" }),
+      el("ul", {}, rows.map(({ profile, plan }) => {
+        const name = PageUi.firstName(profile);
+        const day = plan ? new Date(`${plan.date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : "";
+        return el("li", {}, [el("button", {
+          type: "button",
+          class: "week-date",
+          "data-keep": `week-${profile.id}`,
+          "aria-pressed": String(profile === current),
+          onclick: () => { App.page.select(profile.id); PageUi.show("plan"); },
+        }, [
+          el("span", { class: "week-when", text: plan ? `${day}, ${plan.time}` : "No date yet" }),
+          el("strong", { text: plan ? `${name} at ${plan.venueName}` : name }),
+          el("span", { class: "week-state", text: !plan ? "Pick a time together" : plan.status === "booked" ? "Booked" : "Not booked yet" }),
+        ])]);
+      })),
+    ] : []);
+  }
+
+  /** Dates in order of day and time, people without one after them, by name. */
+  static weekKey({ profile, plan }) {
+    return plan ? `0 ${plan.date} ${plan.time} ${profile.name}` : `1 ${profile.name}`;
   }
 
   /** A drawn face for a made-up person. We don't know what a real one looks like. */

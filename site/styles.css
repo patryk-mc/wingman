@@ -395,7 +395,20 @@ button.time { display: grid; justify-content: start; justify-items: start; gap: 
 .dot { flex: none; width: 9px; height: 9px; margin-left: 7px; border-radius: 50%; background: var(--accent); }
 .step[aria-current] .dot, .match-chip[aria-pressed="true"] .dot { background: var(--sun); }
 .message-people { display: grid; gap: 12px; }
-#plan-section > :is(#message-people, #message-room):empty { display: none; }
+:is(#message-people, #message-room, #plan-week):empty { display: none; }
+.plan-cols, .plan-main { display: grid; gap: 18px; min-width: 0; }
+.plan-week { order: -1; padding: 14px 16px; border-radius: 18px; background: var(--card); font-size: 0.92rem; }
+.plan-week h2 { margin: 0 0 6px; font-size: 1rem; }
+.plan-week ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+button.week-date { display: grid; justify-content: stretch; justify-items: start; gap: 1px; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 12px; background: none; color: var(--ink); font-weight: 400; text-align: left; }
+button.week-date:hover { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); }
+button.week-date[aria-pressed="true"] { background: #fff; box-shadow: inset 3px 0 0 var(--accent); }
+.week-when { font-weight: 600; color: var(--accent); }
+.week-state { font-size: 0.85rem; color: var(--soft); }
+@media (min-width: 1240px) {
+  .plan-cols { grid-template-columns: minmax(0, 1fr) 230px; align-items: start; gap: 24px; }
+  .plan-week { order: 0; position: sticky; top: 20px; }
+}
 #message-room { scroll-margin-top: 20px; }
 button.match-chip { gap: 9px; padding: 5px 17px 5px 5px; background: var(--card); color: var(--ink); }
 button.match-chip:hover { background: #fff; box-shadow: inset 0 0 0 1.5px var(--ink); }
