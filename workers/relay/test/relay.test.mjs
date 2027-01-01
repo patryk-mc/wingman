@@ -355,5 +355,5 @@ test("without a second key, or when both refuse, the allowance reply is sent", a
   const response = await chat();
   assert.equal(response.status, 200);
   assert.match(await response.text(), /Allowance used up/);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3, "The second provider is tried twice.");
 });

@@ -73,7 +73,12 @@ async function chat(request, env, config, counter, timeoutMs) {
       // The first provider's own daily allowance can run out before our caps do.
       if (!config.fallbackUrl || !env.FALLBACK_API_KEY) throw error;
       console.warn(`fallback after: ${error.message}`);
-      return callUpstream(fallbackBody(body, config), env.FALLBACK_API_KEY, { ...config, upstreamUrl: config.fallbackUrl }, timeoutMs);
+      const second = () => callUpstream(fallbackBody(body, config), env.FALLBACK_API_KEY, { ...config, upstreamUrl: config.fallbackUrl }, timeoutMs);
+      // A free plan refuses now and then. One more try is usually enough.
+      return second().catch((again) => {
+        console.warn(`fallback again after: ${again.message}`);
+        return second();
+      });
     });
     return new Response(upstream, { headers: streamHeaders() });
   } catch (error) {
