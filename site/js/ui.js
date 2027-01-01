@@ -11,6 +11,7 @@ import { App, STORAGE_KEY, WingmanPage } from "./app.js";
 import { Art, MY_LOOKS } from "./art.js";
 import { CalendarFile } from "./calendar-file.js";
 import { Catfish } from "./catfish.js";
+import { CONFIG } from "./config.js";
 import { DateNight } from "./date.js";
 import { ROUNDS } from "./date-script.js";
 import { DEALBREAKERS } from "./dealbreakers.js";
@@ -20,6 +21,7 @@ import { Drawer } from "./drawer.js";
 import { el } from "./el.js";
 import { AREAS, DAYS, PARTS, PlanRules, QUICK_TIMES, TIME_SLOTS } from "./plan-rules.js";
 import { AGE, ASSISTANT_PROMPT, FACTS, ProfileTemplate, TEXT_FIELDS } from "./profile-template.js";
+import { VenueChoice } from "./venue-choice.js";
 
 const SAMPLE_ME = {
   name: "Riley",
@@ -56,14 +58,22 @@ const CONTACT = {
   idle: [["off", "off"], (who) => `Not contacted yet. You'll be asked before ${who} is.`],
   wait: [["done", "wait"], (who) => `Waiting for your OK to contact ${who}. The card is in the chat.`],
   ask: [["done", "out"], (who) => `Talking to ${who} now…`],
-  window: [["done", "wait"], () => "The café wants you to confirm in its own window. Open it from the chat."],
+  window: [["done", "wait"], (who) => `${who[0].toUpperCase()}${who.slice(1)} wants you to confirm in its own window. Open it from the chat.`],
   done: [["done", "done"], (who) => `${who[0].toUpperCase()}${who.slice(1)} answered.`],
   declined: [["done", "stop"], (who) => `You said no, so ${who} was not contacted.`],
   failed: [["done", "stop"], (who) => `${who[0].toUpperCase()}${who.slice(1)} didn't answer.`],
 };
-/** What a coffee date may cost each person, in euros. The middle one is chosen at first. */
+/** What a venue is doing while the places are compared. */
+const ASKING = {
+  idle: "Not asked yet",
+  wait: "Waiting for your OK. The card is in the chat",
+  ask: "Looking at what's free…",
+  done: "Answered",
+  declined: "Not asked, because you said no",
+  failed: "Didn't answer",
+};
+/** What a first date may cost each person, in euros. The middle one is chosen at first. */
 const BUDGETS = [8, 15, 25];
-const CAFE_AGENT = "Juniper Café's agent";
 /** How much of someone's own words fits on a card in a row of cards. */
 const CARD_WORDS = 110;
 
@@ -95,7 +105,8 @@ export class PageUi {
   static stageArt = { key: "", node: null }; // the picture of the date, kept through redraws
   static turn = false; // true while the chat is answering
   static queue = Promise.resolve(); // the steps of a date still to be shown
-  static contact = { phase: "idle", venue: true }; // the chat and another agent, from real events
+  static contact = { phase: "idle", venue: "" }; // the chat and another agent, from real events. venue is its id, or "" for a person's wingman
+  static asking = {}; // how far each venue is in this round, by venue id
   static awaiting = ""; // "plan" or "booking" while the chat works on it for the page
   static booking = false; // true from "Book it" until the chat has the request
 
@@ -209,7 +220,7 @@ export class PageUi {
     ].join("");
     const dialog = el("dialog", { class: "assistant-review", "aria-labelledby": "start-again-title", onclose: () => dialog.remove() }, [
       el("h2", { id: "start-again-title", tabindex: "-1", autofocus: true, text: "Start the demo again?" }),
-      el("p", { text: `This clears your profile, dealbreakers, dates and plans from this browser, and empties your chats with your wingman and with other people's.${also} A table you booked stays booked at the café.` }),
+      el("p", { text: `This clears your profile, dealbreakers, dates and plans from this browser, and empties your chats with your wingman and with other people's.${also} A date you booked stays booked at the venue.` }),
       status,
       el("button", { type: "button", text: "Start again", onclick: async (event) => {
         event.target.disabled = true;
@@ -279,6 +290,14 @@ export class PageUi {
         PageUi.picksBefore = App.page.picks;
       } else {
         App.page.planning = false;
+        if (App.page.round?.goal === "plan") {
+          // The plan says what came of it. The last place to answer is not the news.
+          PageUi.contact = { phase: "idle", venue: "" };
+        }
+        App.page.finishRound().then(() => {
+          PageUi.endPlanning();
+          PageUi.render();
+        });
         PageUi.showNamed();
         PageUi.scouting = false;
         PageUi.endBooking();
@@ -315,7 +334,8 @@ export class PageUi {
       PageUi.notice.yes = "";
       PageUi.notice.plan = "";
       PageUi.awaiting = "";
-      PageUi.contact = { phase: "idle", venue: true };
+      PageUi.contact = { phase: "idle", venue: "" };
+      PageUi.asking = {};
     }
     ChatUi.markSeen();
     PageUi.renderViews();
@@ -560,7 +580,7 @@ export class PageUi {
     }
     const step = PageUi.step();
     if (step >= 3) {
-      return ["idle", ["", "", "", `Back from ${name}'s wingman, with a verdict`, `You and ${name} both said yes`, `Table booked for you and ${name}`][step]];
+      return ["idle", ["", "", "", `Back from ${name}'s wingman, with a verdict`, `You and ${name} both said yes`, `Your date with ${name} is booked`][step]];
     }
     return ["idle", PageUi.nextPick() ? "Found people for you to meet" : "Ready when you are"];
   }
@@ -1621,7 +1641,7 @@ export class PageUi {
     if (!profile || !page.yesState(profile).mutual) {
       PageUi.mount("plan", [el("div", { class: "panel" }, [
         el("h2", { text: "Nothing to plan yet" }),
-        el("p", { text: "When you both say yes, your wingman asks the café for a table." }),
+        el("p", { text: "When you both say yes, your wingman asks a few places what's free and finds one that suits you both." }),
         el("button", { type: "button", text: "See people", onclick: () => PageUi.show("people", true) }),
       ])]);
       return;
@@ -1654,16 +1674,20 @@ export class PageUi {
     } else if (!plan) {
       const times = page.candidates(profile);
       if (times.length) {
+        // Who has answered goes first, or it would be below the screen.
+        parts.push(contact);
         parts.push(el("div", { class: "panel" }, [
           el("h2", { text: "When suits you?" }),
-          el("p", { text: `You and ${name} are both free then.${demo ? ` ${name}'s times are preset, because they are made up.` : ""} Pick one and your wingman asks the café.` }),
+          el("p", { text: `You and ${name} are both free then.${demo ? ` ${name}'s times are preset, because they are made up.` : ""} Your wingman can ask each place what's free, and this page picks the one that fits you both best.` }),
+          el("button", { type: "button", class: "primary", id: "plan-all", "data-keep": "plan-all", disabled: PageUi.isAsking(), text: "Compare places for all these times", onclick: () => PageUi.askPlan(profile) }),
+          el("p", { class: "small", text: "Or pick one time, and only that is asked about." }),
           PageUi.dayTimes(times, (time) => PageUi.askPlan(profile, time)),
         ]));
-        parts.push(contact);
+        parts.push(PageUi.noPlace(page.choiceFor(profile)));
       } else {
         parts.push(el("div", { class: "panel" }, [
           el("h2", { text: "No time in common yet" }),
-          el("p", { text: `These are the times ${name} is free. Tap one that works for you too. It's added to yours, and your wingman asks the café.` }),
+          el("p", { text: `These are the times ${name} is free. Tap one that works for you too. It's added to yours, and your wingman asks each place.` }),
           PageUi.dayTimes(page.otherTimes(profile), (time) => PageUi.addTime(profile, time)),
         ]));
         parts.push(el("button", { type: "button", class: "quiet", text: "Cancel, no reason needed", onclick: () => PageUi.showResult(App.page.cancelPlan(profile.id)) }));
@@ -1679,7 +1703,7 @@ export class PageUi {
     if (!plan) {
       parts.push(el("p", { class: "status", role: "status", text: PageUi.notice.plan || "" }));
     }
-    PageUi.mount("plan", parts);
+    PageUi.mount("plan", parts.filter(Boolean));
   }
 
   /** A date as a person says it, such as "Saturday 14 November". */
@@ -1694,10 +1718,17 @@ export class PageUi {
    * calls this from the runtime's consent cards and trace events.
    *
    * :param phase: A key of CONTACT.
-   * :param venue: True for the café's agent, false for a person's wingman.
+   * :param venue: The id of the venue whose agent it is, or "" for a person's wingman.
    */
   static setContact(phase, venue) {
     PageUi.contact = { phase: phase, venue: venue };
+    if (venue) {
+      // One card, and one answer to it, covers every place that is compared.
+      const all = PageUi.isComparing() && ["wait", "declined"].includes(phase);
+      for (const id of all ? Object.keys(CONFIG.venues) : [venue]) {
+        PageUi.asking[id] = phase;
+      }
+    }
     PageUi.renderContact();
   }
 
@@ -1705,23 +1736,70 @@ export class PageUi {
     const { phase, venue } = PageUi.contact;
     const profile = App.page.selectedProfile();
     const [links, words] = CONTACT[phase];
-    const text = words(venue ? CAFE_AGENT : `${profile?.name || "the other person"}'s wingman`);
+    const place = venue ? CONFIG.venues[venue] : null;
+    if (place && PageUi.isComparing()) {
+      return PageUi.comparingLine();
+    }
+    const text = words(place ? `${place.name}'s agent` : `${profile?.name || "the other person"}'s wingman`);
     return [
       Art.line([
         { art: Art.you(), name: "You" },
-        { art: Art.mine(), name: venue ? "Your planner" : "Your wingman" },
-        venue || !profile ? { art: Art.cafe(), name: "Café's agent" } : { art: Art.buddy(profile), name: `${PageUi.firstName(profile)}'s wingman` },
+        { art: Art.mine(), name: place ? "Your planner" : "Your wingman" },
+        place || !profile ? { art: Art.venue(venue), name: place ? `${place.name}'s agent` : "Another agent" } : { art: Art.buddy(profile), name: `${PageUi.firstName(profile)}'s wingman` },
       ], links, text),
       el("p", { class: "said", text: text }),
     ];
   }
 
-  /** Draw the wire to the café in the plan, and the same wire at the top of the chat. */
+  /** True while the chat asks the places for a plan. */
+  static isComparing() {
+    return App.page.round?.goal === "plan" || PageUi.awaiting === "plan";
+  }
+
+  /** True while another question to the places has to wait. */
+  static isAsking() {
+    return PageUi.turn || (PageUi.awaiting === "plan" && PageUi.contact.phase === "wait");
+  }
+
+  /** The top of the chat while the places are compared. */
+  static comparingLine() {
+    const phases = Object.keys(CONFIG.venues).map((id) => PageUi.asking[id] ?? "idle");
+    const over = phases.filter((phase) => ["done", "failed"].includes(phase)).length;
+    const text = phases.every((phase) => phase === "declined") ? "You said no, so no place was asked."
+      : over < phases.length ? `Asking ${phases.length} places what's free. ${over} of ${phases.length} done.`
+        : `${phases.filter((phase) => phase === "done").length} of ${phases.length} places answered. This page compares them now.`;
+    return [
+      Art.line([{ art: Art.you(), name: "You" }, { art: Art.mine(), name: "Your planner" }, { art: Art.venue("juniper"), name: `${phases.length} places` }],
+        ["done", phases.includes("declined") ? "stop" : over < phases.length ? "out" : "done"], text),
+      el("p", { class: "said", text: text }),
+    ];
+  }
+
+  /** How far each place is, while they are compared. */
+  static comparison() {
+    return [el("div", { class: "comparing", role: "status" }, [
+      el("h3", { text: "Asking each place's own agent" }),
+      el("ul", { class: "places" }, Object.values(CONFIG.venues).map((venue) => {
+        const phase = PageUi.asking[venue.id] ?? "idle";
+        const heard = App.page.heard[venue.id];
+        const said = phase === "done" && heard?.price ? `Answered. Usually about €${heard.price} each` : ASKING[phase];
+        return el("li", { "data-phase": phase }, [
+          Art.venue(venue.id),
+          el("div", {}, [el("strong", { text: venue.name }), el("span", { text: `${venue.kind}, ${venue.area}. Made up` })]),
+          el("span", { class: "place-state", text: said }),
+        ]);
+      })),
+    ])];
+  }
+
+  /** Draw the wire to the venue in the plan, and the same wire at the top of the chat. */
   static renderContact() {
     const { phase, venue } = PageUi.contact;
     if (typeof window !== "undefined") {
       for (const spot of document.querySelectorAll("#plan .contact")) {
-        spot.replaceChildren(...(venue && phase !== "idle" ? PageUi.contactLine() : []));
+        const comparing = PageUi.isComparing();
+        const show = comparing ? PageUi.turn || phase === "wait" : venue && phase !== "idle";
+        spot.replaceChildren(...(!show ? [] : comparing ? PageUi.comparison() : PageUi.contactLine()));
       }
     }
     // A card that waits for an answer needs the room on a phone.
@@ -1747,6 +1825,16 @@ export class PageUi {
       PageUi.notice.plan = "No booking was recorded for this plan. Press “Book it” to try again, or cancel and pick another time.";
       PageUi.showPlan();
     }
+  }
+
+  /** The chat is done asking the places. When there is no plan, show why on the page. */
+  static endPlanning() {
+    const profile = App.page.selectedProfile();
+    if (PageUi.awaiting !== "plan" || !profile || App.page.planWith(profile)) {
+      return;
+    }
+    PageUi.notice.plan = App.page.choiceFor(profile) ? "" : "Your wingman has no plan yet. Press the button to ask the places again.";
+    PageUi.showPlan();
   }
 
   static showPlan() {
@@ -1849,7 +1937,7 @@ export class PageUi {
    * :param onpick: Called with the time that was pressed.
    */
   static dayTimes(times, onpick) {
-    const busy = PageUi.turn || (PageUi.awaiting === "plan" && PageUi.contact.phase === "wait");
+    const busy = PageUi.isAsking();
     return el("ul", { class: "days" }, PlanRules.byDay(times).map((day) => el("li", {}, [
       el("h3", { text: PageUi.day(day.date) }),
       el("div", { class: "day-times" }, day.times.map((time) => el("button", {
@@ -1883,16 +1971,21 @@ export class PageUi {
     App.page.planning = true; // until this turn ends
     if (!(await PageUi.tell(text))) {
       App.page.planning = false;
+      App.page.endRound();
       PageUi.say("plan", "Your wingman isn't connected. Try again in a moment.");
     }
   }
 
   // The visitor's own message must not carry another person's words, so it has one word of
   // their name at most.
-  static askPlan(profile, time) {
+  /** Have every place asked about one shared time, or about all of them. */
+  static askPlan(profile, time = null) {
     PageUi.awaiting = "plan";
-    PageUi.contact = { phase: "idle", venue: true };
-    PageUi.sendToChat(`Ask the planner to plan my first date with ${profile.name.split(" ")[0]} (profile id ${profile.id}). We are both free on ${time.label}, ${time.date}, between ${time.from} and ${time.to} (slot ${time.slot}). Ask the café what is free then for two and what it costs, then propose a plan.`);
+    PageUi.contact = { phase: "idle", venue: "" };
+    PageUi.asking = {};
+    App.page.beginRound(profile.id, "plan", time ? [time.slot] : null, true);
+    const when = time ? `on ${time.label}, ${time.date}, between ${time.from} and ${time.to} (slot ${time.slot})` : "at the times we are both free";
+    PageUi.sendToChat(`Ask the planner to plan my first date with ${profile.name.split(" ")[0]} (profile id ${profile.id}). Ask every place what is free for two ${when}, compare them, and put a plan forward.`);
   }
 
   /**
@@ -1924,7 +2017,8 @@ export class PageUi {
     PageUi.say("plan", "");
     const plan = App.page.planWith(profile);
     PageUi.awaiting = "booking";
-    await PageUi.sendToChat(`Ask the planner to book the plan with ${profile.name.split(" ")[0]} (profile id ${profile.id}): a table for two at ${plan.venueName} on ${plan.date} at ${plan.time}. Then record the café's booking reference.`);
+    App.page.beginRound(profile.id, "book", null, true);
+    await PageUi.sendToChat(`Ask the planner to book the plan with ${profile.name.split(" ")[0]} (profile id ${profile.id}): ${CONFIG.venues[plan.venue].books} at ${plan.venueName} on ${plan.date} at ${plan.time}. Then record its booking reference.`);
   }
 
   /** Who has approved a plan with a real match. */
@@ -1945,22 +2039,23 @@ export class PageUi {
     const name = PageUi.firstName(profile);
     const booked = plan.status === "booked";
     const parts = [
-      el("div", { class: "couple small-couple", "aria-hidden": "true" }, [Art.you(), Art.of(profile), Art.cafe()]),
+      el("div", { class: "couple small-couple", "aria-hidden": "true" }, [Art.you(), Art.of(profile), Art.venue(plan.venue)]),
       el("p", { class: "label", text: booked ? `Your first date with ${name} is booked` : `First date with ${name}` }),
       el("h2", { class: "when", text: PageUi.day(plan.date) }),
       el("dl", {}, [
         el("div", {}, [el("dt", { text: "Time" }), el("dd", { text: plan.time })]),
-        el("div", {}, [el("dt", { text: "Place" }), el("dd", { text: `${plan.venueName}, ${plan.area}` }), el("dd", { class: "small", text: "A public place, fictional for this demo." })]),
-        el("div", {}, [el("dt", { text: "About" }), el("dd", { text: `€${plan.pricePerPerson} per person` })]),
+        el("div", {}, [el("dt", { text: "Place" }), el("dd", { text: `${plan.venueName}, ${plan.area}` }), el("dd", { class: "small", text: `${CONFIG.venues[plan.venue].kind}. A public place, fictional for this demo.` })]),
+        el("div", {}, [el("dt", { text: "About" }), el("dd", { text: `€${plan.pricePerPerson} per person` }), el("dd", { class: "small", text: "An estimate. Nothing is paid here." })]),
       ]),
     ];
     if (booked) {
       parts.push(el("p", { class: "reference" }, [el("span", { text: "Booking reference" }), el("strong", { text: plan.reference })]));
       parts.push(el("p", { class: "small", text: "The date preferences you both shared have been deleted." }));
       if (profile.gone) {
-        parts.push(el("p", { class: "gone", text: `${name} has deleted their profile since. That doesn't cancel the table.` }));
+        parts.push(el("p", { class: "gone", text: `${name} has deleted their profile since. That doesn't cancel the booking.` }));
       }
     } else {
+      parts.push(PageUi.whyThisPlace(profile, plan));
       const { approved } = plan;
       if (approved.you || approved.match) {
         parts.push(el("p", { class: "tick", text: PageUi.approvalText(profile, approved) }));
@@ -1968,13 +2063,14 @@ export class PageUi {
       if (demo || approved.match) {
         parts.push(el("button", { type: "button", class: "primary", id: "book-date", "data-keep": "book", disabled: PageUi.turn, text: "Book it", onclick: () => PageUi.book(profile) }));
         const both = demo && !approved.you ? `Both people must approve. This button approves for you, and ${name} is made up, so the demo approves for them. ` : approved.you ? "" : "This approves the plan for you. ";
-        parts.push(el("p", { class: "small", text: `${both}Nothing is booked until you confirm in the café's own window.` }));
+        parts.push(el("p", { class: "small", text: `${both}Nothing is booked until you confirm in the ${CONFIG.venues[plan.venue].place}'s own window.` }));
       } else if (!approved.you) {
         parts.push(el("button", { type: "button", class: "primary", "data-keep": "approve", text: "Looks good to me", onclick: () => PageUi.approve(profile) }));
         parts.push(el("p", { class: "small", text: PageUi.approvalText(profile, approved) }));
       }
     }
     parts.push(el("p", { class: "status", role: "status", text: PageUi.notice.plan || "" }));
+    parts.push(booked ? null : PageUi.otherPlaces(profile));
     parts.push(el("div", { class: "row" }, [
       ChatUi.button(profile),
       el("button", { type: "button", class: "quiet", text: "Share with a friend", onclick: () => PageUi.shareWithFriend(profile) }),
@@ -1983,6 +2079,46 @@ export class PageUi {
     ]));
     parts.push(el("p", { class: "small", text: "Checked by this page: a public place, open then, at a time you both chose and within both budgets. This does not verify who anyone is and does not make a date safe." }));
     return el("div", { class: `ticket${booked ? " booked" : ""}` }, parts);
+  }
+
+  /** Why the plan is at this place, or only how its area fits when there was no comparison here. */
+  static whyThisPlace(profile, plan) {
+    const shared = App.page.sharedWith(profile);
+    const why = App.page.choiceFor(profile)?.why
+      || (shared.you && shared.match ? VenueChoice.areaWords(plan.area, shared.you, shared.match, PageUi.firstName(profile)) : "");
+    return why ? el("div", { class: "why" }, [el("h3", { text: "Why this place" }), el("p", { text: why })]) : null;
+  }
+
+  /** The other options of the comparison, and the places that were left out. */
+  static otherPlaces(profile) {
+    const choice = App.page.choiceFor(profile);
+    if (!choice) {
+      return App.page.candidates(profile).length
+        ? el("button", { type: "button", class: "quiet", "data-keep": "compare-again", disabled: PageUi.isAsking(), text: "Compare the places again", onclick: () => PageUi.askPlan(profile) }) : null;
+    }
+    return el("div", { class: "others" }, [
+      choice.options.length ? el("h3", { text: "Other options that fit" }) : null,
+      choice.options.length ? el("div", { class: "options-list" }, choice.options.map(({ plan, name, area, recommended }, index) => el("button", {
+        type: "button", class: "time", "data-keep": `option-${index}`, disabled: PageUi.turn, onclick: () => PageUi.showResult(App.page.choosePlace(profile.id, index)),
+      }, [el("strong", { text: `${name}, ${area}` }), el("span", { text: `${PageUi.day(plan.date)} at ${plan.time}, about €${plan.pricePerPerson} each${recommended ? ". Recommended" : ""}` })]))) : null,
+      choice.options.length ? el("p", { class: "small", text: "Picking one makes a new plan, so you both approve it again." }) : null,
+      PageUi.leftOut(choice),
+    ]);
+  }
+
+  /** The places that are not an option, each with the reason. */
+  static leftOut(choice) {
+    return choice.leftOut.length ? el("ul", { class: "left-out" }, choice.leftOut.map(({ name, reason }) => el("li", { text: `${name}: ${reason}.` }))) : null;
+  }
+
+  /** After a comparison with nothing that fits: why, place by place. */
+  static noPlace(choice) {
+    return choice && !PageUi.turn ? el("div", { class: "panel" }, [
+      el("h2", { text: "No place fits this time" }),
+      PageUi.leftOut(choice),
+      el("p", { text: "You can try another time, or cancel and share more times or another budget." }),
+      el("button", { type: "button", class: "quiet", text: "Cancel, no reason needed", onclick: () => PageUi.showResult(App.page.cancelPlan(App.page.selectedProfile().id)) }),
+    ]) : null;
   }
 
   /** Save the booked date as a calendar file, made here. Nothing is sent anywhere. */
@@ -1995,7 +2131,7 @@ export class PageUi {
       venue: plan.venueName,
       area: plan.area,
     });
-    PageUi.download("coffee-date.ics", text, "text/calendar;charset=utf-8");
+    PageUi.download("first-date.ics", text, "text/calendar;charset=utf-8");
   }
 
   /** Approve for the visitor. In the demo, the made-up match then approves too, and the page says so. */

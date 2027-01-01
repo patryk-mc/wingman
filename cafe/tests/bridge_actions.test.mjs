@@ -166,11 +166,14 @@ class BridgeActionsTest {
    */
   static async testOpenTables() {
     const read = BridgeActionsTest.entries(bridge).get("get_open_tables");
-    const open = await read.execute({date: BridgeActionsTest.DATE});
-    assert.deepEqual(Object.keys(open), ["ok", "date", "day", "opens", "closes", "partySize", "freeTimes"]);
-    assert.deepEqual(open, await BridgeActionsTest.entries(site).get("get_open_tables").execute({date: BridgeActionsTest.DATE}));
-    for (const date of ["tomorrow", "2026-11-10", "2027-01-11"]) {
-      const refused = await read.execute({date: date});
+    const dates = [BridgeActionsTest.DATE, "2026-11-21"];
+    const open = await read.execute({dates: dates});
+    assert.deepEqual(Object.keys(open), ["ok", "name", "fictional", "public", "area", "partySize", "typicalSpendPerPerson", "currency", "days"]);
+    assert.deepEqual(open.days.map((day) => day.date), dates);
+    assert.deepEqual(Object.keys(open.days[0]), ["date", "day", "open", "opens", "closes", "freeTimes"]);
+    assert.deepEqual(open, await BridgeActionsTest.entries(site).get("get_open_tables").execute({dates: dates}));
+    for (const bad of [["tomorrow"], ["2026-11-10"], [BridgeActionsTest.DATE, "2027-01-11"], [], undefined, Array.from({length: 8}, (_, day) => `2026-11-1${day + 2}`)]) {
+      const refused = await read.execute({dates: bad});
       assert.equal(refused.ok, false);
       assert.ok(refused.reason);
     }
@@ -196,7 +199,7 @@ class BridgeActionsTest {
   static async testBooking() {
     BridgeActionsTest.newWindow();
     const read = BridgeActionsTest.entries(bridge).get("get_open_tables");
-    const time = (await read.execute({date: BridgeActionsTest.DATE})).freeTimes[0];
+    const time = (await read.execute({dates: [BridgeActionsTest.DATE]})).days[0].freeTimes[0];
     const table = {date: BridgeActionsTest.DATE, time: time};
     const answer = BookingWindow.start(table, BridgeActionsTest.CALLER);
     const shown = BridgeActionsTest.text(document.body);
@@ -230,7 +233,7 @@ class BridgeActionsTest {
     document.body.querySelector("form").dispatch("submit");
     assert.deepEqual(await again, result);
     assert.equal(localStorage.getItem("juniper-cafe-bookings-v1"), saved);
-    assert.ok((await read.execute({date: BridgeActionsTest.DATE})).freeTimes.includes(time));
+    assert.ok((await read.execute({dates: [BridgeActionsTest.DATE]})).days[0].freeTimes.includes(time));
   }
 
   /**

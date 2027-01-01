@@ -196,9 +196,14 @@ export class Art {
     return Art.bubble(profile.flagged ? "#7d7480" : look ? { "#d9b56c": "#94692a" }[look.top] || look.top : COLOURS[Art.number(profile.id) % COLOURS.length]);
   }
 
-  /** The café's agent, with a cup. */
-  static cafe() {
-    return Art.bubble("#2f5d46", `<path d="M84 78h24v13c0 7-5 11-12 11s-12-4-12-11z" fill="#d9b56c"/><path d="M108 82h3a5 5 0 0 1 0 10h-3" fill="none" stroke="#d9b56c" stroke-width="3.5"/>`);
+  /** A venue's agent, with what the place is known for. An unknown one has nothing in its hand. */
+  static venue(id) {
+    const [colour, thing] = {
+      juniper: ["#2f5d46", `<path d="M84 78h24v13c0 7-5 11-12 11s-12-4-12-11z" fill="#d9b56c"/><path d="M108 82h3a5 5 0 0 1 0 10h-3" fill="none" stroke="#d9b56c" stroke-width="3.5"/>`],
+      harbour: ["#5f1622", `<path d="M85 74h20c1 14-4 19-10 19s-11-5-10-19z" fill="#ebdcbd"/><path d="M86 82h18c-1 7-5 9-9 9s-8-2-9-9z" fill="#b8434f"/><path d="M95 93v11M88 105h14" fill="none" stroke="#ebdcbd" stroke-width="3"/>`],
+      kiln: ["#8f4125", `<path d="M84 84h24c0 11-5 17-12 17s-12-6-12-17z" fill="#f3e8d8"/><path d="M84 84h24l-1 5H85z" fill="#c98f5c"/>`],
+    }[id] ?? ["#2f5d46", ""];
+    return Art.bubble(colour, thing);
   }
 
   static disc(profile) {

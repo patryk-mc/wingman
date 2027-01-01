@@ -5,7 +5,7 @@
       "name": "wingman",
       "front_man": "wingman",
       "hocon": "./wingman.network.json",
-      "description": "Your AI wingman meets other people's wingmen, reports back on who is worth a coffee, and plans the first date with a café's agent.",
+      "description": "Your AI wingman meets other people's wingmen, reports back on who is worth a coffee, compares places with their own agents, and plans the first date.",
       "tags": [
         "agentified-website",
         "dating",
@@ -28,12 +28,14 @@
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "allowed_peers": [
-    "https://wingman-cafe.trywingman.workers.dev"
+    "https://wingman-cafe.trywingman.workers.dev",
+    "https://wingman-harbour.trywingman.workers.dev",
+    "https://wingman-kiln.trywingman.workers.dev"
   ],
   "peer_policy": {
     "mode": "open",
     "deny_origins": [],
-    "note": "A Wingman profile can be hosted on any site, so this site may load a profile from any origin. It does so only after the visitor approves that exact address, and only for a profile that passes the catfish check. It also calls the café in allowed_peers after the visitor agrees."
+    "note": "A Wingman profile can be hosted on any site, so this site may load a profile from any origin. It does so only after the visitor approves that exact address, and only for a profile that passes the catfish check. It also calls the venues in allowed_peers after the visitor agrees."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -81,6 +83,7 @@
       "shortlist_people",
       "propose_date",
       "draft_profile",
+      "compare_venues",
       "propose_plan",
       "record_booking",
       "send_yes"

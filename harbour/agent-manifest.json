@@ -1,0 +1,78 @@
+{
+  "brand": "Harbour Table Assistant",
+  "networks": [
+    {
+      "name": "harbour_table",
+      "front_man": "harbour_host",
+      "hocon": "./harbour_table.network.json",
+      "description": "Ask about our dinner menu, prices and evenings, see which tables for two are free, and book one. We are a fictional riverside restaurant for a demo.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "What is on the menu, and what does dinner usually cost per person?",
+        "Which tables for two are free on Friday evening?",
+        "Are you open on Mondays?",
+        "Book a table for two at 19:00 a week from today.",
+        "Can you take a deposit for a table for six?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "harbour_table",
+    "front_man": "harbour_host",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#7a1f2e"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "harbour_table",
+        "front_man": "harbour_host",
+        "aliases": [
+          "harbour_table",
+          "harbour_host"
+        ],
+        "url": "harbour_table"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_restaurant_info",
+      "get_free_tables",
+      "book_table"
+    ]
+  }
+}

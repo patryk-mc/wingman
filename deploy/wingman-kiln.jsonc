@@ -1,0 +1,6 @@
+{
+  // The Kiln Room site: static files only, served by Cloudflare Workers.
+  "name": "wingman-kiln",
+  "compatibility_date": "2026-09-18",
+  "assets": { "directory": "../kiln", "not_found_handling": "404-page" }
+}

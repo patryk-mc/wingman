@@ -7,6 +7,7 @@ import { Catfish } from "../../../site/js/catfish.js";
 import { DEMO_PROFILES } from "../../../site/js/demo-data.js";
 import { CHAT, ChatRules } from "../../../site/js/chat-rules.js";
 import { PlanRules, TIME_SLOTS } from "../../../site/js/plan-rules.js";
+import { VENUES, Venues } from "../../../site/js/venues.js";
 import { Security } from "./security.js";
 import { Store } from "./store.js";
 
@@ -15,7 +16,7 @@ const PREFS_MAX_AGE_MS = 7 * DAY_MS;
 const COUNTS_MAX_AGE_MS = 2 * DAY_MS;
 const CLAIM_MS = 10 * 60 * 1000;
 const NOT_OPEN = "Both people must approve an open plan before it is booked.";
-const CLAIMED = "Your match is booking the table right now.";
+const CLAIMED = "Your match is booking right now.";
 const MAX_BODY_BYTES = 20 * 1024;
 const MAX_LIVE_PROFILES = 100;
 const PUBLISHES_PER_DAY = 20;
@@ -316,7 +317,7 @@ export class Square {
   }
 
   // A pair's plan. The pages check it against both people's preferences (PlanRules); here
-  // only its shape is checked. Nobody can approve for the other person.
+  // only its shape is checked, and that its venue is one of ours. Nobody can approve for the other person.
 
   async savePlan(request, store) {
     const { from, to, plan } = await Square.readBody(request);
@@ -373,6 +374,11 @@ export class Square {
       throw new HttpError(400, "The booking reference from the venue is missing.");
     }
     const now = this.now();
+    // Each venue has its own kind of reference, so no venue's answer can book another's plan.
+    const found = await store.plan(from, to, now - PREFS_MAX_AGE_MS);
+    if (found && !Venues.isReference(found.plan.venue, reference)) {
+      throw new HttpError(400, "That reference is not from this plan's venue.");
+    }
     if (!(await store.bookPlan(from, to, reference, now, now - PREFS_MAX_AGE_MS))) {
       const holder = await store.claimHolder(from, to);
       throw new HttpError(409, holder && holder !== from ? CLAIMED : holder ? NOT_OPEN : `${NOT_OPEN} Then claim the booking first.`);
@@ -547,7 +553,7 @@ export class Square {
       typeof slot === "string" && Object.hasOwn(TIME_SLOTS, slot) &&
       PlanRules.isDate(date) &&
       typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
-      typeof venue === "string" && /^[a-z0-9_]{1,40}$/.test(venue) &&
+      typeof venue === "string" && Object.hasOwn(VENUES, venue) &&
       typeof pricePerPerson === "number" && pricePerPerson >= 0 && pricePerPerson <= 200;
     if (!good) {
       throw new HttpError(400, "The plan needs a slot, date, time, venue and price per person.");

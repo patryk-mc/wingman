@@ -1,0 +1,78 @@
+{
+  "brand": "The Kiln Room Assistant",
+  "networks": [
+    {
+      "name": "kiln_room",
+      "front_man": "kiln_keeper",
+      "hocon": "./kiln_room.network.json",
+      "description": "Ask about our pottery taster sessions, prices and opening days, see which sessions for two are free, and book one. We are a fictional studio for a demo.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "What do we do in a session, and what does it usually cost per person?",
+        "Which sessions for two are free on Saturday?",
+        "Are you open on Tuesdays?",
+        "Book a session for two at 14:00 next Saturday.",
+        "Can you take a deposit for a group of six?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "kiln_room",
+    "front_man": "kiln_keeper",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#8f4125"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "kiln_room",
+        "front_man": "kiln_keeper",
+        "aliases": [
+          "kiln_room",
+          "kiln_keeper"
+        ],
+        "url": "kiln_room"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_studio_info",
+      "get_open_sessions",
+      "book_session"
+    ]
+  }
+}

@@ -1,27 +1,31 @@
 # 2. Architecture
 
-## The five parts
+## The parts
 
 | Part | Folder | What it is | Hosting |
 |---|---|---|---|
 | Main site | `site/` | The page visitors use. Static files, no build step | Cloudflare Pages |
 | Square | `workers/square/` | Published profiles, the list, yes signals, what a matched pair shares, the pair's plan and their messages | Cloudflare Worker with a D1 database |
 | AI relay | `workers/relay/` | Sends visitors' AI requests to Cloudflare Workers AI with our token, up to a daily limit | Cloudflare Worker with a Durable Object counter |
-| Café | `cafe/` | Juniper Café, a fictional second site with its own agent, table list and booking | Cloudflare Pages |
+| Juniper Café | `cafe/` | A fictional café's own site, with its own agent, free tables and booking | Cloudflare Worker, static files |
+| Harbour Table | `harbour/` | A fictional restaurant's own site, the same way | Cloudflare Worker, static files |
+| The Kiln Room | `kiln/` | A fictional pottery studio's own site, the same way | Cloudflare Worker, static files |
 | Profile kit | `kit/profile/` | Builds the two profile files so anyone can host their own | Any static host |
 
 ## Where the agents run
 
 Every agent runs inside the visitor's browser, in the organisers' runtime (`site/runtime/`). A profile or a café on the web is only a set of files: an agent's instructions plus what it may do. The browser downloads those files and runs that agent itself. Our servers never run an agent.
 
-There are four agents in play:
+There are six agents in play:
 
 | Agent | Defined in | Can do |
 |---|---|---|
 | `wingman` | `site/wingman.hocon` | Read the profile list, a profile and the match state. Put up to three picks on the page with a reason each, open a person's card, fill in the visitor's own profile from the chat. Call the selected profile (the `date` link slot). Hand work to `planner` |
-| `planner` | `site/wingman.hocon` | Read the match state, propose a plan, record a booking, send a yes. Call the café's agent |
+| `planner` | `site/wingman.hocon` | Read the match state, have the places compared, propose a plan, record a booking, send a yes. Call the three places' agents |
 | A profile's wingman | The profile's own network file, built from `site/js/profile-template.js` | Answer questions from the public profile. No tools |
 | `juniper_host` | `cafe/juniper_cafe.hocon` | Give café facts, list free tables, book a table |
+| `harbour_host` | `harbour/harbour_table.hocon` | The same for the restaurant |
+| `kiln_keeper` | `kiln/kiln_room.hocon` | The same for the studio's sessions |
 
 `*.hocon` is the source. `*.network.json` is built from it and must be rebuilt after any change (see [03-run-and-test.md](03-run-and-test.md)).
 
@@ -73,11 +77,16 @@ It opens only after both said yes. `site/js/messages.js` holds the messages, `si
 
 1. Both people say yes and share what they choose.
 2. The page sends a planning message into the chat. `wingman` hands it to `planner`.
-3. `planner` calls the café's agent. The runtime shows its standard consent card first.
-4. The café's agent reads free tables through the café's own code (`cafe/bridge/bridge-actions.js`, shared with any site) and answers.
-5. `planner` proposes one plan. `PlanRules.check` in `site/js/plan-rules.js` accepts or refuses it, and `PlanRules.saidByVenue` refuses a time or price the café's agent did not give.
-6. Both approve. For real people the plan goes through the square, and each browser re-checks it.
-7. Booking runs in the café's own window (`cafe/bridge/booking-window.js`). The café allows it only from the main site's exact address.
+3. `planner` calls all three places' agents at once, each once. One consent card names all three, and one answer covers them. Each place gets only dates, hours and "two people", in words the page writes itself (`venueQuestion`).
+4. Each place's agent reads its free times through its own site's code (`bridge/bridge-actions.js`, shared with any site) and answers. The page keeps what that code returned, not what the agent's model wrote. The runtime says which site an action belongs to, so no place can answer for another (`DateNight.helpActions`, `hearAction`).
+5. `planner` calls `compare_venues`. `VenueChoice` in `site/js/venue-choice.js` checks the answers, ranks them and puts the best plan forward. `PlanRules.check` in `site/js/plan-rules.js` has the last word on every plan. An answer counts for 15 minutes.
+6. Both approve. For real people the plan goes through the square, and each browser re-checks it. The square also refuses a place it doesn't know, and a reference that is not from the plan's own place.
+7. Booking asks only the plan's own place. Its agent must read the free times again in the same turn, with the same time still free at the same price. Then its own window opens (`bridge/booking-window.js`), which only the main site's exact address may do.
+8. References tell the places apart: `JUN-`, `HAR-` and `KIL-`. The page records one only when that place's own booking action returned it for the plan's date and time.
+
+**After a button, the page gives the planner its steps** (`plannerCalls` in `js/app.js`, `leadPlanner` in `js/date.js`): ask the places, compare, or book, record. The steps run in the runtime as if the model had asked for them, with the same cards, limits and trace. With the real model the planner forgot a place, or wrote a plan of its own, in both runs without this. The model still decides to call the planner, each place's agent is a model, and the model says what came of it. When someone types "plan my date" instead, the model chooses its own steps. If it stops halfway, the page compares the answers there are (`finishRound`).
+
+The comparison is kept in memory only. The other person's browser shows the plan and whose area wish it meets, not the list of alternatives.
 
 ## The AI model
 
@@ -95,7 +104,7 @@ It opens only after both said yes. `site/js/messages.js` holds the messages, `si
 | `index.html`, `styles.css`, `assistant.css`, `activity.css` | The page and its styles: the wingman's panel on the left (a sheet on a phone), one part of the page at a time on the right |
 | `fonts/` | Bricolage Grotesque and Figtree, served from our own site, with their open font licences |
 | `site.js` | Starts the runtime, the greeting, the "say yes" dialog words |
-| `site-actions.js` | The nine actions agents can call: `list_profiles`, `read_profile`, `get_match_state` (read), `shortlist_people`, `propose_date`, `draft_profile`, `propose_plan`, `record_booking` (write, on this page only), `send_yes` (can't be undone, always asks) |
+| `site-actions.js` | The ten actions agents can call: `list_profiles`, `read_profile`, `get_match_state` (read), `shortlist_people`, `propose_date`, `draft_profile`, `compare_venues`, `propose_plan`, `record_booking` (write, on this page only), `send_yes` (can't be undone, always asks) |
 | `wingman.hocon` | The two agents' instructions. Source of `wingman.network.json` |
 | `agent-manifest.json` | What the site publishes about itself: networks, AI route, allowed partners, actions |
 | `js/app.js` | The page object `WingmanPage`: all state and rules, no DOM. Saved in `localStorage` under `wingman.v1` |
@@ -110,11 +119,13 @@ It opens only after both said yes. `site/js/messages.js` holds the messages, `si
 | `js/catfish.js` | The catfish check: patterns for manipulation, and structure rules for profile files |
 | `js/dealbreakers.js` | The fixed dealbreaker list and the check against published facts |
 | `js/plan-rules.js` | Time slots, areas and the plan rules |
+| `js/venues.js` | The three places as the page and the square know them: name, area, week and how their references look. Not what is free or what it costs |
+| `js/venue-choice.js` | Reads the places' answers, ranks them and words the reason |
 | `js/calendar-file.js` | The calendar file for a booked date, made in the browser |
 | `js/report.js` | The six-line report format and its parser |
 | `js/profile-template.js` | The fixed template every profile is built from. Also used by the square and the kit |
 | `js/demo-data.js` | The twenty-five fictional people |
-| `js/config.js` | The square's address and the venue list |
+| `js/config.js` | The square's address and each place's own address |
 | `runtime/` | The organisers' runtime. Never edit |
 | `tests/` | Unit tests, hostile-input tests, and the organisers' template tests filled in for this site |
 | `_headers`, `404.html` | Cloudflare Pages settings |
@@ -131,6 +142,10 @@ It opens only after both said yes. `site/js/messages.js` holds the messages, `si
 
 Same shape as `site/`: `index.html`, `site.js`, `site-actions.js`, `juniper_cafe.hocon`, `agent-manifest.json`, `js/`, `runtime/`, `tests/`. Plus `bridge/`, which is what other sites may call.
 
+### `harbour/` and `kiln/`
+
+The same shape again. Everything that makes them different is in `js/venue-data.js`, `index.html`, `styles.css` and the `.hocon`. All other code is the same in both, and a test compares the files. So fix a bug in one and copy the file to the other.
+
 ### `scripts/`
 
 | File | What it does |
@@ -139,4 +154,4 @@ Same shape as `site/`: `index.html`, `site.js`, `site-actions.js`, `juniper_cafe
 | `dev-build.mjs` | Makes `.dev/site`, a copy of the main site that points at local addresses |
 | `fake-provider.mjs` | A scripted stand-in for the AI model, for local runs with no key |
 | `fake-date.mjs`, `fake-people.mjs` | What it says on a date and in a made-up person's chat, for each fictional person |
-| `set-addresses.mjs`, `addresses.json` | Change the four web addresses in every file that names them |
+| `set-addresses.mjs`, `addresses.json` | Change the web addresses in every file that names them |

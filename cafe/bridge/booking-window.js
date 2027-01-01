@@ -49,7 +49,7 @@ export class BookingWindow {
   static definition(callers) {
     return {
       name: "book_table",
-      description: "Book a table for two at one date and time. Call it only when asked to book a specific date and time, with a free time from get_open_tables. A window opens on this café's site, where the visitor checks the table and the name on it and confirms, so never ask for a name or any other personal detail. It returns once the visitor has booked or declined there. Returns the reference, date, time and a summary, or ok false with the reason.",
+      description: "Book a table for two at one date and time. Call it only when asked to book a specific date and time. First call get_open_tables for that date in the same turn. A window opens on this café's site, where the visitor checks the table and the name on it and confirms, so never ask for a name or any other personal detail. It returns once the visitor has booked or declined there. Returns the reference, date, time and a summary, or ok false with the reason.",
       effect: "irreversible",
       availability: "bridge",
       callerOrigins: callers,

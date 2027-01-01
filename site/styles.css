@@ -363,6 +363,24 @@ button.time { display: grid; justify-content: start; justify-items: start; gap: 
 .time span { font-size: 0.92rem; font-weight: 400; color: var(--soft); }
 
 .ticket { display: grid; gap: 16px; justify-items: start; padding: 26px 20px; border-radius: 26px; background: var(--card); }
+/* The places while they are compared, and the reasons and options on the plan. */
+.comparing { display: grid; gap: 14px; width: 100%; padding: 22px 20px; border-radius: 26px; background: var(--card); }
+.places { display: grid; width: 100%; }
+.places li { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 2px 14px; padding: 12px 0; border-top: 1.5px solid var(--line); }
+.places .art { position: static; grid-row: span 2; width: 54px; height: 54px; }
+.places span { font-size: 0.92rem; color: var(--soft); }
+.places li > div { display: grid; }
+.places .place-state { grid-column: 2; font-weight: 600; }
+.places [data-phase="done"] .place-state { color: var(--leaf); }
+.places [data-phase="ask"] .art { animation: place-ask 1.2s var(--ease) infinite alternate; }
+@keyframes place-ask { to { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .places .art { animation: none !important; } }
+.why { display: grid; gap: 4px; padding-left: 16px; border-left: 4px solid var(--sun); }
+.why h3, .others h3, .comparing h3 { font-size: 1.1rem; }
+.others { display: grid; gap: 12px; width: 100%; padding-top: 16px; border-top: 1.5px solid var(--line); }
+.options-list { display: grid; gap: 8px; }
+.options-list button.time { width: 100%; }
+.left-out { display: grid; gap: 6px; font-size: 0.95rem; color: var(--soft); }
 .ticket.booked { background: linear-gradient(160deg, #f3e8d0, var(--card) 55%); }
 .when { font-size: clamp(2.2rem, 9vw, 3.8rem); line-height: 0.98; letter-spacing: -0.035em; }
 .ticket dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px 28px; width: 100%; padding: 16px 0; border: solid var(--line); border-width: 1.5px 0; }

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Harbour Table is a fictional riverside restaurant made for the Wingman demo. See its evenings, menu and free tables for two, and make a demo booking.">
+    <title>Harbour Table (fictional demo)</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="js/app.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <p class="notice" id="notice">Harbour Table is a fictional restaurant made for the Wingman demo. Bookings here are not real.</p>
+    <div class="evening">
+      <header>
+        <span class="brand">Harbour Table</span>
+        <nav aria-label="Page">
+          <a href="#menu">Menu</a>
+          <a href="#book">Book a table</a>
+          <a href="#assistant">Ask our host</a>
+        </nav>
+      </header>
+      <section class="intro">
+        <div>
+          <h1>Dinner by the water, for two</h1>
+          <p>A small, slow restaurant on the fictional Riverside. A dozen tables, candles, and no rush to leave.</p>
+          <p class="hours"><strong>Open</strong> <span id="hours">Tuesday to Sunday, 18:00 to 22:30. Closed on Mondays.</span></p>
+          <a class="button" href="#book">Book a table</a>
+        </div>
+        <svg class="scene" viewBox="0 0 560 420" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#2b0c14"/><stop offset=".6" stop-color="#7a1f2e"/><stop offset="1" stop-color="#c98f5c"/></linearGradient>
+            <linearGradient id="water" x2="0" y2="1"><stop stop-color="#8a3a3a"/><stop offset="1" stop-color="#2b0c14"/></linearGradient>
+            <radialGradient id="glow"><stop stop-color="#ffe2a8" stop-opacity=".9"/><stop offset="1" stop-color="#ffe2a8" stop-opacity="0"/></radialGradient>
+          </defs>
+          <path fill="url(#dusk)" d="M0 0h560v220H0z"/>
+          <path fill="#3a101a" d="M0 190h60v-34h44v22h36v-46h30v58h54v-26h48v26h70v-40h40v40h60v-20h46v20h72v30H0z"/>
+          <g fill="#ffe2a8"><path d="M72 168h7v9h-7zM88 168h7v9h-7zM150 142h6v9h-6zM150 160h6v9h-6zM242 172h7v9h-7zM360 160h7v9h-7zM376 160h7v9h-7zM462 178h7v8h-7z"/></g>
+          <path fill="url(#water)" d="M0 220h560v200H0z"/>
+          <g stroke="#ffe2a8" stroke-linecap="round" stroke-width="3" opacity=".45"><path d="M70 236h26M76 250h14M146 234h16M150 248h8M236 238h20M356 236h32M362 250h20M366 264h12M458 236h18"/></g>
+          <circle cx="280" cy="268" r="120" fill="url(#glow)"/>
+          <path fill="#fffdf9" d="M110 330h340l34 90H76z"/>
+          <path fill="#e3dacd" d="M110 330h340l5 13H105z"/>
+          <path fill="#d9b56c" d="M272 268h16v58h-16z"/><path fill="#fff3d2" d="M280 236c10 14 8 28 0 30-8-2-10-16 0-30z"/>
+          <ellipse cx="280" cy="330" rx="24" ry="6" fill="#94692a"/>
+          <g fill="none" stroke="#7a1f2e" stroke-width="3"><ellipse cx="180" cy="366" rx="48" ry="14" fill="#f6f1e8"/><ellipse cx="380" cy="366" rx="48" ry="14" fill="#f6f1e8"/></g>
+          <g fill="#7a1f2e"><path d="M226 300c0 20 22 20 22 0l-2-16h-18zM236 314h3v24h-3zM228 338h19v3h-19zM312 300c0 20 22 20 22 0l-2-16h-18zM322 314h3v24h-3zM314 338h19v3h-19z"/></g>
+        </svg>
+      </section>
+    </div>
+    <main>
+      <section id="menu" class="panel" aria-labelledby="menu-heading">
+        <h2 id="menu-heading">Tonight's menu</h2>
+        <ul id="menu-list" class="menu"></ul>
+        <p id="typical-spend" class="note"></p>
+      </section>
+
+      <section id="book" class="panel" aria-labelledby="book-heading">
+        <h2 id="book-heading">Book a table for two</h2>
+        <p class="note">This is a demo. Your booking stays in this browser and nobody receives it.</p>
+        <form id="booking-form" novalidate>
+          <label for="date">Date</label>
+          <input id="date" name="date" type="date" required aria-describedby="date-error">
+          <p id="date-error" class="field-error" role="alert"></p>
+
+          <h3 id="times-heading">Free tables for two</h3>
+          <div id="times" class="times" role="group" aria-labelledby="times-heading" aria-describedby="time-error" tabindex="-1"></div>
+          <p id="time-error" class="field-error" role="alert"></p>
+
+          <p>Every table is for two. Some evenings are full, because there are few of them.</p>
+
+          <label for="first-name">First name</label>
+          <input id="first-name" name="firstName" type="text" autocomplete="given-name" maxlength="30" required aria-describedby="first-name-error">
+          <p id="first-name-error" class="field-error" role="alert"></p>
+
+          <button type="submit">Book this table</button>
+        </form>
+        <p id="confirmation" class="confirmation" role="status" tabindex="-1" hidden></p>
+        <div id="my-bookings" hidden>
+          <h3>Demo bookings in this browser</h3>
+          <ul id="booking-list"></ul>
+        </div>
+      </section>
+
+      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+        <div class="counter">
+          <h2 id="assistant-heading">Ask our host</h2>
+          <p>Ask about the menu, prices and evenings, see which tables are free, or book one.</p>
+          <p class="assistant-note">Your messages, and the facts and free times the assistant reads, go to the LLM provider you choose in the settings below. Your first name does not: you type it in the page, not in the chat. You confirm a booking before it happens.</p>
+          <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+        </div>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <details>
+            <summary>AI model settings</summary>
+            <div data-ns-slot="settings"></div>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>Harbour Table does not exist. It has no phone number, address or email.</footer>
+  </body>
+</html>

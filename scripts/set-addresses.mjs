@@ -5,10 +5,12 @@
 //   node scripts/set-addresses.mjs \
 //     --main https://<site worker>.<account>.workers.dev \
 //     --cafe https://<cafe worker>.<account>.workers.dev \
+//     --harbour https://<restaurant worker>.<account>.workers.dev \
+//     --kiln https://<studio worker>.<account>.workers.dev \
 //     --relay https://<worker>.<account>.workers.dev \
 //     --square https://<worker>.<account>.workers.dev
 //
-// Leave an option out to keep that address as it is. Then rebuild both network files
+// Leave an option out to keep that address as it is. Then rebuild the network files
 // (see the README) and run the tests.
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -26,6 +28,12 @@ const FILES = [
   "site/js/config.js",
   "cafe/bridge/bridge-actions.js",
   "cafe/tests/bridge_actions.test.mjs",
+  "harbour/bridge/bridge-actions.js",
+  "harbour/tests/venue.test.mjs",
+  "harbour/README.md",
+  "kiln/bridge/bridge-actions.js",
+  "kiln/tests/venue.test.mjs",
+  "kiln/README.md",
   "site/tests/date.test.mjs",
   "site/tests/agentified.test.mjs",
   "cafe/README.md",
@@ -41,7 +49,7 @@ for (let i = 0; i < args.length; i += 2) {
   const key = args[i].replace(/^--/, "");
   const value = (args[i + 1] ?? "").replace(/\/+$/, "");
   if (!Object.hasOwn(current, key) || !/^https:\/\/[a-z0-9.-]+$/.test(value)) {
-    console.error(`Bad option: ${args[i]} ${args[i + 1] ?? ""}. Use --main, --cafe, --relay or --square with an https origin.`);
+    console.error(`Bad option: ${args[i]} ${args[i + 1] ?? ""}. Use --main, --cafe, --harbour, --kiln, --relay or --square with an https origin.`);
     process.exit(1);
   }
   wanted[key] = value;

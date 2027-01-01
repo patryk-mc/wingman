@@ -18,9 +18,9 @@ test("a booking becomes one event with the right fields", () => {
     "DTSTAMP:20261111T120000Z",
     "DTSTART:20261114T150000",
     "DTEND:20261114T160000",
-    "SUMMARY:Coffee with Maya",
+    "SUMMARY:First date with Maya",
     "LOCATION:Juniper Café\\, Old town",
-    "DESCRIPTION:Booking reference: JUN-7KQ2\\nBooked with Wingman. The café is fictional\\, made for the demo.",
+    "DESCRIPTION:Booking reference: JUN-7KQ2\\nBooked with Wingman. The place is fictional\\, made for the demo.",
     "END:VEVENT",
     "END:VCALENDAR",
   ]);
@@ -56,5 +56,5 @@ test("no name can add a line or a property", () => {
       assert.deepEqual(lines.map((line) => line.split(":")[0]), names, `${field}: ${bad}`);
     }
   }
-  assert.ok(linesOf(build({ name: "<b>Maya</b>" })).includes("SUMMARY:Coffee with <b>Maya</b>"), "Markup is only text here.");
+  assert.ok(linesOf(build({ name: "<b>Maya</b>" })).includes("SUMMARY:First date with <b>Maya</b>"), "Markup is only text here.");
 });

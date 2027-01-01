@@ -43,7 +43,7 @@ A plan is `{slot, date, time, venue, pricePerPerson}`. Other fields are dropped,
 
 An approval carries the plan the person saw. If the plan was replaced in the meantime, the answer is 409 and nothing is approved. A booked plan can't be replaced, approved or deleted: that is a 409 too.
 
-Only one of the two may book. Before the venue's window opens, the page claims the booking. While one person holds the claim, the other gets a 409, "Your match is booking the table right now." The holder may claim again. After 10 minutes the other person can take it over; until they do, the holder can still record a reference. A new, cancelled or booked plan ends the claim.
+Only one of the two may book. Before the venue's window opens, the page claims the booking. While one person holds the claim, the other gets a 409, "Your match is booking right now." The holder may claim again. After 10 minutes the other person can take it over; until they do, the holder can still record a reference. A new, cancelled or booked plan ends the claim.
 
 A listed profile is `{id, url, list, fictional, name, age, city, about, cares, looking, facts, flagged}`. `flagged` is true when the catfish check finds a manipulation attempt in the text. Flagged profiles are still served, so the visitor's own wingman can refuse them.
 

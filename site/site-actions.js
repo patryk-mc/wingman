@@ -5,6 +5,7 @@
 // Every action wraps a method of the page object in js/app.js, which the page's own
 // buttons also call. No rule is copied here. Private dealbreakers are not reachable
 // from any action: the dealbreaker check is page code and never returns to a model.
+import { Activity } from "./js/activity.js";
 import { App } from "./js/app.js";
 import { TIME_SLOTS } from "./js/plan-rules.js";
 import { CONFIG } from "./js/config.js";
@@ -23,6 +24,7 @@ class SiteActions {
     actions.register(SiteActions.shortlistPeopleAction());
     actions.register(SiteActions.proposeDateAction());
     actions.register(SiteActions.draftProfileAction());
+    actions.register(SiteActions.compareVenuesAction());
     actions.register(SiteActions.proposePlanAction());
     actions.register(SiteActions.recordBookingAction());
     actions.register(SiteActions.sendYesAction());
@@ -162,10 +164,35 @@ class SiteActions {
     return App.page.draftProfile(args);
   }
 
+  static compareVenuesAction() {
+    return {
+      name: "compare_venues",
+      description: "Call it only when the visitor asks for a plan, and after every venue was asked once in the same turn. The site compares in code what the venues' own agents answered with what both people shared, chooses the place and time, and puts that plan forward. Returns the plan, why it was chosen, the alternatives and why places were left out, or ok false with a reason. You choose nothing and change nothing in it. Both people still approve the plan on the page. It books nothing.",
+      effect: "write",
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["profileId"],
+        properties: {
+          profileId: { type: "string", minLength: 1, maxLength: 60, description: "The matched person's profile id." },
+        },
+      },
+      execute: SiteActions.compareVenues,
+    };
+  }
+
+  static async compareVenues(args) {
+    const result = await App.page.compareVenues(args.profileId);
+    if (result.ok) {
+      Activity.note(`Compared the places and chose ${result.plan.venueName}. The AI had no say in it`, "ok");
+    }
+    return result;
+  }
+
   static proposePlanAction() {
     return {
       name: "propose_plan",
-      description: "Call it only when the visitor asks for a plan, after website_get_match_state in the same turn and after the venue said what is free. Propose one first-date plan for a mutual match: a time slot both are free, its exact date, a time inside it, a public venue and the price per person. The site checks it in code (both free, venue public and open, within both budgets) and returns the plan, or ok false with a reason. Both people still approve it on the page. It books nothing.",
+      description: "Call it only when the visitor asks for one certain venue or time instead of the plan from website_compare_venues. Propose one first-date plan for a mutual match: a time slot both are free, its exact date, a time inside it, a public venue and the price per person. The site checks it in code (that venue's agent gave it in this visit, both free, venue public and open, within both budgets) and returns the plan, or ok false with a reason. Both people still approve it on the page. It books nothing.",
       effect: "write",
       inputSchema: {
         type: "object",
@@ -177,15 +204,19 @@ class SiteActions {
           date: { type: "string", format: "date", description: "The slot's date from timesBothAreFree, as YYYY-MM-DD." },
           time: { type: "string", minLength: 5, maxLength: 5, description: "A time the venue said is free, as HH:MM, inside the slot." },
           venue: { type: "string", enum: Object.keys(CONFIG.venues), description: "A venue id from website_get_match_state." },
-          pricePerPerson: { type: "number", minimum: 0, maximum: 200, description: "What the venue said a coffee date costs per person." },
+          pricePerPerson: { type: "number", minimum: 0, maximum: 200, description: "What that venue said it usually costs per person." },
         },
       },
       execute: SiteActions.proposePlan,
     };
   }
 
-  static proposePlan(args) {
-    return App.page.proposePlan(args, true);
+  static async proposePlan(args) {
+    const result = await App.page.proposePlan(args, true);
+    if (result.ok && App.page.round) {
+      App.page.round.compared = true; // The visitor's own wish stands, so nothing is compared over it.
+    }
+    return result;
   }
 
   static recordBookingAction() {

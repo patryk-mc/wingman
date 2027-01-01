@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { App, WingmanPage } from "../js/app.js";
+import { CONFIG } from "../js/config.js";
 import { DEALBREAKERS } from "../js/dealbreakers.js";
 import { DEMO_PROFILES, DEMO_SHARED } from "../js/demo-data.js";
 import { ProfileTemplate } from "../js/profile-template.js";
 import { PageUi } from "../js/ui.js";
 import { registerActions } from "../site-actions.js";
-import { CAFE_ANSWER, GOOD_PLAN, LIVE, ME, NOW, SQUARE, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage } from "./helpers.mjs";
+import { GOOD_PLAN, LIVE, ME, NOW, SQUARE, cafeSays, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage, venueResult, venueSays } from "./helpers.mjs";
 
 const refused = (result, pattern) => {
   assert.equal(result.ok, false);
@@ -608,7 +609,7 @@ test("a live plan step the square never gets changes nothing here", async () => 
   refused(await page.cancelPlan(LIVE.id), /could not be reached/);
   refused(await page.refreshMatch(LIVE.id), /could not be reached/);
   page.planWith(profile).approved = { you: true, match: true };
-  refused(await page.recordBooking({ profileId: LIVE.id, reference: "JUN-AB12" }), /JUN-AB12 was not recorded/);
+  refused(await page.recordBooking({ profileId: LIVE.id, reference: "JUN-AB12" }), /JUN-AB12 from Juniper Café was not recorded/);
   page.planWith(profile).approved = { you: false, match: false };
   assert.deepEqual(copy(page), before);
 });
@@ -770,7 +771,8 @@ test("matchStateForAgent gives the stage, common times, lower budget and venues"
   assert.equal(maya.budgetPerPerson, 12);
   assert.deepEqual(maya.timesBothAreFree.map((time) => time.date), ["2026-11-14", "2026-11-18"]);
   assert.equal(maya.plan.status, "proposed");
-  assert.deepEqual(state.venues.map((venue) => venue.venue), ["juniper"]);
+  assert.deepEqual(state.venues.map((venue) => venue.venue), Object.keys(CONFIG.venues));
+  assert.ok(state.venues.every((venue) => venue.fictional && venue.public && venue.hours && venue.link));
 });
 
 test("a one-sided yes by a match is not told to the assistant", async () => {
@@ -812,7 +814,10 @@ test("no agent-facing read and no site action's result contains the dealbreakers
     assertNoDealbreakers(page.profileForAgent(profile.id), `profileForAgent ${profile.id}`);
   }
 
-  page.hearVenue(CAFE_ANSWER);
+  page.beginRound("maya", "plan");
+  for (const id of Object.keys(CONFIG.venues)) {
+    venueSays(page, id, venueResult(id, { "2026-11-14": ["15:00"] }));
+  }
   const actions = new Map();
   registerActions({ register: (definition) => actions.set(definition.name, definition) });
   const calls = [
@@ -824,6 +829,7 @@ test("no agent-facing read and no site action's result contains the dealbreakers
     ["propose_plan", GOOD_PLAN],
     ["get_match_state", {}],
     ["send_yes", { profileId: "tomas" }],
+    ["compare_venues", { profileId: "maya" }],
     ["record_booking", { profileId: "maya", reference: "JUN-AB12" }],
   ];
   assert.deepEqual(calls.map(([name]) => name).sort(), [...actions.keys()].sort(), "Every action is covered.");
@@ -831,7 +837,7 @@ test("no agent-facing read and no site action's result contains the dealbreakers
     if (name === "record_booking") {
       await page.approvePlan("maya");
       await page.approvePlan("maya", "match");
-      page.hearVenue("Your reference is JUN-AB12.");
+      page.hearAction("juniper", false, { ok: true, reference: "JUN-AB12", date: "2026-11-14", time: "15:00" });
     }
     const result = await actions.get(name).execute(args);
     assert.notEqual(result.ok, false, `${name}: ${result.reason}`);
@@ -871,16 +877,18 @@ test("a proposal that can't be read says exactly what to give", async () => {
   assert.equal(page.planWith(maya), null);
 });
 
-test("a model's plan needs a time and a price the café's assistant gave", async () => {
+test("a checked plan needs a date, time and price that venue's own agent gave", async () => {
   const { page } = makePage();
   const maya = await matchWithMaya(page);
   const propose = (change = {}) => page.proposePlan({ ...GOOD_PLAN, ...change }, true);
   refused(await propose(), /has not given 15:00 on 2026-11-14/);
-  page.hearVenue("Free on 2026-11-21: 15:00. About €9 per person.");
-  refused(await propose(), /Ask the café/);
-  page.hearVenue("15:00 is free. About €9 per person.", "What is free for two on 2026-11-14?");
+  venueSays(page, "juniper", venueResult("juniper", { "2026-11-21": ["15:00"] }));
+  refused(await propose(), /Juniper Café's own assistant/);
+  venueSays(page, "juniper");
+  refused(await propose(), /Juniper Café's own assistant/, "Words alone are no answer.");
+  cafeSays(page);
   refused(await propose({ time: "15:30" }), /15:30/);
-  refused(await propose({ pricePerPerson: 8 }), /8 euros/);
+  refused(await propose({ pricePerPerson: 8 }), /8 euros/, "An under-reported price.");
   assert.equal(page.planWith(maya), null);
   assert.equal((await propose()).ok, true);
 });
@@ -894,14 +902,21 @@ test("reading a proposal loosens no rule", async () => {
   refused(await page.proposePlan({ ...SLOPPY_PLAN, slot: "sat_afternoon", date: "2026-11-15" }), /must be a Saturday/);
 });
 
-test("a model's booking reference may have words around it, but must be the café's and the only one", async () => {
+test("a model's booking reference may have words around it, but must be the venue's own and the only one", async () => {
   const { page } = makePage();
   const maya = await matchWithMaya(page);
   await page.proposePlan(GOOD_PLAN);
   await page.approvePlan("maya");
   await page.approvePlan("maya", "match");
   const record = (reference) => page.recordBooking({ profileId: "maya", reference: reference }, true);
-  page.hearVenue("Booked. Reference JUN-7KQ2.");
+  const made = { ok: true, reference: "JUN-7KQ2", date: "2026-11-14", time: "15:00" };
+  page.hearAction("harbour", false, made);
+  refused(await record("JUN-7KQ2"), /did not give that reference/, "Another venue can't vouch for it.");
+  page.hearAction("juniper", false, { ...made, time: "16:00" });
+  refused(await record("JUN-7KQ2"), /did not give that reference/, "It is for another time.");
+  page.hearAction("harbour", false, { ...made, reference: "HAR-7KQ2" });
+  refused(await record("HAR-7KQ2"), /did not give that reference/, "It is another venue's.");
+  page.hearAction("juniper", false, made);
   refused(await record("JUN-ZZ99"), /did not give that reference/);
   refused(await record("JUN-7KQ"), /missing/);
   refused(await record("JUN-7KQ2 or JUN-ZZ99"), /missing/);
@@ -932,8 +947,8 @@ test("claimBooking takes the booking on the square, and a made-up match needs no
 test("the second person is told their match is booking, and can't record a booking", async () => {
   const { page, square, profile } = await approvedLivePlan();
   square.claimedBy = "them";
-  refused(await page.claimBooking(LIVE.id), /^Your match is booking the table right now\.$/);
-  refused(await page.recordBooking({ profileId: LIVE.id, reference: "JUN-AB12" }), /JUN-AB12 was not recorded\. Your match is booking/);
+  refused(await page.claimBooking(LIVE.id), /^Your match is booking right now\.$/);
+  refused(await page.recordBooking({ profileId: LIVE.id, reference: "JUN-AB12" }), /JUN-AB12 from Juniper Café was not recorded\. Your match is booking/);
   assert.equal(square.made("PUT", "/plan/booking").length, 0);
   assert.equal(page.planWith(profile).status, "proposed");
 });
@@ -955,13 +970,24 @@ test("claimBooking looks at the square first: a booked, cancelled or changed pla
   }
 });
 
-test("a table in the chat is claimed only when it is the table of a live plan", async () => {
+test("a venue may book only the approved plan, and only after it read its free times again", async () => {
   const { page, square, profile } = await approvedLivePlan();
   const { date, time } = page.planWith(profile);
-  assert.deepEqual(await page.claimTable(date, "09:00"), { ok: true });
+  const reads = (...results) => { page.askVenue("juniper"); results.forEach((result) => page.hearAction("juniper", true, result)); };
+  refused(await page.claimTable("juniper", date, time), /First read the free times/);
+  reads(venueResult("juniper", { [date]: [time] }));
+  refused(await page.claimTable("harbour", date, time), /approve this exact plan at Harbour Table/);
+  refused(await page.claimTable("juniper", date, "14:30"), /approve this exact plan/);
+  reads(venueResult("juniper", { [date]: [time] }, 11));
+  refused(await page.claimTable("juniper", date, time), /now costs about €11 per person, not €9/);
+  reads(venueResult("juniper", { [date]: ["16:00"] }));
+  refused(await page.claimTable("juniper", date, time), /no longer free at Juniper Café/);
   assert.equal(square.made("POST", "/plan/claim").length, 0);
+  reads(venueResult("juniper", { [date]: [time] }));
   square.claimedBy = "them";
-  refused(await page.claimTable(date, time), /booking the table/);
+  refused(await page.claimTable("juniper", date, time), /booking right now/);
+  square.claimedBy = "";
+  assert.deepEqual(await page.claimTable("juniper", date, time), { ok: true });
 });
 
 // ---------------------------------------------------------------- the background refresh

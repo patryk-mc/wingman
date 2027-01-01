@@ -16,7 +16,7 @@ Run the checker after any change that touches these (see [03-run-and-test.md](03
 
 ## The organisers' runtime
 
-`site/runtime/` and `cafe/runtime/` must stay byte-identical to `agentic-web/skills/agentify-website/runtime/`. Check with:
+`runtime/` in `site/`, `cafe/`, `harbour/` and `kiln/` must stay byte-identical to `agentic-web/skills/agentify-website/runtime/`. Check with:
 
 ```sh
 diff -r site/runtime ../agentic-web/skills/agentify-website/runtime
@@ -28,8 +28,8 @@ To change how something from the runtime looks, use CSS, or wrap it from `site.j
 
 Each of these is true in the code and covered by tests. Keep them true.
 
-1. **Dealbreakers never leave the browser.** They are in no AI request, no tool result, no request to the square, the café or a profile's host, and not in the "share with a friend" text.
-2. **A visitor's own AI key goes only to their provider.** Never to our relay, square or café.
+1. **Dealbreakers never leave the browser.** They are in no AI request, no tool result, no request to the square, a place or a profile's host, and not in the "share with a friend" text.
+2. **A visitor's own AI key goes only to their provider.** Never to our relay, square or the three places.
 3. **Other people's text is untrusted.** Profile text and other agents' answers are always put on the page as text (`textContent`), never as HTML. They must never be able to make our agents call a tool.
 4. **Nothing is fetched from an outside profile's address before the visitor presses "Look at this profile"**, plain code checks the files before anything from them is shown, and its agent runs only after the permission card.
 5. **A report appears only if the date really happened**, in every round, and only "Send my wingman" starts a date. The chat can't.
@@ -38,13 +38,16 @@ Each of these is true in the code and covered by tests. Keep them true.
 8. **Messages between two real people never go to any AI**, ours or the visitor's. Before the first one the page says that our server stores them and can read them. Unmatching, blocking or deleting a profile deletes them, and a block stays on the server. The visitor can ask a real match's wingman, which is an AI. That is a separate thread, kept in this browser only, and the page says that what is written there goes to the AI. Nothing from the thread between the two people is ever added to it.
 9. **A made-up person's answers are never shown as a human's.** The chat has the person's name, so the line right under it, "<Name> is made up, so their wingman answers for them.", must always be visible there, and each answer is signed "<Name>'s wingman". The same signature goes on a real person's wingman's answers.
 10. **The page loads nothing from other servers.** No CDN scripts, web fonts or remote images. This is our own rule: a visitor's browser should contact only the addresses the page names.
-11. **Plain, true wording.** No "safe", "verified", "perfect match" or scores. Fictional people and the café are labelled fictional. The text about what the server stores must match what `workers/square` actually stores.
+11. **Plain, true wording.** No "safe", "verified", "perfect match" or scores. Fictional people and the three places are labelled fictional, everywhere they are named. The text about what the server stores must match what `workers/square` actually stores.
+12. **A place speaks only for itself.** Free times, prices and references count only when that place's own action returned them in this visit. What an agent's model writes is never read as a fact, and one place's answer or reference never counts for another.
+13. **Page code picks the place**, by the fixed order in [01-product.md](01-product.md), and the reason on the page is written by that code. Never say "best", and never say both asked for an area when only one did.
+14. **A place gets dates, hours and "two people", and nothing about the two.** The first name is typed in the place's own window.
 
 `site/tests/hostile.test.mjs` holds the tests that attack these. If a change breaks one, the change is wrong, not the test.
 
 ## Code decides, the AI explains
 
-Any decision that matters is made by ordinary code: the dealbreaker check, the catfish check, whether a date happened, whether a plan is allowed. The AI writes and proposes. Don't move a decision into a prompt.
+Any decision that matters is made by ordinary code: the dealbreaker check, the catfish check, whether a date happened, which place wins, whether a plan is allowed. The AI writes and proposes. Don't move a decision into a prompt.
 
 ## Secrets
 

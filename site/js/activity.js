@@ -22,7 +22,8 @@ const TOOLS = new Map([
   ["propose_date", "Showed someone's card"],
   ["draft_profile", "Drafted a profile"],
   ["get_match_state", "Checked where the matches stand"],
-  // These three can be refused by the page's rules or the visitor, and the event doesn't say.
+  // These can be refused by the page's rules or the visitor, and the event doesn't say.
+  ["compare_venues", "Asked the page to compare the places"],
   ["propose_plan", "Put a plan forward for the page to check"],
   ["record_booking", "Handed in the booking reference"],
   ["send_yes", "Asked you to confirm a yes"],

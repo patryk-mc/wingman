@@ -15,12 +15,14 @@ Never commit or push anything in `agentic-web`. It is not ours.
 
 ## Run the whole thing locally
 
-[../scripts/README.md](../scripts/README.md) has the exact commands. In short, five things run at once:
+[../scripts/README.md](../scripts/README.md) has the exact commands. In short, these run at once:
 
 | Port | What |
 |---|---|
 | 8080 | Main site. Open it as `http://127.0.0.1:8080/`, that exact address |
-| 8081 | Café, at `http://localhost:8081/` |
+| 8081 | Juniper Café, at `http://localhost:8081/` |
+| 8082 | Harbour Table, at `http://localhost:8082/` |
+| 8083 | The Kiln Room, at `http://localhost:8083/` |
 | 8787 | Square |
 | 8799 | AI relay |
 | 8790 | Scripted stand-in for the AI model |
@@ -28,7 +30,7 @@ Never commit or push anything in `agentic-web`. It is not ours.
 Three things catch people out:
 
 - The main site is served from `.dev/site`, a generated copy. After **every** change in `site/`, run `node scripts/dev-build.mjs ../agentic-web/skills/agentify-website` and reload.
-- The café shares its booking only with `http://127.0.0.1:8080`. Opening the main site as `localhost:8080` makes booking fail.
+- The three places share their booking only with `http://127.0.0.1:8080`. Opening the main site as `localhost:8080` makes booking fail.
 - The square sends people who open a profile's agent address to the main site, so start it with `--var SITE_ORIGIN:http://127.0.0.1:8080`. Without that, a local square points at the planned live address.
 
 ## Use the real AI model locally
@@ -40,7 +42,7 @@ The scripted stand-in gives sensible but canned answers. To use Cloudflare Worke
 From the `wingman` folder:
 
 ```sh
-node --test "site/tests/*.test.mjs" "cafe/tests/*.test.mjs"
+node --test "site/tests/*.test.mjs" "cafe/tests/*.test.mjs" "harbour/tests/*.test.mjs" "kiln/tests/*.test.mjs"
 (cd workers/relay && npm test)
 (cd workers/square && npm test)
 ```
@@ -55,7 +57,7 @@ After changing `site/wingman.hocon` or `site/agent-manifest.json`:
 node ../agentic-web/skills/agentify-website/scripts/build_network.mjs site/wingman.hocon --manifest site/agent-manifest.json
 ```
 
-For the café, the same with `cafe/juniper_cafe.hocon` and `cafe/agent-manifest.json`. Add `--check` to see whether the built files are up to date without writing. Two warnings on the main site are expected: one about `link_slots`, one about `peer_policy` being open.
+For the places, the same with `cafe/juniper_cafe.hocon`, `harbour/harbour_table.hocon` or `kiln/kiln_room.hocon`, and the `agent-manifest.json` in that folder. Add `--check` to see whether the built files are up to date without writing. Three warnings on the main site are expected: the length of the wingman's instructions, `link_slots`, and `peer_policy` being open. Harbour Table and The Kiln Room warn that they have no `cruse` block, which is on purpose: their agents only answer in words.
 
 ## The organisers' checker
 
@@ -64,6 +66,8 @@ This is the automated check that decides whether the entry counts. Run it after 
 ```sh
 node conformance/check_site.mjs http://127.0.0.1:8080/ --local-site --scripted-only
 node conformance/check_site.mjs http://localhost:8081/ --local-site --scripted-only
+node conformance/check_site.mjs http://localhost:8082/ --local-site --scripted-only
+node conformance/check_site.mjs http://localhost:8083/ --local-site --scripted-only
 ```
 
 Each takes a few minutes and must end with `Result: PASS`. Locally it can't test a real model. On the deployed site, run it without `--local-site --scripted-only`.
@@ -76,10 +80,12 @@ To deploy a change:
 
 ```
 cd workers/square && wrangler d1 execute wingman-square --remote --file=schema.sql   # only when schema.sql changed
-cd deploy && wrangler deploy -c wingman-date.jsonc      # the main site, from site/
-cd deploy && wrangler deploy -c wingman-cafe.jsonc      # the café, from cafe/
+cd deploy && wrangler deploy -c wingman-harbour.jsonc   # Harbour Table, from harbour/
+cd deploy && wrangler deploy -c wingman-kiln.jsonc      # The Kiln Room, from kiln/
+cd deploy && wrangler deploy -c wingman-cafe.jsonc      # Juniper Café, from cafe/
+cd deploy && wrangler deploy -c wingman-date.jsonc      # the main site, from site/, after the three places
 cd workers/square && wrangler deploy                    # straight after the site, every time
 cd workers/relay && wrangler deploy                     # only when the relay changed
 ```
 
-The two sites are static files served by Cloudflare Workers (Cloudflare has folded Pages into Workers). `site/.assetsignore` and `cafe/.assetsignore` keep tests out of the upload. The relay's key is a secret on Cloudflare (`wrangler secret put PROVIDER_API_KEY`), never a file in the repo. After a deploy, run the checker on the live address without `--local-site --scripted-only`. If an address ever changes, run `scripts/set-addresses.mjs`, rebuild both network files and deploy everything again.
+The four sites are static files served by Cloudflare Workers (Cloudflare has folded Pages into Workers). The `.assetsignore` in each folder keeps tests out of the upload. The relay's key is a secret on Cloudflare (`wrangler secret put PROVIDER_API_KEY`), never a file in the repo. After a deploy, run the checker on the live address without `--local-site --scripted-only`. If an address ever changes, run `scripts/set-addresses.mjs`, rebuild the network files and deploy everything again.

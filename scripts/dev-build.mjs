@@ -15,6 +15,8 @@ import { fileURLToPath } from "node:url";
 /** Production address → local address. */
 const LOCAL = {
   "https://wingman-cafe.trywingman.workers.dev": "http://localhost:8081",
+  "https://wingman-harbour.trywingman.workers.dev": "http://localhost:8082",
+  "https://wingman-kiln.trywingman.workers.dev": "http://localhost:8083",
   "https://wingman-relay.trywingman.workers.dev/v1": "http://localhost:8799/v1",
 };
 

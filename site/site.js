@@ -85,7 +85,7 @@ export class AssistantMount {
   static follow(trace) {
     Drawer.onCard = (card) => {
       if (card.matches(".ns-action-window")) {
-        PageUi.setContact("window", true);
+        PageUi.setContact("window", App.page.planWith(App.page.selectedProfile())?.venue ?? "");
       }
       AssistantMount.focusConsentCard();
       Drawer.showNewest();
@@ -102,18 +102,18 @@ export class AssistantMount {
         Drawer.showNewest();
       }
       if (kind === "remote_call" && phase === "start") {
-        PageUi.setContact("ask", AssistantMount.isVenueHost(peerOrigin));
+        PageUi.setContact("ask", AssistantMount.venueOn(peerOrigin));
       } else if ((kind === "remote_call" || kind === "remote_fetch") && phase === "end" && status === "error") {
-        PageUi.setContact("failed", AssistantMount.isVenueHost(peerOrigin));
+        PageUi.setContact("failed", AssistantMount.venueOn(peerOrigin));
       } else if (kind === "remote_call" && phase === "end") {
-        PageUi.setContact("done", AssistantMount.isVenueHost(peerOrigin));
+        PageUi.setContact("done", AssistantMount.venueOn(peerOrigin));
       }
     });
   }
 
-  /** True when a host is one of our public venues, such as the café. */
-  static isVenueHost(host) {
-    return Object.values(CONFIG.venues).some((venue) => new URL(venue.page).host === host);
+  /** The id of the public venue on a host, or "" for anyone else's site. */
+  static venueOn(host) {
+    return Object.values(CONFIG.venues).find((venue) => new URL(venue.page).host === host)?.id ?? "";
   }
 
   /**
@@ -191,13 +191,20 @@ export class AssistantMount {
    *   declines the call when this returns anything else.
    */
   static async consent(info) {
+    const venue = AssistantMount.venueOn(info?.peerOrigin);
+    const asked = venue ? App.page.venueCard(venue, info.requestText) : {};
+    if (asked.answer) {
+      return asked.answer;
+    }
     // defaultConsent() adds the card at once. The card has no role, and the stylesheet
     // hides the status line while it waits, so name the card and focus its title.
-    const answer = AssistantMount.defaultConsent(AssistantMount.nameDate(info));
+    const answer = AssistantMount.defaultConsent(venue ? AssistantMount.nameVenues(info, venue, asked.venues) : AssistantMount.nameDate(info));
     AssistantMount.focusConsentCard();
-    const venue = AssistantMount.isVenueHost(info?.peerOrigin);
     PageUi.setContact("wait", venue);
     const decision = await answer;
+    if (venue) {
+      App.page.answerVenueCard(decision);
+    }
     if (decision === "decline") {
       PageUi.setContact("declined", venue);
     }
@@ -218,6 +225,24 @@ export class AssistantMount {
       return info;
     }
     return { ...info, peerLabel: `${profile.name}'s wingman` };
+  }
+
+  /**
+   * The card for one or more venues: their names and sites, and the exact words they get.
+   *
+   * :param info: What the card shows.
+   * :param venue: The id of the venue that is asked first.
+   * :param venues: All the venues this one answer covers.
+   * :return: The same details for all of them.
+   */
+  static nameVenues(info, venue, venues) {
+    const names = venues.map(({ name }) => name);
+    return {
+      ...info,
+      peerLabel: `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]} (fictional)`,
+      peerOrigin: venues.map(({ page }) => new URL(page).host).join(", "),
+      requestText: App.page.venueQuestion(venue, info.requestText),
+    };
   }
 
   /**

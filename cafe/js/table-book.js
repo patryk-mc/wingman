@@ -15,6 +15,9 @@ export class TableBook {
   /** Of every 100 tables, about this many are already taken. */
   static TAKEN_PERCENT = 40;
 
+  /** How many dates one question may have. */
+  static MAX_DATES = 7;
+
   /** Reference characters, without ones that look alike, such as 0 and O. */
   static REFERENCE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -63,6 +66,10 @@ export class TableBook {
   static takenByOthers(date, time) {
     if (CafeData.KEPT_FREE.includes(time)) {
       return false;
+    }
+    const weekend = [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
+    if (weekend && CafeData.WEEKEND_REGULARS.includes(time)) {
+      return true;
     }
     // FNV-1a, then a final mix so that neighbouring times do not follow a pattern.
     let hash = 0x811c9dc5;
@@ -224,6 +231,45 @@ export class TableBook {
       closes: CafeData.CLOSES,
       partySize: CafeData.PARTY_SIZE,
       freeTimes: free,
+    };
+  }
+
+  /**
+   * List the free times on some dates, with what another site needs to compare the café
+   * with other places: its name, area, hours and the usual price.
+   *
+   * :param dates: One to seven dates.
+   * :return: The facts and days, or a refusal.
+   */
+  openDays(dates) {
+    if (!Array.isArray(dates) || !dates.length || dates.length > TableBook.MAX_DATES) {
+      return TableBook.refusal("date", `Give one to ${TableBook.MAX_DATES} dates.`);
+    }
+    const days = [];
+    for (const date of new Set(dates)) {
+      const found = this.openTables(date);
+      if (!found.ok) {
+        return found;
+      }
+      days.push({
+        date: date,
+        day: found.day,
+        open: true,
+        opens: found.opens,
+        closes: found.closes,
+        freeTimes: found.freeTimes,
+      });
+    }
+    return {
+      ok: true,
+      name: CafeData.NAME,
+      fictional: true,
+      public: true,
+      area: CafeData.AREA,
+      partySize: CafeData.PARTY_SIZE,
+      typicalSpendPerPerson: CafeData.typicalSpendPerPerson(),
+      currency: CafeData.CURRENCY,
+      days: days,
     };
   }
 

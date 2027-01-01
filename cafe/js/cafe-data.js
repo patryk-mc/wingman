@@ -18,6 +18,9 @@ export class CafeData {
   /** Kept free of other guests, so a morning, an afternoon and an evening always have a table. */
   static KEPT_FREE = ["11:00", "15:30", "19:00"];
 
+  /** On Saturdays and Sundays the regulars have these tables: the first of the busy hours. */
+  static WEEKEND_REGULARS = ["10:00", "14:00"];
+
   static NOTICE = "Juniper Café is a fictional café made for the Wingman demo. Bookings here are not real.";
 
   /** The menu. Prices are in euros. */

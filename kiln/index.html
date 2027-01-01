@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="The Kiln Room is a fictional pottery studio made for the Wingman demo. See its taster sessions for two, prices and free places, and make a demo booking.">
+    <title>The Kiln Room (fictional demo)</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="js/app.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <p class="notice" id="notice">The Kiln Room is a fictional pottery studio made for the Wingman demo. Bookings here are not real.</p>
+    <header>
+      <span class="brand">The Kiln Room</span>
+      <nav aria-label="Page">
+        <a href="#sessions">Sessions</a>
+        <a href="#book">Book</a>
+        <a href="#assistant">Ask the studio</a>
+      </nav>
+    </header>
+    <main>
+      <section class="intro">
+        <h1>Make a wonky bowl together</h1>
+        <svg class="shelf" viewBox="0 0 640 300" aria-hidden="true" focusable="false">
+          <path fill="#e2c9a6" d="M0 0h640v300H0z"/>
+          <path fill="#d5b68d" d="M0 196h640v104H0z"/>
+          <path fill="#7c3a20" d="M24 184h592v14H24z"/>
+          <path fill="#9c4a2a" d="M60 184c-22-34-14-66 4-82V88h42v14c18 16 26 48 4 82z"/>
+          <path fill="#f6efe2" d="M60 126h50v9H60zM56 143h58v5H56z"/>
+          <path fill="#f6efe2" d="M150 130h92c0 34-18 54-46 54s-46-20-46-54z"/><path fill="#c98f5c" d="M150 130h92l-2 13h-88z"/>
+          <path fill="#5f1622" d="M280 112h56v72h-56z"/><path fill="none" stroke="#5f1622" stroke-width="10" d="M336 126h10a18 18 0 0 1 0 36h-10"/><path fill="#ebdcbd" d="M280 130h56v7h-56z"/>
+          <path fill="#c98f5c" d="M398 184c-14-22-10-46 2-58l6-46h20l6 46c12 12 16 36 2 58z"/><path fill="none" stroke="#7c3a20" stroke-width="5" d="M396 150h40"/>
+          <path fill="#9c4a2a" d="M484 150h104c0 20-20 34-52 34s-52-14-52-34z"/><path fill="#f6efe2" d="M500 124h72c0 16-12 26-36 26s-36-10-36-26z"/>
+          <ellipse cx="320" cy="262" rx="150" ry="18" fill="#7c3a20"/><ellipse cx="320" cy="256" rx="150" ry="18" fill="#b9764e"/>
+          <path fill="#9c4a2a" d="M262 252c-10-22 0-34 18-38h80c18 4 28 16 18 38-20 8-96 8-116 0z"/><ellipse cx="320" cy="214" rx="42" ry="7" fill="#7c3a20"/>
+        </svg>
+        <div class="first">
+          <p>Two aprons, one table, ninety minutes. Drop in for a taster session in the fictional Old town. No skill needed, and nobody minds the mess.</p>
+          <a class="button" href="#book">Find a session</a>
+        </div>
+        <p class="hours"><strong>Open</strong> <span id="hours">Wednesday to Friday, 13:00 to 19:00. Saturday and Sunday, 09:30 to 18:00. Closed on Mondays and Tuesdays.</span></p>
+      </section>
+
+      <section id="sessions" aria-labelledby="menu-heading">
+        <h2 id="menu-heading">What it costs</h2>
+        <ul id="menu-list" class="menu"></ul>
+        <p id="typical-spend" class="note"></p>
+        <h3>How a session goes</h3>
+        <ol class="steps">
+          <li>We show you one thing, slowly.</li>
+          <li>You both try it. It goes wrong. That's the good part.</li>
+          <li>You pick the piece to keep, and we fire it.</li>
+        </ol>
+      </section>
+
+      <section id="book" aria-labelledby="book-heading">
+        <h2 id="book-heading">Book a session for two</h2>
+        <p class="note">This is a demo. Your booking stays in this browser and nobody receives it.</p>
+        <form id="booking-form" novalidate>
+          <label for="date">Date</label>
+          <input id="date" name="date" type="date" required aria-describedby="date-error">
+          <p id="date-error" class="field-error" role="alert"></p>
+
+          <h3 id="times-heading">Free sessions for two</h3>
+          <div id="times" class="times" role="group" aria-labelledby="times-heading" aria-describedby="time-error" tabindex="-1"></div>
+          <p id="time-error" class="field-error" role="alert"></p>
+
+          <p>Sessions start on the dot, so the wheel is yours from the first minute.</p>
+
+          <label for="first-name">First name</label>
+          <input id="first-name" name="firstName" type="text" autocomplete="given-name" maxlength="30" required aria-describedby="first-name-error">
+          <p id="first-name-error" class="field-error" role="alert"></p>
+
+          <button type="submit">Book this session</button>
+        </form>
+        <p id="confirmation" class="confirmation" role="status" tabindex="-1" hidden></p>
+        <div id="my-bookings" hidden>
+          <h3>Demo bookings in this browser</h3>
+          <ul id="booking-list"></ul>
+        </div>
+      </section>
+
+      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+        <div class="counter">
+          <h2 id="assistant-heading">Ask the studio</h2>
+          <p>Ask about sessions, prices and opening days, see which sessions are free, or book one.</p>
+          <p class="assistant-note">Your messages, and the facts and free times the assistant reads, go to the LLM provider you choose in the settings below. Your first name does not: you type it in the page, not in the chat. You confirm a booking before it happens.</p>
+          <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
+        </div>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <details>
+            <summary>AI model settings</summary>
+            <div data-ns-slot="settings"></div>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>The Kiln Room does not exist. It has no phone number, address or email.</footer>
+  </body>
+</html>

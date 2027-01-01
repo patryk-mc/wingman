@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "harbour_table",
+      "front_man": "harbour_host",
+      "aliases": [
+        "harbour_table",
+        "harbour_host"
+      ],
+      "url": "harbour_table"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

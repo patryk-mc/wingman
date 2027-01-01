@@ -1,0 +1,6 @@
+{
+  // The Harbour Table site: static files only, served by Cloudflare Workers.
+  "name": "wingman-harbour",
+  "compatibility_date": "2026-09-18",
+  "assets": { "directory": "../harbour", "not_found_handling": "404-page" }
+}

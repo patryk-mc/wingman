@@ -1,6 +1,8 @@
 {
   "main": "https://wingman-date.trywingman.workers.dev",
   "cafe": "https://wingman-cafe.trywingman.workers.dev",
+  "harbour": "https://wingman-harbour.trywingman.workers.dev",
+  "kiln": "https://wingman-kiln.trywingman.workers.dev",
   "relay": "https://wingman-relay.trywingman.workers.dev",
   "square": "https://wingman-square.trywingman.workers.dev"
 }

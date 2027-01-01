@@ -117,7 +117,7 @@ export class ChatUi {
     }
     const selected = page.selectedProfile();
     const booked = selected && page.messages.hasEnded(selected) && page.planWith(selected)?.status === "booked";
-    PageUi.mount("message-room", booked ? [el("p", { class: "panel", text: `Your match with ${PageUi.firstName(selected)} has ended, so you can't write to each other. The table is still booked at the café.` })] : []);
+    PageUi.mount("message-room", booked ? [el("p", { class: "panel", text: `Your match with ${PageUi.firstName(selected)} has ended, so you can't write to each other. The date is still booked at the venue.` })] : []);
   }
 
   /** Whom else the visitor can write to. */
@@ -393,7 +393,7 @@ export class ChatUi {
       el("h2", { id: "end-title", tabindex: "-1", autofocus: true, text: block ? `Block ${name}?` : `Unmatch ${name}?` }),
       el("p", { text: `This deletes your messages for both of you${booked ? "" : ", and any plan you haven't booked"}. Your chat with their wingman goes too. You can't undo it. ${name} only sees that the match has ended.` }),
       block ? el("p", { text: `${name} can't match with this profile of yours or write to it again.` }) : null,
-      booked ? el("p", { text: "Your table stays booked at the café." }) : null,
+      booked ? el("p", { text: "Your booking at the venue stays." }) : null,
       status,
       el("button", { type: "button", text: block ? "Block and delete" : "Unmatch", onclick: async (event) => {
         event.target.disabled = true;

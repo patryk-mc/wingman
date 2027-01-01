@@ -24,6 +24,7 @@ import { Catfish } from "./catfish.js";
 import { CONFIG } from "./config.js";
 import { CHAT_LIMITS, DATE_LIMITS, DateScript, ROUNDS } from "./date-script.js";
 import { EARLIER_RULES, ProfileTemplate } from "./profile-template.js";
+import { PlanRules } from "./plan-rules.js";
 import { Report } from "./report.js";
 import { resolveUrl } from "../runtime/remote.js";
 
@@ -39,6 +40,12 @@ const TOO_SLOW = "The AI took too long, so your wingman stopped. Try again.";
 const PLAIN_QUESTIONS = "What is your person like? What do they care about? What are they looking for?";
 /** The runtime's message when a model kept calling tools and never answered. */
 const OUT_OF_STEPS = /used all \d+ of its steps/;
+
+/** What the model is told once a button's steps are done. Without it a small model adds reasons of its own. */
+const LAST_WORD = {
+  plan: "Say now what came of it, in one or two short sentences and no table: the place, the day and the time, and why in the words of \"why\" above, or the \"reason\" when there is no plan. Compare no places yourself. The visitor can read the plan on the page and press \"Book it\" there.",
+  book: "Say now what came of it, in one or two short sentences and no table: the place, the day, the time and the booking reference, or why nothing was booked.",
+};
 
 export class DateNight {
   /** How long one date may take after the visitor allowed it, and how long one step of it. */
@@ -559,7 +566,7 @@ export class DateNight {
 
   /**
    * Give the page's chat the same catfish check. The chat can also reach the selected
-   * profile, after the runtime's own card. Only our own venues, such as the café, skip it.
+   * profile, after the runtime's own card. Only our own venues skip it.
    *
    * :param engine: The chat's runtime engine.
    */
@@ -567,12 +574,15 @@ export class DateNight {
     const resolveRemote = engine.resolveRemote.bind(engine);
     engine.resolveRemote = async (ref, ...rest) => {
       const url = String(ref).replace(/\/+$/, "");
-      if (DateNight.isVenue(url)) {
-        return DateNight.hearVenue(await resolveRemote(ref, ...rest));
+      const venue = DateNight.venueAt(url);
+      if (venue) {
+        App.page.askVenue(venue.id);
+        return DateNight.hearVenue(venue, await resolveRemote(ref, ...rest));
       }
       return DateNight.openChecked(url, () => resolveRemote(ref, ...rest), {});
     };
     DateNight.helpActions(engine);
+    DateNight.leadPlanner(engine.top?.llm);
     // The runtime remembers an earlier link, or asks for an address. The page's selection
     // is the only answer, or the card would name one person and reach another.
     const resolveLink = engine.resolveLink.bind(engine);
@@ -594,9 +604,39 @@ export class DateNight {
   }
 
   /**
-   * Two steps around the runtime's actions. This page's own actions get their arguments put
-   * in order first. And a table at the café for a real match's plan is booked only by the
-   * one of the two who holds the square's claim, whoever or whatever asked for it.
+   * After "Compare places" or "Book it", give the planner its steps from this page instead of
+   * from the model. Each step still runs in the runtime, with its cards, limits and trace.
+   * Once the steps are done, the model has no tools left and only says what came of them.
+   *
+   * :param llm: The model client of this site's own agents. A venue's agent has its own.
+   */
+  static leadPlanner(llm) {
+    if (!llm) {
+      return;
+    }
+    const chat = llm.chat.bind(llm);
+    llm.chat = async (request) => {
+      const round = App.page.round;
+      if (!round?.led) {
+        return chat(request);
+      }
+      const names = (request.tools ?? []).map((tool) => tool.function.name);
+      if (names.includes("website_compare_venues")) {
+        const calls = App.page.plannerCalls(names);
+        if (calls.length) {
+          return { content: "", toolCalls: calls.map(({ name, args }, index) => ({ id: `step_${round.sent}_${index}`, type: "function", function: { name: name, arguments: JSON.stringify(args) } })) };
+        }
+        round.over = true;
+      }
+      return chat(round.over ? { ...request, tools: [], messages: [...request.messages, { role: "user", content: LAST_WORD[round.goal] }] } : request);
+    };
+  }
+
+  /**
+   * Three steps around the runtime's actions. This page's own actions get their arguments put
+   * in order first. A venue's booking runs only for the plan both people approved, whoever or
+   * whatever asked for it. And what a venue's own actions return is kept as that venue's
+   * answer: the runtime says which site an action belongs to, so no other site can speak for it.
    *
    * :param engine: The chat's runtime engine.
    */
@@ -613,30 +653,39 @@ export class DateNight {
     };
     const execute = actions.execute.bind(actions);
     actions.execute = async (plan, ...rest) => {
-      for (const { entry, args } of plan) {
-        if (entry.name === "book_table" && DateNight.isVenue(entry.base)) {
-          const claim = await App.page.claimTable(args.date, args.time);
+      const venues = plan.map(({ entry }) => DateNight.venueAt(entry.base));
+      for (const [index, { entry, args }] of plan.entries()) {
+        if (venues[index] && entry.effect !== "read") {
+          const claim = await App.page.claimTable(venues[index].id, args.date, args.time);
           if (!claim.ok) {
             throw new Error(`Nothing was booked. ${claim.reason}`);
           }
         }
       }
-      return execute(plan, ...rest);
+      const receipts = await execute(plan, ...rest);
+      for (const [index, receipt] of (receipts ?? []).entries()) {
+        if (venues[index] && receipt?.status === "succeeded") {
+          App.page.hearAction(venues[index].id, plan[index].entry.effect === "read", receipt.result);
+        }
+      }
+      return receipts;
     };
   }
 
-  /** True for a network on the site of one of our public venues. */
-  static isVenue(url) {
-    return URL.canParse(url) && Object.values(CONFIG.venues).some((venue) => new URL(venue.page).origin === new URL(url).origin);
+  /** The public venue whose own site an address is on, or null. */
+  static venueAt(url) {
+    return URL.canParse(url) ? PlanRules.readVenue(url, CONFIG.venues) : null;
   }
 
-  /** Wrap a venue's session, so that the page knows which booking references it gave. */
-  static hearVenue(session) {
+  /** Wrap a venue's session: it is asked in this page's own words, and the page hears that it answered. */
+  static hearVenue(venue, session) {
     const wrapped = Object.create(session);
     wrapped.invoke = async (request, options) => {
-      const output = await session.invoke(request, options);
-      App.page.hearVenue(JSON.stringify(output?.result ?? ""), String(request?.user_message?.text ?? ""));
-      return output;
+      const text = App.page.venueQuestion(venue.id, String(request?.user_message?.text ?? ""));
+      const output = await session.invoke({ ...request, user_message: { ...request?.user_message, text: text } }, options);
+      App.page.hearVenue(venue.id, output?.result?.text);
+      const next = App.page.nextStep();
+      return next && output?.result ? { ...output, result: { ...output.result, text: `${output.result.text ?? ""}\n\n(This website adds: ${next})` } } : output;
     };
     return wrapped;
   }

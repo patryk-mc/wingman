@@ -10,7 +10,7 @@ import { PlanRules } from "../js/plan-rules.js";
 import { ProfileTemplate, TEXT_FIELDS } from "../js/profile-template.js";
 import { ROUNDS } from "../js/date-script.js";
 import { Engine } from "../runtime/engine.js";
-import { CAFE_ANSWER, COFFEE_REPORT, GOOD_PLAN, LIVE, ME, SQUARE, NOW, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage } from "./helpers.mjs";
+import { COFFEE_REPORT, GOOD_PLAN, LIVE, ME, SQUARE, NOW, cafeSays, giveDate, makePage, matchWithLive, matchWithMaya, memoryStorage, venueResult } from "./helpers.mjs";
 
 const HOST = "https://someone.example";
 const ADDRESS = `${HOST}/zoe_profile`;
@@ -158,7 +158,7 @@ test("the chat's date tool follows the page's selection, and stops for a flagged
   await assert.rejects(engine.resolveLink("date", network), /flagged/);
 });
 
-test("the assistant can record only a reference the café gave in this visit", async () => {
+test("the assistant can record only a booking the venue's own action made in this visit", async () => {
   const actions = new Map();
   const { registerActions } = await import("../site-actions.js");
   registerActions({ register: (action) => actions.set(action.name, action) });
@@ -170,12 +170,14 @@ test("the assistant can record only a reference the café gave in this visit", a
   const record = () => actions.get("record_booking").execute({ profileId: "maya", reference: "JUN-ZZ22" });
   const made_up = await record();
   assert.equal(made_up.ok, false);
-  assert.match(made_up.reason, /café/);
+  assert.match(made_up.reason, /Juniper Café did not give/);
 
   const session = { invoke: async () => ({ result: { text: "Booked. Reference JUN-ZZ22." } }) };
   const engine = { resolveRemote: async () => session, resolveLink: async () => null };
   DateNight.protectChat(engine);
   await (await engine.resolveRemote("https://wingman-cafe.trywingman.workers.dev/juniper_cafe")).invoke({});
+  assert.equal((await record()).ok, false, "An agent's words are no booking.");
+  App.page.hearAction("juniper", false, { ok: true, reference: "JUN-ZZ22", date: GOOD_PLAN.date, time: GOOD_PLAN.time });
   assert.equal((await record()).ok, true);
 });
 
@@ -305,6 +307,10 @@ async function chatActions() {
     name: "book_table", description: "Book.", inputSchema: { type: "object", properties: { date: text, time: text }, required: ["date", "time"] },
     execute: (args) => { booked.push(args); return { ok: true }; },
   });
+  actions.register({ base: "https://wingman-cafe.trywingman.workers.dev", network: "juniper_cafe" }, {
+    name: "get_open_tables", description: "Read.", effect: "read", inputSchema: { type: "object", properties: {} },
+    execute: () => venueResult("juniper", { "2026-11-14": ["15:00"] }),
+  });
   DateNight.protectChat({ actions: actions, top: { base: base, network: { name: "wingman" } }, resolveRemote: async () => null, resolveLink: async () => null });
   const ref = (name) => [...actions.entries.keys()].find((key) => key.endsWith(`#${name}`));
   const run = async (name, args) => {
@@ -317,7 +323,7 @@ async function chatActions() {
 test("a small model's plan passes the runtime's strict check once it is put in order", async () => {
   App.page.now = NOW;
   await matchWithMaya(App.page);
-  App.page.hearVenue(CAFE_ANSWER);
+  cafeSays(App.page);
   const { run } = await chatActions();
   const result = await run("propose_plan", { profileId: "maya", date: "2026-11-14", time: "15:00:00", venue: "Juniper Café", pricePerPerson: "€9", note: "nice" });
   assert.equal(result.ok, true);
@@ -341,6 +347,8 @@ test("the chat books a live plan's table only while it holds the claim", async (
     await assert.rejects(run("book_table", { date, time }), /Nothing was booked\. Both people must approve/);
     square.plan.approved.theirs = true;
     await page.approvePlan(LIVE.id);
+    await assert.rejects(run("book_table", { date, time }), /First read the free times/);
+    await run("get_open_tables", {});
     square.claimedBy = "them";
     await assert.rejects(run("book_table", { date, time }), /Nothing was booked\. Your match is booking/);
     assert.deepEqual(booked, []);

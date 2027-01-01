@@ -35,7 +35,8 @@ const { AssistantMount } = await import("../site.js");
 // The page object and the code that draws it live in js/, not in a script.js.
 const { App, WingmanPage } = await import("../js/app.js");
 const { PageUi } = await import("../js/ui.js");
-const { CAFE_ANSWER, GOOD_PLAN, NOW, giveDate, matchWithMaya } = await import("./helpers.mjs");
+const { GOOD_PLAN, NOW, cafeSays, giveDate, matchWithMaya } = await import("./helpers.mjs");
+const { CONFIG } = await import("../js/config.js");
 // The site uses today's date. Pin it through the page's own hook, so fixed dates pass on
 // any day. It is Wednesday 11 November 2026.
 App.page.now = NOW;
@@ -405,18 +406,18 @@ class AgentifiedSiteTest {
     // which told it that it had no tools, are gone.
     assert.ok(!instructions.includes("When you have no website_* tools"), "Delete {peer_rules}: the template no longer has it.");
     // This site differs from the template: a profile can be hosted on any origin, chosen
-    // at run time, so the policy must be open. The café stays the only listed partner.
+    // at run time, so the policy must be open. Our own venues stay the only listed partners.
     assert.equal(loaded.manifest.peer_policy.mode, "open");
-    assert.deepEqual(loaded.manifest.allowed_peers, ["https://wingman-cafe.trywingman.workers.dev"]);
+    assert.deepEqual(loaded.manifest.allowed_peers, Object.values(CONFIG.venues).map((venue) => new URL(venue.page).origin));
     assert.deepEqual(Object.keys(loaded.config.link_slots), ["date"], "The date slot is the only run-time link.");
     // The partner rules stay exactly when the front agent calls a partner site.
     // This site has two agents that call out: wingman through the date link slot, which is
-    // a partner chosen at run time, and planner to the café. So check every agent.
+    // a partner chosen at run time, and planner to the venues. So check every agent.
     const partners = new Map();
     for (const spec of AgentifiedSiteTest.agents(loaded)) {
       partners.set(spec.name, (spec.tools || []).filter((ref) => ["remote", "link"].includes(loaded.network.classifyTool(ref).kind)));
     }
-    assert.deepEqual(Object.fromEntries(partners), {wingman: ["date"], planner: ["https://wingman-cafe.trywingman.workers.dev/juniper_cafe"]});
+    assert.deepEqual(Object.fromEntries(partners), {wingman: ["date"], planner: Object.values(CONFIG.venues).map((venue) => `${venue.page}${venue.network}`)});
     for (const [agent, refs] of partners) {
       const instructions = loaded.network.getAgentSpec(agent).instructions;
       assert.equal(instructions.includes("Partner tools ask another site's assistant"), refs.length > 0, "Keep {partner_rules} exactly when the agent calls a partner site.");
@@ -461,7 +462,7 @@ class AgentifiedSiteTest {
     }
     assert.deepEqual(offered, {
       wingman: ["website_draft_profile", "website_get_match_state", "website_list_profiles", "website_propose_date", "website_read_profile", "website_shortlist_people"],
-      planner: ["website_get_match_state", "website_propose_plan", "website_record_booking", "website_send_yes"],
+      planner: ["website_compare_venues", "website_get_match_state", "website_propose_plan", "website_record_booking", "website_send_yes"],
     });
   }
 
@@ -528,8 +529,8 @@ class AgentifiedSiteTest {
     assert.ok(yes.description.includes("only when the visitor clearly asks to say yes to that person"));
     assert.ok(yes.description.includes("The browser asks the visitor to confirm. It cannot be taken back."));
     assert.deepEqual(Object.keys(yes.inputSchema.properties), ["profileId"]);
-    // A plan needs dates and times from the read, in the same turn.
-    assert.ok(registered.get(WRITE_ACTION).description.includes("after website_get_match_state in the same turn"));
+    // The comparison makes the plan. The chat names one itself only when the visitor does.
+    assert.ok(registered.get(WRITE_ACTION).description.includes("only when the visitor asks for one certain venue or time"));
   }
 
   /**
@@ -634,7 +635,7 @@ class AgentifiedSiteTest {
     const ctx = AgentifiedSiteTest.context(loaded, registry, new ScriptedModel([]), AgentifiedSiteTest.approve);
     const entry = await AgentifiedSiteTest.tool(loaded, ctx, WRITE_ACTION);
     await AgentifiedSiteTest.arrangeIrreversibleState(registry);
-    App.page.hearVenue(CAFE_ANSWER);
+    cafeSays(App.page);
     const before = await AgentifiedSiteTest.readState(registry);
     AgentifiedSiteTest.clearFocus();
     const receipt = await dispatchToolCall(ctx, entry, GOOD_PLAN, null, []);
@@ -707,7 +708,7 @@ class AgentifiedSiteTest {
     assert.deepEqual(await AgentifiedSiteTest.readState(registry), before);
     await App.page.approvePlan("maya", "match");
     AgentifiedSiteTest.clearFocus();
-    App.page.hearVenue(`Booked. Reference ${booking.reference}.`);
+    App.page.hearAction("juniper", false, {ok: true, reference: booking.reference, date: GOOD_PLAN.date, time: GOOD_PLAN.time});
     const receipt = await dispatchToolCall(ctx, entry, booking, null, []);
     assert.equal(receipt.result.ok, true, receipt.result.reason);
     assert.deepEqual(AgentifiedSiteTest.focusedIds(), []);

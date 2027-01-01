@@ -22,7 +22,7 @@ const { App } = await import("../js/app.js");
 const { DateNight } = await import("../js/date.js");
 const { PageUi } = await import("../js/ui.js");
 const { ChatUi } = await import("../js/chat-ui.js");
-const { LIVE, ME, giveDate, makePage, matchWithLive, matchWithMaya } = await import("./helpers.mjs");
+const { LIVE, ME, giveDate, makePage, matchWithLive, matchWithMaya, venueResult, venueSays } = await import("./helpers.mjs");
 
 const own = App.page;
 const real = { goOnDate: PageUi.goOnDate, preview: DateNight.preview };
@@ -331,4 +331,48 @@ test("someone made up is never passed off as a person who writes", async (t) => 
   assert.deepEqual(chat.filter((node) => node.className === "who").map((node) => node.textContent), ["You", "Maya's wingman"]);
   assert.deepEqual([square.requests, button(chat, "Block and delete")], [[], undefined]);
   assert.equal(ChatUi.person(), maya);
+});
+
+test("the plan shows why its place was picked, what else fits and what was left out", async (t) => {
+  const { page } = open(t);
+  await matchWithMaya(page);
+  page.select("maya");
+  PageUi.show("plan");
+  assert.ok(button(part("plan"), "Compare places for all these times"));
+  await page.share("maya", { times: ["sat_afternoon"], budget: 15, area: "Old town" });
+  page.beginRound("maya", "plan", ["sat_afternoon"]);
+  venueSays(page, "juniper", venueResult("juniper", { "2026-11-14": ["14:30"] }, 8));
+  venueSays(page, "kiln", venueResult("kiln", { "2026-11-14": ["14:00"] }, 14));
+  venueSays(page, "harbour");
+  assert.equal((await page.compareVenues("maya")).plan.venue, "kiln");
+  page.endRound();
+  PageUi.render();
+  const text = words(part("plan"));
+  for (const shown of ["The Kiln Room, Old town", "fictional for this demo", "An estimate", "Why this place", "It has room sooner than Juniper Café.", "Compared with what 2 of 3 places answered.", "Juniper Café, Old town", "about €8 each", "Harbour Table", "it didn't answer"]) {
+    assert.ok(text.includes(shown), `The plan does not show: ${shown}`);
+  }
+  await page.approvePlan("maya");
+  const option = part("plan").find((node) => node.tag === "button" && words(inside(node)).includes("Juniper Café, Old town"));
+  await Promise.all(option.handlers.click.map((handler) => handler({ preventDefault: () => {} })));
+  PageUi.render();
+  const plan = page.planWith(page.findProfile("maya"));
+  assert.deepEqual([plan.venue, plan.time, plan.approved], ["juniper", "14:30", { you: false, match: false }]);
+  assert.ok(!words(part("plan")).includes("It has room sooner"), "The reason was for the other place.");
+});
+
+test("when no place fits, the page gives each place's reason", async (t) => {
+  const { page } = open(t);
+  await matchWithMaya(page);
+  page.select("maya");
+  PageUi.show("plan");
+  page.beginRound("maya", "plan", ["sat_afternoon"]);
+  venueSays(page, "juniper", venueResult("juniper", { "2026-11-14": [] }, 8));
+  venueSays(page, "harbour", venueResult("harbour", { "2026-11-14": ["18:00"] }, 24));
+  venueSays(page, "kiln", venueResult("kiln", { "2026-11-14": [] }, 14));
+  assert.equal((await page.compareVenues("maya")).ok, false);
+  page.endRound();
+  PageUi.render();
+  const text = words(part("plan"));
+  assert.ok(text.includes("fully booked when you're both free") && text.includes("about €24 each is over"), text);
+  assert.ok(button(part("plan"), "Compare places for all these times"), "Another time can be tried.");
 });

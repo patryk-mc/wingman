@@ -58,26 +58,29 @@ class BridgeActions {
   }
 
   /**
-   * Describe the shared read of the free tables on a date.
+   * Describe the shared read of the free tables on some dates.
    *
    * :return: The action definition.
    */
   static openTablesAction() {
     return {
       name: "get_open_tables",
-      description: "List the times a table for two is free on one date, with the opening hours, or ok false with the reason. Changes nothing. Call it before saying what is free.",
+      description: "List the times a table for two is free on one to seven dates, with the opening hours and the typical spend per person, or ok false with the reason. Changes nothing. Call it once with all the dates, before saying what is free.",
       effect: "read",
       availability: "bridge",
       callerOrigins: BridgeActions.EVERY_SITE,
       inputSchema: {
         type: "object",
         additionalProperties: false,
-        required: ["date"],
+        required: ["dates"],
         properties: {
           // No "format" here: the site's own check refuses a bad date with a reason.
-          date: {
-            type: "string",
-            description: "The date as YYYY-MM-DD, worked out from today in get_cafe_info.",
+          dates: {
+            type: "array",
+            minItems: 1,
+            maxItems: TableBook.MAX_DATES,
+            items: {type: "string"},
+            description: "The dates, each as YYYY-MM-DD.",
           },
         },
       },
@@ -89,11 +92,11 @@ class BridgeActions {
    * List the free times without this visitor's own bookings: every site may call this, and
    * a booking is the visitor's business. The booking window checks those too.
    *
-   * :param args: The date.
+   * :param args: The dates.
    * :return: The free times, or a refusal.
    */
   static openTables(args) {
-    return new TableBook(new NoBookings()).openTables(args.date);
+    return new TableBook(new NoBookings()).openDays(args.dates);
   }
 }
 

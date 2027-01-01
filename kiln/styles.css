@@ -1,0 +1,183 @@
+/* The Kiln Room: a pottery studio. Sand walls, clay blocks and plain bold letters, like a
+   workshop sign. No fonts or files from other servers. */
+:root {
+  --ink: #2b211b;
+  --muted: #695a4d;
+  --main: #8f4125;
+  --main-deep: #6f3019;
+  --paper: #f3e8d8;
+  --card: #fffaf2;
+  --line: #d9c5a8;
+  --field: #8c7a66;
+  --error: #9a2f22;
+  --type: "Avenir Next", Avenir, "Century Gothic", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 var(--type); }
+.notice { margin: 0; padding: 9px 20px; background: var(--ink); color: #f3e8d8; text-align: center; font-size: 0.86rem; line-height: 1.4; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 28px; padding: 18px max(20px, calc((100% - 1080px) / 2)); }
+.brand { padding: 7px 14px; background: var(--main); color: #fffaf2; font: 800 1.05rem/1.2 var(--type); letter-spacing: 0.01em; }
+nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
+a { color: var(--main); text-underline-offset: 4px; text-decoration-thickness: 2px; }
+nav a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--ink); font-weight: 600; text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+main { display: grid; gap: 48px; max-width: 1120px; margin: 0 auto; padding: 14px 20px 64px; }
+main > * { min-width: 0; }
+.intro { display: grid; gap: 20px; }
+body:not(.booking-window) .intro h1 { max-width: 12ch; }
+.intro p { margin: 0; font-size: 1.1rem; }
+.shelf { display: block; width: 100%; height: auto; }
+h1, h2, h3 { margin: 0; line-height: 1.05; font-weight: 800; letter-spacing: -0.025em; text-wrap: balance; }
+h1 { font-size: clamp(2.7rem, 11.5vw, 6rem); }
+h2 { margin-bottom: 16px; font-size: clamp(1.8rem, 6.5vw, 2.5rem); }
+h3 { margin: 26px 0 10px; font-size: 1.15rem; line-height: 1.25; letter-spacing: -0.01em; }
+.hours { padding-top: 14px; border-top: 4px solid var(--ink); }
+.note, footer { color: var(--muted); }
+.menu { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.menu li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 14px 16px; background: var(--card); font-weight: 600; }
+.menu li.session { border-left: 8px solid var(--main); }
+.menu li.firing { border-left: 8px solid #c98f5c; }
+.menu li.extra { border-left: 8px solid var(--line); }
+.menu li span:last-child { font-variant-numeric: tabular-nums; }
+.steps { margin: 0; padding-left: 1.3em; }
+.steps li { padding: 4px 0; }
+.steps li::marker { color: var(--main); font-weight: 800; }
+label { display: block; margin: 18px 0 7px; font-size: 0.95rem; font-weight: 600; }
+input { width: 100%; max-width: 360px; min-height: 50px; padding: 10px 14px; border: 2px solid var(--field); border-radius: 0; background: #fff; color: inherit; font: inherit; }
+button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 20px; padding: 11px 26px; border: 2px solid var(--main); border-radius: 0; background: var(--main); color: #fffaf2; font: 700 1rem var(--type); text-decoration: none; cursor: pointer; transition: background 0.15s; }
+button:hover, .button:hover { border-color: var(--main-deep); background: var(--main-deep); }
+button.secondary { background: transparent; border-color: var(--field); color: var(--main); }
+button.secondary:hover { background: #8f412512; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+:is(h1, h2, h3, [tabindex="-1"]):focus { outline: none; }
+.times { display: grid; grid-template-columns: repeat(3, minmax(0, 120px)); gap: 8px; }
+.times button { min-height: 62px; margin: 0; padding: 6px 4px; border-color: var(--field); background: var(--card); color: var(--ink); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.times button:hover:not(:disabled) { background: #8f41251c; color: var(--ink); }
+.times button[aria-pressed="true"], .times button[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--main); background: var(--main); color: #fffaf2; }
+.times button:disabled { border-color: transparent; background: transparent; color: #75685b; text-decoration: line-through; cursor: not-allowed; }
+.field-error { margin: 6px 0 0; color: var(--error); }
+.field-error:empty { display: none; }
+.confirmation { margin: 24px 0 0; padding: 20px; background: var(--card); border-left: 8px solid var(--main); }
+#booking-list { padding-left: 20px; overflow-wrap: anywhere; }
+footer { max-width: 1120px; margin: 0 auto; padding: 0 20px 40px; font-size: 0.95rem; }
+@media (min-width: 860px) {
+  main { grid-template-columns: 1fr 1fr; gap: 72px 80px; padding-top: 24px; }
+  .intro, .assistant { grid-column: 1 / -1; }
+  .intro { grid-template-columns: 1.1fr 0.9fr; align-items: end; gap: 28px 56px; }
+  .intro .first { padding-bottom: 8px; }
+  .shelf { grid-column: 2; grid-row: 1 / 3; }
+  .hours { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* The assistant: the studio's words on its colour, the chat on paper. */
+.assistant { display: grid; gap: 24px; padding: 36px 20px 20px; background: var(--main); color: #fffdf9; }
+.counter { min-width: 0; }
+.counter h2 { color: #fffdf9; }
+.counter p { margin: 0 0 12px; }
+.counter .assistant-note { font-size: 0.9rem; color: #f0e3d6; }
+#assistant-status { padding-top: 12px; border-top: 1px solid #ffffff55; font-size: 0.95rem; }
+@media (min-width: 860px) { .assistant { grid-template-columns: 4fr 7fr; gap: 56px; padding: 56px; } .counter { position: sticky; top: 32px; align-self: start; } }
+
+/* The runtime reads these variables for its chat and settings. White text sits on
+   --ns-primary and --ns-accent, so both have at least 4.5:1 contrast with white. */
+#agent-app {
+  --ns-font: var(--type);
+  --ns-bg: var(--card);
+  --ns-fg: var(--ink);
+  /* The manifest's theme colour is set on the element itself, so this needs !important. */
+  --ns-primary: var(--main) !important;
+  --ns-accent: var(--main-deep);
+  --ns-border: var(--line);
+  --ns-panelbg: var(--card);
+  --ns-msgbg: var(--paper);
+  --ns-muted: var(--muted);
+  min-width: 0; background: var(--card); color: var(--ink);
+}
+/* Set the height once the runtime has mounted the chat, so a failed load leaves no
+   empty box. */
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 460px; }
+#agent-app .ns-chat { min-height: 0; border: 0; border-radius: 0; background: var(--ns-bg); }
+/* The runtime's technical parts: its badge and Developer switch, the agents column and
+   the action count. */
+#agent-app [data-ns-slot="header"], #agent-app [data-ns-slot="agents"], #agent-app .ns-action-status { display: none !important; }
+#agent-app .ns-msgs { padding: 16px 20px; gap: 14px; }
+#agent-app .ns-msg { max-width: 90%; padding: 10px 14px; border-radius: 2px; font-size: 1.02rem; line-height: 1.45; }
+/* The studio's words are set on the paper. The visitor's are in its colour. */
+#agent-app .ns-msg.bot:not(.ns-consent) { max-width: 100%; padding: 0 0 12px; border-bottom: 1px solid var(--line); background: transparent; }
+#agent-app .ns-inputbar { flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
+#agent-app .ns-inputbar input { flex: 1 1 180px; max-width: none; min-height: 48px; border: 1px solid var(--field); border-radius: 2px; font: 17px var(--type); }
+#agent-app .ns-settings { border-top: 1px solid var(--line); }
+#agent-app .ns-settings > summary, #agent-app .ns-settings-advanced > summary { display: flex; align-items: center; min-height: 48px; color: var(--ink); cursor: pointer; }
+#agent-app .ns-settings > summary { padding: 0 20px; }
+#agent-app .ns-settings { font-size: 0.95rem; }
+#agent-app .ns-settings-body { gap: 12px; padding: 4px 20px 20px; }
+#agent-app .ns-settings-body :is(p, label, small, .ns-hint) { font-size: 0.92rem; }
+#agent-app .ns-key-providers a { display: inline-block; min-height: 44px; }
+#agent-app .ns-settings-body input, #agent-app .ns-settings-body select { max-width: none; min-height: 46px; font: 16px var(--type); }
+
+/* Site-wide form rules often stretch the runtime's own controls. Undo them here. */
+#agent-app input[type="checkbox"],
+#agent-app input[type="radio"] { width: auto; }
+#agent-app .ns-header { flex-wrap: wrap; }
+/* Site label rules add margins and bold text, and the inputs inside the labels inherit
+   the weight. */
+#agent-app .ns-settings-body label { margin: 4px 0; font-weight: 400; }
+/* Chat forms label radio groups with a legend, so site legend fonts would reach them. */
+#agent-app .ns-w-label { font-family: inherit; }
+/* Site label rules add margins to chat form fields and make their options bold. */
+#agent-app .ns-widget label { margin: 0; }
+#agent-app .ns-w-radio label,
+#agent-app .ns-w-multi label,
+#agent-app .ns-w-toggle { font-weight: 400; }
+/* The runtime sizes radio and multi-choice options but not the checkbox label. */
+#agent-app .ns-w-toggle { font-size: 13px; }
+/* The runtime spaces its buttons with gap. A site's button margin pushes Send below the input. */
+#agent-app button { margin: 0; }
+/* Chat choices are buttons with a light background. A site's button color can hide their
+   titles. */
+#agent-app .ns-w-choice { color: var(--ns-fg); }
+/* A site's button:hover background also reaches the runtime's plain buttons, behind
+   their dark text. Keep the runtime's own backgrounds. */
+#agent-app .ns-devtoggle:not(.on):hover,
+#agent-app .ns-modal-close:hover { background: transparent; }
+#agent-app .ns-w-choice:disabled:hover { background: #fafbfc; }
+/* The runtime's message rule hides the partner consent card's own background, and its
+   Decline label then has too little contrast. */
+#agent-app .ns-consent { background: #fff; }
+/* While a consent card waits, the status line above it already says "Contacting", though
+   nothing has been sent. Hide it until the visitor answers. */
+#agent-app .ns-msgs:has(.ns-consent-actions) > .ns-turn-status { display: none; }
+/* Long links in a reply would run out of the bubble on a phone. "anywhere" would also
+   let the consent card's buttons shrink and split their labels. */
+#agent-app .ns-msg { overflow-wrap: break-word; }
+/* On a phone the consent card is too narrow for its three buttons in one row, and
+   "Always allow" breaks onto two lines. Keep each label whole and wrap the row. */
+#agent-app .ns-consent-actions { flex-wrap: wrap; }
+#agent-app .ns-consent-actions button { white-space: nowrap; }
+
+#agent-app button { min-height: 44px; padding: 8px 16px; border-radius: 2px; font: 400 1rem var(--type); }
+#agent-app .ns-consent { display: grid; gap: 10px; max-width: 100%; padding: 18px; border: 1px solid var(--main); }
+#agent-app .ns-consent > * { margin: 0; }
+
+/* site.js and the runtime add their confirmation dialogs to <body>, outside #agent-app. */
+body > dialog { max-width: 520px; width: calc(100% - 32px); max-height: 85vh; overflow: auto; padding: 28px 24px; border: 0; border-radius: 2px; background: var(--card); color: var(--ink); font: 1rem/1.5 var(--type); }
+body > dialog::backdrop { background: #1c1714aa; }
+body > dialog h2 { font-size: 2.1rem; }
+body > dialog button { margin-right: 8px; }
+/* site.js's dialog: the details in two columns, and a plain decline button, so the two
+   choices do not look the same. */
+.assistant-review dl { display: grid; grid-template-columns: fit-content(40%) 1fr; gap: 4px 16px; margin: 16px 0; }
+.assistant-review dt { color: var(--muted); }
+.assistant-review dd { margin: 0; overflow-wrap: anywhere; }
+.assistant-review details { margin: 12px 0; }
+.assistant-review summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.assistant-review pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-review .assistant-decline { border-color: var(--field); background: transparent; color: var(--main); }
+@media (max-width: 500px) {
+  /* On a phone, each detail goes under its label. */
+  .assistant-review dl { grid-template-columns: 1fr; gap: 0; }
+  .assistant-review dd { margin-bottom: 8px; }
+}

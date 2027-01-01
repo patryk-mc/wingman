@@ -171,7 +171,7 @@ body[data-drawer="open"] .launcher { visibility: hidden; }
 #ns-newchat { position: absolute; top: 20px; right: 62px; border-color: transparent !important; background: transparent; color: var(--soft) !important; font-weight: 500; }
 #ns-newchat:hover { background: #1c17140f !important; }
 
-/* Cards that wait for an answer: contacting another site, opening the café's window. */
+/* Cards that wait for an answer: contacting another site, opening a venue's window. */
 #agent-app .ns-msg.ns-consent { display: grid; gap: 12px; width: 100%; max-width: 100%; padding: 20px; border: 2px solid var(--sun); border-radius: 22px; background: #fbf5e8; color: var(--ink); white-space: normal; }
 #agent-app .ns-consent :focus-visible { outline-color: var(--ink); }
 #agent-app .ns-consent > * { margin: 0; }

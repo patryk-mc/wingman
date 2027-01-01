@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "kiln_room",
+      "front_man": "kiln_keeper",
+      "aliases": [
+        "kiln_room",
+        "kiln_keeper"
+      ],
+      "url": "kiln_room"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

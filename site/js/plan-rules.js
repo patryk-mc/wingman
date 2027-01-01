@@ -214,23 +214,6 @@ export class PlanRules {
   }
 
   /**
-   * True when a venue's answer has a plan's time and price. Its words are a model's, so the
-   * clock times and numbers are read from them. The date may be in the question only.
-   *
-   * :param plan: {date, time, pricePerPerson}.
-   * :param answer: What the venue's agent said.
-   * :param asked: What it was asked.
-   */
-  static saidByVenue(plan, answer, asked = "") {
-    const clock = /\b\d{1,2}:\d\d(?:\s*[ap]\.?m\b)?|\b\d{1,2}\s*[ap]\.?m\b/gi;
-    const dashes = (text) => text.replace(/[\u2010-\u2015]/g, "-").replace(/[\u00a0\u202f]/g, " ");
-    const text = dashes(answer);
-    const times = (text.match(clock) ?? []).map(PlanRules.readTime);
-    const numbers = (text.replace(clock, " ").replace(/\d{4}-\d\d-\d\d/g, " ").match(/\d+(?:[.,]\d{1,2})?/g) ?? []).map((number) => Number(number.replace(",", ".")));
-    return `${dashes(asked)} ${text}`.includes(plan.date) && times.includes(plan.time) && numbers.includes(plan.pricePerPerson);
-  }
-
-  /**
    * The venue meant by an id, a name, or an address on the venue's own site.
    *
    * :param value: Such as "juniper", "Juniper Café" or "https://…/juniper_cafe".
@@ -264,6 +247,11 @@ export class PlanRules {
     return fits.length === 1 ? fits[0] : "";
   }
 
+  /** A venue's [opens, closes] on a weekday, 0 (Sunday) to 6 (Saturday), or null when it is closed. */
+  static hoursOn(venue, day) {
+    return venue.week ? venue.week[day] : [venue.opens, venue.closes];
+  }
+
   /** Whole days from today's calendar date to "YYYY-MM-DD", negative when it has passed. */
   static daysAhead(date, today) {
     return (Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000;
@@ -275,7 +263,7 @@ export class PlanRules {
    * :param plan: {slot, date, time, venue, pricePerPerson}.
    * :param mine: The visitor's shared preferences.
    * :param theirs: The other person's shared preferences.
-   * :param venue: {name, public, area, opens, closes} from the venue's own agent.
+   * :param venue: {name, public, area} with its week, or with the day's opens and closes.
    * :param today: The date to count from.
    * :return: {ok: true} or {ok: false, reason}.
    */
@@ -308,7 +296,11 @@ export class PlanRules {
     if (!venue || venue.public !== true) {
       return refuse("The venue must be a public place.");
     }
-    if (!PlanRules.timeWithin(plan.time, venue.opens, venue.closes)) {
+    const hours = PlanRules.hoursOn(venue, slot.day);
+    if (!hours) {
+      return refuse(`${venue.name} is closed on ${DAYS.find((day) => day.day === slot.day).name}s.`);
+    }
+    if (!PlanRules.timeWithin(plan.time, ...hours)) {
       return refuse(`${venue.name} is not open at that time.`);
     }
     const given = plan.pricePerPerson;

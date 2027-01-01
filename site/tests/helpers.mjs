@@ -1,5 +1,7 @@
 // Shared stand-ins for the unit tests. Not a test file itself.
 import { WingmanPage } from "../js/app.js";
+import { CONFIG } from "../js/config.js";
+import { PlanRules } from "../js/plan-rules.js";
 import { ProfileTemplate } from "../js/profile-template.js";
 import { DEMO_PROFILES } from "../js/demo-data.js";
 
@@ -152,7 +154,7 @@ export class FakeSquare {
           return FakeSquare.conflict();
         }
         if (this.claimedBy === "them") {
-          return Response.json({ error: "Your match is booking the table right now." }, { status: 409 });
+          return Response.json({ error: "Your match is booking right now." }, { status: 409 });
         }
         this.claimedBy = "me";
         return Response.json({ ok: true });
@@ -246,8 +248,38 @@ export async function matchWithMaya(page) {
 /** A plan for Maya that passes every rule. 14 November 2026 is a Saturday. */
 export const GOOD_PLAN = { profileId: "maya", slot: "sat_afternoon", date: "2026-11-14", time: "15:00", venue: "juniper", pricePerPerson: 9 };
 
-/** What the café's assistant says before GOOD_PLAN may be proposed by a model. */
-export const CAFE_ANSWER = "Free for two on 2026-11-14: 14:30, 15:00 and 16:00. A coffee date is about €9 per person.";
+/**
+ * What a venue's own free-times action returns.
+ *
+ * :param id: The venue's id.
+ * :param days: {date: [free times]}, or {date: null} for a closed day.
+ * :param change: Fields to put in the result instead.
+ */
+export function venueResult(id, days, price = 9, change = {}) {
+  const venue = CONFIG.venues[id];
+  return {
+    ok: true, name: venue.name, fictional: true, public: true, area: venue.area, partySize: 2, typicalSpendPerPerson: price, currency: "EUR",
+    days: Object.entries(days).map(([date, times]) => {
+      const hours = PlanRules.hoursOn(venue, new Date(`${date}T00:00:00Z`).getUTCDay());
+      return times ? { date: date, day: date, open: true, opens: hours?.[0] ?? "18:00", closes: hours?.[1] ?? "22:30", freeTimes: times } : { date: date, day: date, open: false, freeTimes: [] };
+    }),
+    ...change,
+  };
+}
+
+/** Let a venue's agent answer in a page, as js/date.js does it from the runtime. With no result it only talks. */
+export function venueSays(page, id, ...results) {
+  page.askVenue(id);
+  for (const result of results) {
+    page.hearAction(id, true, result);
+  }
+  page.hearVenue(id, "Here is what we have.");
+}
+
+/** Juniper Café gives what GOOD_PLAN needs. */
+export function cafeSays(page) {
+  venueSays(page, "juniper", venueResult("juniper", { "2026-11-14": ["14:30", "15:00", "16:00"] }));
+}
 
 /** Publish the visitor, load the live list and reach a mutual yes with LIVE. */
 export async function matchWithLive(page, square) {

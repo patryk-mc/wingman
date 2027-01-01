@@ -6,6 +6,8 @@ import { CONFIG } from "./config.js";
 import { DEMO_PROFILES, DEMO_SHARED } from "./demo-data.js";
 import { DEALBREAKERS, Dealbreakers } from "./dealbreakers.js";
 import { PlanRules } from "./plan-rules.js";
+import { VenueChoice } from "./venue-choice.js";
+import { Venues } from "./venues.js";
 import { FACTS, ProfileTemplate, TEXT_FIELDS } from "./profile-template.js";
 import { Catfish } from "./catfish.js";
 import { CHAT } from "./chat-rules.js";
@@ -17,9 +19,6 @@ export const STORAGE_KEY = "wingman.v1";
 /** How often a real match is looked up while the visitor waits, and how far errors slow it down. */
 const REFRESH_EVERY_MS = 8_000;
 const REFRESH_MAX_SLOWDOWN = 16;
-
-/** A booking reference as Juniper Café makes them, such as "JUN-7KQ2". */
-const REFERENCES = /\bJUN-[A-Z0-9]{4}\b/gi;
 
 /** The assistant's shortlist: how many people, and how long the reason for each may be. */
 const MAX_PICKS = 3;
@@ -71,7 +70,11 @@ export class WingmanPage {
     this.squareReached = false;
     this.publishing = false;
     this.planning = false; // true while the chat answers a request for a plan or a booking
-    this.venueAnswers = []; // what venues' agents said in this visit, for recordBooking
+    this.round = null; // one turn of asking venues: {profileId, goal, slots, asked, answer, reminded}
+    this.reading = {}; // what a venue's actions returned while its agent is still answering, by venue id
+    this.heard = {}; // each venue's latest answer in this visit, by venue id, see VenueChoice
+    this.bookings = []; // the bookings that venues' own windows made in this visit
+    this.choices = new Map(); // the latest comparison of the venues, by profile url
     this.changes = 0; // counts saves, so a slow background refresh can't undo a newer step
     this.autoRefresh = null; // the running background refresh, see startAutoRefresh()
     this.picks = []; // the assistant's shortlist in this visit, as [{profileId, reason}]
@@ -220,7 +223,11 @@ export class WingmanPage {
     this.changes += 1;
     this.state = WingmanPage.emptyState();
     this.picks = [];
-    this.venueAnswers = [];
+    this.round = null;
+    this.reading = {};
+    this.heard = {};
+    this.bookings = [];
+    this.choices.clear();
     this.opened.clear();
     try {
       this.storage.removeItem(STORAGE_KEY);
@@ -1008,7 +1015,8 @@ export class WingmanPage {
       return { ok: true };
     }
     const fields = WingmanPage.planFields(data.plan);
-    const reference = WingmanPage.cleanReference(data.reference);
+    // A reference that isn't this venue's own is no booking.
+    const reference = Venues.isReference(fields.venue, data.reference) ? data.reference : "";
     const approved = { you: data.approved?.mine === true, match: data.approved?.theirs === true };
     const booked = reference !== "" && approved.you && approved.match;
     let { you, match } = this.sharedWith(profile);
@@ -1101,11 +1109,11 @@ export class WingmanPage {
    * For a real match it also goes to the square, so the other person can see it.
    *
    * :param input: {profileId, slot, date, time, venue, pricePerPerson}, as a model wrote them.
-   * :param byAssistant: True when a model proposes it. Then the venue's own agent must have
-   *   given the time and the price in this visit, or the model made them up.
+   * :param checked: True when the venue's own agent must have given the date, time and price
+   *   in this visit, which holds for everything the chat or the comparison puts forward.
    * :return: {ok: true, plan} or {ok: false, reason}.
    */
-  async proposePlan(input, byAssistant = false) {
+  async proposePlan(input, checked = false) {
     const read = this.readPlan(input);
     if (!read.ok) {
       return read;
@@ -1116,8 +1124,8 @@ export class WingmanPage {
     if (!check.ok) {
       return check;
     }
-    if (byAssistant && !this.venueAnswers.some((heard) => PlanRules.saidByVenue(args, heard.text, heard.asked))) {
-      return { ok: false, reason: `The café's assistant has not given ${args.time} on ${args.date} at ${args.pricePerPerson} euros per person. Ask the café what is free then and what it costs, and use only its answer.` };
+    if (checked && !VenueChoice.gave(this.heard[venue.id], args, this.now().getTime())) {
+      return { ok: false, reason: `${venue.name}'s own assistant has not given ${args.time} on ${args.date} at ${args.pricePerPerson} euros per person in the last minutes. Compare the places again, and use only what they answer.` };
     }
     const fields = WingmanPage.planFields(args);
     if (profile.list === "live") {
@@ -1209,9 +1217,9 @@ export class WingmanPage {
       return read.args;
     }
     if (name === "record_booking") {
-      const reference = WingmanPage.referencesIn(args.reference);
+      const reference = Venues.referencesIn(args.reference);
       if (reference.length !== 1) {
-        throw new Error("Give the one booking reference the café returned, such as JUN-7KQ2.");
+        throw new Error("Give the one booking reference the venue returned, such as JUN-7KQ2.");
       }
       args.reference = reference[0];
     }
@@ -1223,11 +1231,6 @@ export class WingmanPage {
       args.facts = Object.fromEntries(Object.entries(args.facts).filter(([key, value]) => Object.hasOwn(FACTS, key) && typeof value === "string"));
     }
     return args;
-  }
-
-  /** The café's booking references in a text, each once. */
-  static referencesIn(text) {
-    return [...new Set((String(text ?? "").match(REFERENCES) || []).map((found) => found.toUpperCase()))];
   }
 
   /** Pass on the square's refusal. A 409 means the plan moved on there, so fetch it again. */
@@ -1283,12 +1286,13 @@ export class WingmanPage {
     }
     delete this.state.plans[profile.url];
     delete this.state.shared[profile.url];
+    this.choices.delete(profile.url);
     this.save();
     return { ok: true };
   }
 
   /**
-   * Take the booking of a real match's plan for this visitor, before the café's window
+   * Take the booking of a real match's plan for this visitor, before the venue's window
    * opens. The square gives it to one of the two for ten minutes, so they can't both hold
    * a table. A made-up match has nobody to collide with.
    *
@@ -1320,15 +1324,34 @@ export class WingmanPage {
     return claim.ok ? { ok: true } : { ok: false, reason: claim.reason };
   }
 
-  /** The same for a table the chat is about to book, when it is the table of a real match's plan. */
-  async claimTable(date, time) {
+  /**
+   * Let a venue's booking window open, or refuse. It must be the exact plan both people
+   * approved, at this venue, and the venue's agent must have read its free times again in
+   * this same answer: the time is still free and the price hasn't changed.
+   *
+   * :param venueId: The venue whose own site is about to book.
+   * :return: {ok: true} or {ok: false, reason}.
+   */
+  async claimTable(venueId, date, time) {
+    const venue = CONFIG.venues[venueId];
     for (const [url, plan] of Object.entries(this.state.plans)) {
       const profile = this.profiles.find((known) => known.url === url);
-      if (profile?.list === "live" && plan.status === "proposed" && plan.date === date && plan.time === time) {
-        return this.claimBooking(profile.id, { date: date, time: time });
+      if (!profile || plan.status !== "proposed" || plan.venue !== venueId || plan.date !== date || plan.time !== time || !plan.approved.you || !plan.approved.match) {
+        continue;
       }
+      const now = { at: this.now().getTime(), ...VenueChoice.readAnswer(venue, this.reading[venueId] ?? []) };
+      if (now.problem) {
+        return { ok: false, reason: `First read the free times for ${date} again, then book ${time}.` };
+      }
+      if (now.price !== plan.pricePerPerson) {
+        return { ok: false, reason: `${venue.name} now costs about €${now.price} per person, not €${plan.pricePerPerson}. Compare the places again.` };
+      }
+      if (!VenueChoice.gave(now, plan, now.at)) {
+        return { ok: false, reason: `${time} on ${date} is no longer free at ${venue.name}. Compare the places again.` };
+      }
+      return this.claimBooking(profile.id, { date: date, time: time });
     }
-    return { ok: true };
+    return { ok: false, reason: `Both people must approve this exact plan at ${venue.name} first.` };
   }
 
   /**
@@ -1336,8 +1359,8 @@ export class WingmanPage {
    * venue's own window. Planning is then over, so shared preferences are deleted.
    *
    * :param args: {profileId, reference}.
-   * :param byAssistant: True when a model gave the reference. Then a venue's own agent
-   *   must have said it in this visit, or the model made it up.
+   * :param byAssistant: True when a model gave the reference. Then the plan's own venue must
+   *   have made that booking in this visit, for the plan's date and time.
    */
   async recordBooking(args, byAssistant = false) {
     const profile = byAssistant ? this.profileFromModel(args?.profileId) : this.findProfile(args?.profileId);
@@ -1352,13 +1375,14 @@ export class WingmanPage {
       return { ok: false, reason: "Both people must approve the plan before it is booked." };
     }
     // A model may put words around it. Then exactly one reference must be in there.
-    const named = byAssistant ? WingmanPage.referencesIn(args.reference) : [];
+    const named = byAssistant ? Venues.referencesIn(args.reference) : [];
     const reference = byAssistant ? (named.length === 1 ? named[0] : "") : WingmanPage.cleanReference(args.reference);
     if (!reference) {
       return { ok: false, reason: "The booking reference from the venue is missing." };
     }
-    if (byAssistant && !this.venueAnswers.some(({ text }) => WingmanPage.referencesIn(text).includes(reference))) {
-      return { ok: false, reason: "The café's assistant did not give that reference. Ask the café to book first." };
+    if (!Venues.isReference(plan.venue, reference) || (byAssistant && !this.bookings.some((made) => made.venue === plan.venue
+      && made.reference === reference && made.date === plan.date && made.time === plan.time))) {
+      return { ok: false, reason: `${plan.venueName} did not give that reference for this plan. Ask it to book first.` };
     }
     if (profile.list === "live") {
       // The claim may have been skipped or run out. Whoever holds it may ask again.
@@ -1366,20 +1390,298 @@ export class WingmanPage {
       const sent = claim.ok ? await this.planOnSquare("PUT", "/plan/booking", profile, { reference: reference }) : claim;
       if (!sent.ok) {
         const refused = await this.refusedBySquare(profile, sent);
-        return { ok: false, reason: `The café's reference ${reference} was not recorded. ${refused.reason}` };
+        return { ok: false, reason: `The reference ${reference} from ${plan.venueName} was not recorded. ${refused.reason}` };
       }
     }
     plan.status = "booked";
     plan.reference = reference;
     this.state.plans[profile.url] = plan;
     delete this.state.shared[profile.url];
+    this.choices.delete(profile.url);
     this.save();
     return { ok: true, plan: plan };
   }
 
-  /** Keep what a venue's agent was asked and answered, so a made-up time, price or reference can be told apart. */
-  hearVenue(text, asked = "") {
-    this.venueAnswers.push({ text: String(text), asked: String(asked) });
+  // ---------------------------------------------------------------- asking and comparing the venues
+
+  /**
+   * Start one round of asking venues, for the chat's next turn.
+   *
+   * :param id: The profile id of the match.
+   * :param goal: "plan" to ask every venue what is free, or "book" to ask the plan's own.
+   * :param slots: The shared times to ask about, or null for all of them.
+   * :param led: True when a button started it. Then plannerCalls() gives the planner's steps.
+   */
+  beginRound(id, goal, slots = null, led = false) {
+    this.round = { profileId: id, goal: goal, slots: slots, led: led, asked: [], answer: "", reminded: false };
+    if (goal === "plan") {
+      this.heard = {};
+    }
+  }
+
+  /**
+   * The planner's next tool calls in a round that a button started. The button says exactly
+   * what to do, and a small model forgets a place or stops halfway, so this page gives the
+   * steps: ask the places, then compare, or book, then record. The venues' own agents answer,
+   * and the model explains the outcome.
+   *
+   * :param tools: The names of the planner's tools.
+   * :return: [{name, args}], or [] when no step is left.
+   */
+  plannerCalls(tools) {
+    const round = this.round;
+    const profile = round?.led && this.findProfile(round.profileId);
+    if (!profile) {
+      return [];
+    }
+    const plan = this.planWith(profile);
+    const planning = round.goal === "plan";
+    if (!round.sent) {
+      round.sent = "ask";
+      return Object.values(CONFIG.venues).filter((venue) => planning || venue.id === plan?.venue)
+        .map((venue) => ({ name: tools.find((name) => name.includes(venue.network)), args: { request: planning ? "What is free for two?" : "Book the plan for two." } }))
+        .filter((call) => call.name);
+    }
+    if (round.sent === "ask") {
+      round.sent = "end";
+      const booking = this.bookings.findLast((each) => each.venue === plan?.venue && each.date === plan.date && each.time === plan.time);
+      if (planning) {
+        return [{ name: "website_compare_venues", args: { profileId: profile.id } }];
+      }
+      return booking ? [{ name: "website_record_booking", args: { profileId: profile.id, reference: booking.reference } }] : [];
+    }
+    return [];
+  }
+
+  /**
+   * What the planner has to do next in this round. A small model forgets a place, or writes a
+   * plan of its own, so this page says it with every result.
+   */
+  nextStep() {
+    const { goal, profileId, asked } = this.round ?? {};
+    if (goal === "plan") {
+      const left = Object.values(CONFIG.venues).filter((venue) => !asked.includes(venue.id)).map((venue) => venue.network);
+      return `${left.length ? `Not asked yet: ${left.join(", ")}. The planner asks each of them now, and then calls` : "Every place was asked. The planner now calls"} website_compare_venues with profileId "${profileId}". Only a website tool makes a plan: never write one yourself.`;
+    }
+    const booking = goal === "book" ? this.bookings.at(-1) : null;
+    return booking ? `The planner now calls website_record_booking with profileId "${profileId}" and reference "${booking.reference}".` : "";
+  }
+
+  /**
+   * The chat's turn is over. When it asked places but never had them compared, this page
+   * compares what they answered.
+   */
+  async finishRound() {
+    const round = this.round;
+    const late = round?.goal === "plan" && !round.compared && Object.keys(this.heard).length > 0;
+    if (late) {
+      round.reminded = true;
+    }
+    const compared = late ? this.compareVenues(round.profileId) : null;
+    this.endRound();
+    await compared;
+  }
+
+  /** The chat's turn is over, and so is what the visitor allowed in it. */
+  endRound() {
+    this.round = null;
+    this.reading = {};
+  }
+
+  /**
+   * The round that is running. When the visitor asked in the chat instead of with a button,
+   * it is about the match on the page.
+   *
+   * :param text: What the chat wants to ask a venue.
+   * :return: The round, or null when there is nobody to plan with.
+   */
+  currentRound(text = "") {
+    if (!this.round) {
+      const profile = this.selectedProfile();
+      const plan = this.planWith(profile);
+      if (plan?.status === "proposed" && plan.approved.you && plan.approved.match && /\bbook\b/i.test(text)) {
+        this.beginRound(profile.id, "book");
+      } else if (profile && plan?.status !== "booked" && this.candidates(profile).length) {
+        this.beginRound(profile.id, "plan");
+      }
+    }
+    return this.round;
+  }
+
+  /** The shared times this round is about. */
+  roundTimes(profile) {
+    const times = this.candidates(profile);
+    const slots = this.round?.slots;
+    return slots ? times.filter((time) => slots.includes(time.slot)) : times;
+  }
+
+  /**
+   * What a venue is really asked, in this page's own words: dates, hours and a party of two.
+   * So nothing else from the chat reaches it.
+   *
+   * :param venueId: The venue.
+   * :param text: What the chat's model wrote. Used only when there is nobody to plan with.
+   */
+  venueQuestion(venueId, text) {
+    const round = this.currentRound(text);
+    const profile = round && this.findProfile(round.profileId);
+    if (!profile) {
+      return text;
+    }
+    if (round.goal === "book") {
+      const plan = this.planWith(profile);
+      return `Book ${CONFIG.venues[venueId].books} on ${plan.date} at ${plan.time}.`;
+    }
+    const days = PlanRules.byDay(this.roundTimes(profile)).map((day) => `${day.date} (${day.times.map((time) => `${time.from} to ${time.to}`).join(", ")})`);
+    return `What is free for two people, and what does it usually cost per person? Dates and hours: ${days.join("; ")}.`;
+  }
+
+  /**
+   * The venues one card asks about: in a plan all that were not asked yet, so that the visitor
+   * answers once. A booking goes to the plan's own venue and no other.
+   *
+   * :param venueId: The venue the chat is about to contact.
+   * :return: {answer} when the visitor answered for it already, or {venues} to ask about.
+   * :raises Error: When a booking is about to go to another venue.
+   */
+  venueCard(venueId, text) {
+    const round = this.currentRound(text);
+    if (round?.goal === "book" && this.planWith(this.findProfile(round.profileId))?.venue !== venueId) {
+      throw new Error(`The approved plan isn't at ${CONFIG.venues[venueId].name}, so it was not contacted.`);
+    }
+    if (round?.answer) {
+      return { answer: round.answer };
+    }
+    return { venues: round?.goal === "plan" ? Object.values(CONFIG.venues) : [CONFIG.venues[venueId]] };
+  }
+
+  /** Keep the visitor's answer to the card of venueCard() for the rest of the round. */
+  answerVenueCard(answer) {
+    if (this.round) {
+      this.round.answer = answer;
+      if (answer === "decline") {
+        this.round.asked = Object.keys(CONFIG.venues);
+      }
+    }
+  }
+
+  /** A venue is being contacted now. */
+  askVenue(venueId) {
+    this.currentRound();
+    this.round?.asked.push(venueId);
+    this.reading[venueId] = [];
+    delete this.heard[venueId];
+  }
+
+  /**
+   * Take in what one of a venue's own actions returned, before its agent's model sees it.
+   *
+   * :param reads: True for an action that only reads, false for a booking.
+   */
+  hearAction(venueId, reads, result) {
+    if (reads) {
+      (this.reading[venueId] ??= []).push(result);
+    } else if (result?.ok === true && Venues.isReference(venueId, result.reference)) {
+      this.bookings.push({ venue: venueId, reference: result.reference, date: String(result.date), time: String(result.time) });
+    }
+  }
+
+  /** A venue's agent has answered. What its actions returned meanwhile now counts as its answer. */
+  hearVenue(venueId, text) {
+    const results = this.reading[venueId] ?? [];
+    this.reading[venueId] = [];
+    if (String(text ?? "").trim() && results.length) {
+      this.heard[venueId] = { at: this.now().getTime(), ...VenueChoice.readAnswer(CONFIG.venues[venueId], results) };
+      this.notify();
+    }
+  }
+
+  /**
+   * Compare what the venues answered, and put the best plan forward. This code chooses, and
+   * the chat only passes it on.
+   *
+   * :param id: The profile id, as a model wrote it.
+   * :return: {ok: true, plan, why, alternatives, leftOut} or {ok: false, reason}.
+   */
+  async compareVenues(id) {
+    const profile = this.profileFromModel(id);
+    if (!profile || !this.yesState(profile).mutual) {
+      return { ok: false, reason: "A plan needs a yes from both people first. Use the profileId of that match." };
+    }
+    if (this.planWith(profile)?.status === "booked") {
+      return { ok: false, reason: "This date is already booked." };
+    }
+    const shared = this.sharedWith(profile);
+    const times = this.roundTimes(profile);
+    if (!times.length) {
+      return { ok: false, reason: shared.you && shared.match ? "You two have no free time in common." : "Both people must choose what to share before a plan can be made." };
+    }
+    if (this.round?.answer === "decline") {
+      return { ok: false, reason: "The visitor said no, so no place was asked." };
+    }
+    const silent = Object.values(CONFIG.venues).filter((venue) => !this.round?.asked.includes(venue.id));
+    if (silent.length && !this.round?.reminded) {
+      this.currentRound();
+      this.round.reminded = true;
+      return { ok: false, reason: `First ask ${silent.map((venue) => venue.network).join(" and ")}, each once, then call this again.` };
+    }
+    if (this.round) {
+      this.round.compared = true;
+    }
+    const now = this.now();
+    const result = VenueChoice.compare({ venues: CONFIG.venues, heard: this.heard, times: times, mine: shared.you, theirs: shared.match, now: now });
+    const leftOut = result.leftOut.map(({ venue, reason }) => ({ venue: venue, name: CONFIG.venues[venue].name, reason: silent.some(({ id }) => id === venue) ? "your wingman didn't ask it" : reason }));
+    if (!result.best) {
+      this.choices.set(profile.url, { best: null, why: "", alternatives: [], leftOut: leftOut });
+      this.notify();
+      return { ok: false, reason: `No place fits. ${leftOut.map((left) => `${left.name}: ${left.reason}.`).join(" ")}` };
+    }
+    const why = VenueChoice.reason(result, CONFIG.venues, shared.you, shared.match, WingmanPage.safeLabel(profile.name.split(" ")[0]));
+    this.choices.set(profile.url, { best: result.best, why: why, alternatives: result.alternatives, leftOut: leftOut });
+    const proposed = await this.proposePlan({ profileId: profile.id, ...result.best }, true);
+    if (!proposed.ok) {
+      this.choices.delete(profile.url);
+      return proposed;
+    }
+    return { ok: true, plan: proposed.plan, why: why, alternatives: result.alternatives, leftOut: leftOut };
+  }
+
+  /**
+   * Put another option of the latest comparison forward. It is a new plan, so both people
+   * approve again.
+   *
+   * :param index: Its place in the options of choiceFor().
+   */
+  async choosePlace(id, index) {
+    const profile = this.findProfile(id);
+    const option = profile && this.choiceFor(profile)?.options[index];
+    return option ? this.proposePlan({ profileId: profile.id, ...option.plan }, true) : { ok: false, reason: "Compare the places again first." };
+  }
+
+  /**
+   * The latest comparison as the page shows it, next to the plan it goes with.
+   *
+   * :return: {why, options: [{plan, name, area}], leftOut}, or null when there is none for
+   *   this plan. why is "" when the visitor picked another option than the recommended one.
+   */
+  choiceFor(profile) {
+    const choice = profile ? this.choices.get(profile.url) : null;
+    const plan = this.planWith(profile);
+    if (!choice || !choice.best !== !plan) {
+      return null;
+    }
+    const same = (a, b) => a.venue === b.venue && a.date === b.date && a.time === b.time && a.pricePerPerson === b.pricePerPerson;
+    const all = choice.best ? [choice.best, ...choice.alternatives] : [];
+    if (plan && !all.some((option) => same(option, plan))) {
+      return null; // The other person changed the plan.
+    }
+    return {
+      why: choice.best && same(choice.best, plan) ? choice.why : "",
+      options: all.filter((option) => !same(option, plan)).map((option) => ({
+        plan: option, name: CONFIG.venues[option.venue].name, area: CONFIG.venues[option.venue].area, recommended: option === choice.best,
+      })),
+      leftOut: choice.leftOut,
+    };
   }
 
   /**
@@ -1720,17 +2022,19 @@ export class WingmanPage {
       }
       people.push(entry);
     }
+    const next = this.nextStep();
     return {
+      ...(next ? { nextStep: next } : {}),
       yourProfile: this.myProgress(),
       people: people,
       venues: Object.values(CONFIG.venues).map((venue) => ({
-        venue: venue.id, name: venue.name, area: venue.area, opens: venue.opens, closes: venue.closes, public: venue.public, fictional: venue.fictional, link: venue.page,
+        venue: venue.id, name: venue.name, kind: venue.kind, area: venue.area, hours: venue.hours, public: venue.public, fictional: venue.fictional, link: venue.page,
       })),
       safetyRules: [
         "Public venues only, during opening hours.",
         "No home addresses, surnames or phone numbers are exchanged.",
-        "Both people approve the plan. Either can cancel with no reason, until the table is booked.",
-        "The venue gets a table for two under a first name, confirmed in the venue's own window.",
+        "Both people approve the plan. Either can cancel with no reason, until it is booked.",
+        "The venue gets a booking for two under a first name, confirmed in the venue's own window.",
       ],
     };
   }

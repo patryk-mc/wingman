@@ -2,7 +2,7 @@
 
 ## One line
 
-Dating without the dating app: your AI wingman meets another person's wingman, tells you whether a coffee is worth it, and books the table once you both say yes.
+Dating without the dating app: your AI wingman meets another person's wingman, tells you whether a coffee is worth it, and, once you both say yes, finds a place that suits you both and books it.
 
 ## Why it exists
 
@@ -18,10 +18,22 @@ The first screen is only the headline, the buttons and the faces, with no chat. 
 4. **Sees the person first.** Every person has a card: picture, first name, age, city, a short brief and "Clears your dealbreakers" when that is so. "Not for me" hides them from the picks in that browser. Only "Send my wingman" starts a date; the chat can open a card but never start one. A permission card then names who will be contacted. The two wingmen then talk for five rounds, one question and one answer each: an opening, two follow-ups on something the other just said, one possible sticking point, and a close. The other wingman answers from the public profile only, and says so when something isn't in it.
 5. **Reads the verdict.** Coffee or pass and why come first, with the yes button. Then three things to talk about, what fits, what might not, what it can't know, and the whole conversation. A separate line, worked out by code, says whether a dealbreaker was hit.
 6. **Says yes.** The other person is told only if they say yes too. After that the two can write to each other, on the Plan tab, before and after booking. The chat carries the person's first name and has a switch: the person, or their wingman. With a real person, "Jo" is just the two of them, and either can unmatch or block. "Jo's wingman" is an AI that answers questions from Jo's public profile. Jo isn't told, and that chat stays in the visitor's browser. A made-up person can't write, so their wingman answers under both names. It is one chat, and the line under the title says so. With the visitor's own wingman in the side panel, that makes two AIs and one person to talk to for every real match.
-7. **Shares and plans.** Each person marks the times they could go on a week grid (or presses "Weekends", "Weekday evenings" or "Any time"), and picks a budget and an area. If they have no time in common, the page lists the other person's times to pick from. A planner agent asks the café's agent for free tables and proposes one plan.
-8. **Approves and books.** One button, "Book it", approves the plan and opens the café's own window, already filled in. The visitor presses "Confirm booking" there and it closes itself. The booking reference is saved on the plan, with an "Add to calendar" button that downloads a calendar file.
+7. **Shares and plans.** Each person marks the times they could go on a week grid (or presses "Weekends", "Weekday evenings" or "Any time"), and picks a budget and an area. If they have no time in common, the page lists the other person's times to pick from. One button, "Compare places for all these times", has a planner agent ask three places through their own agents (see below). Page code picks the place and time, and the plan says why, what else fits and why a place was left out. Picking another option makes a new plan that both approve again.
+8. **Approves and books.** One button, "Book it", approves the plan and opens that place's own window, already filled in. The visitor presses "Confirm booking" there and it closes itself. The booking reference is saved on the plan, with an "Add to calendar" button that downloads a calendar file.
 
 "Start the demo again", in the footer and in "AI settings", asks first, then clears the visitor's profile, dealbreakers, dates, plans and AI choice from that browser and shows the first screen again. It also deletes their published profile. An AI key they saved stays until they delete it.
+
+## The three places
+
+All three are made up, and every page and every mention says so.
+
+| Place | What | Where | About | Open |
+|---|---|---|---|---|
+| Juniper Café | Coffee and cake | Old town | €8 each | Every day, 09:00 to 20:00 |
+| Harbour Table | Sit-down dinner. Few tables, so some evenings are full | Riverside | €24 each | Tuesday to Sunday, 18:00 to 22:30 |
+| The Kiln Room | Pottery taster for two, at fixed start times | Old town | €14 each | Wednesday to Friday afternoons, and weekends from 09:30 |
+
+**How the page chooses.** First it leaves out every place that is closed, full, over the lower of the two budgets, or gave no clear answer. Of the rest, the one that meets most of the two people's area wishes wins ("No preference" counts for nobody). If that is level, the earliest time wins, then the lower price, then a fixed order. The area is a wish, not a must: when only one person's wish or nobody's is met, the page says so. Prices are estimates. When a place didn't answer, the page says how many did, and never calls the result the best one there is.
 
 ## Three kinds of profile
 

@@ -2,6 +2,26 @@
 
 Last updated 1 January 2027.
 
+## 1 January 2027: three places to choose from
+
+Harbour Table and The Kiln Room are new sites next to Juniper Café, and the page compares all three. Not deployed yet.
+
+Real model, run locally through the relay (`@cf/openai/gpt-oss-20b`), visitor Riley. Times are from the button to the answer.
+
+| # | Person | From the date on? | Asked for | Chosen | Plan | Booking | Neurons | What happened |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Clara | Yes | Old town, Saturday afternoon | None | 8 s | | 622 | The planner asked only the café, then wrote a plan of its own in the chat. The page had no plan |
+| 2 | Clara | No, the match was set by script | The same | Juniper Café | 12 s, 14 calls | 7 s, 9 calls | 1,209 | With the next step told after every result, it asked two places and then drew a form. The page compared those two |
+| 3 | Clara | No, the same | The same | The Kiln Room | 6 s, 9 calls | 6 s, 6 calls | 505 | The page now gives the planner its steps. Right place. The chat added a wrong remark, that the café is pricier |
+| 4 | Ines | Yes | Riverside, Friday or Saturday evening | Harbour Table | 6 s, 9 calls | 7 s, 6 calls | 751 | Right, and the chat now gives the page's own reason |
+| 5 | Ines, on a phone screen | Yes | The same, with Harbour Table's server stopped | Juniper Café | 7 s, 7 calls | 5 s, 6 calls | 714 | "Compared with what 2 of 3 places answered", and Harbour Table "didn't answer" |
+
+Runs 3 to 5 use the steps as they are now. A plan with its booking costs about 500 neurons. It was about 950 before, with one place.
+
+Tests after this: main site 481 pass and one deliberate todo, café 33, Harbour Table 10, The Kiln Room 10, square 53. No failures. The Stage 1 check passes locally on all four sites, without its real-model request. Two people in two browsers were tested with the scripted model only. Booking across the real addresses is not tested until this is deployed.
+
+Two things were changed so that each place can win for a good share of the made-up people. Six of the seven who want Riverside and share a higher budget (Ines, Sam, Marcus, Zofia, Rosa, Felix) now share €25 instead of €14 to €20, because no opening hours can make a €24 dinner fit €18. And the café's tables at 10:00 and 14:00 on weekends are always taken. With that, The Kiln Room can win with 14 of the 28 and Harbour Table with 7. Juniper Café can win with all.
+
 ## 1 January 2027: first runs with a real AI model
 
 Run locally in headless Chrome at 1360 wide, through the relay, on Cloudflare Workers AI (`@cf/openai/gpt-oss-20b`). The visitor was always the sample person, Riley. "Wording" counts the rewrites of the prompts: 0 is what we had before. It changed between most runs, so these are not repeats of one version.
@@ -30,7 +50,7 @@ Typed in the chat: "find me someone who likes hiking" put Kai on the page throug
 
 ### What changed, and why
 
-- **The page refuses a plan the café did not give.** A model's plan needs a time, date and price that the café's own agent said in this visit (`PlanRules.saidByVenue`). Before, an invented price passed.
+- **The page refuses a plan the café did not give.** A model's plan needs a time, date and price that the café's own agent said in this visit (now `VenueChoice.gave`, for each place). Before, an invented price passed.
 - **While a plan or booking is being made, the chat can't contact a person's wingman.** The words "first date" sent the model to the wrong agent.
 - **People only named in the chat are put on the page** when the visitor asked for someone. Every rule of the picks still applies (`picksFromAnswer`).
 - **The rounds** ask about the other person only, name what the other wingman just asked, and ask for a detail in the profile, not for an example. Asking for an example made the model invent one.

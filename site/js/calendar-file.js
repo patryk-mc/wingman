@@ -1,5 +1,5 @@
 // Builds the calendar file (.ics, RFC 5545) for a booked date. Pure text in, text out.
-// Names and café words come from other people, so every value is escaped: none of them can
+// Names and venue words come from other people, so every value is escaped: none of them can
 // end its line and start a property of its own.
 
 /** A plan has a start and no end, so the date takes an hour in the calendar. */
@@ -26,12 +26,12 @@ export class CalendarFile {
       "BEGIN:VEVENT",
       `UID:${text(reference)}@wingman`,
       `DTSTAMP:${CalendarFile.stamp(now)}Z`,
-      // "Floating" times, with no time zone: 15:00 at the café is 15:00 in the calendar.
+      // "Floating" times, with no time zone: 15:00 at the venue is 15:00 in the calendar.
       `DTSTART:${CalendarFile.stamp(start)}`,
       `DTEND:${CalendarFile.stamp(new Date(start.getTime() + MINUTES * 60_000))}`,
-      `SUMMARY:${text(`Coffee with ${name}`)}`,
+      `SUMMARY:${text(`First date with ${name}`)}`,
       `LOCATION:${text(`${venue}, ${area}`)}`,
-      `DESCRIPTION:${text(`Booking reference: ${reference}\nBooked with Wingman. The café is fictional, made for the demo.`)}`,
+      `DESCRIPTION:${text(`Booking reference: ${reference}\nBooked with Wingman. The place is fictional, made for the demo.`)}`,
       "END:VEVENT",
       "END:VCALENDAR",
     ];

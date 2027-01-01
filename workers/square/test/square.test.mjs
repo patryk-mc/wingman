@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { DEMO_PROFILES } from "../../../site/js/demo-data.js";
 import { Catfish } from "../../../site/js/catfish.js";
+import { VENUES } from "../../../site/js/venues.js";
 import { Square } from "../src/square.js";
 import { FakeD1 } from "./fake-d1.mjs";
 
@@ -451,7 +452,7 @@ test("a plan or reference with a bad shape is refused", async () => {
   const [a, b] = await mutualPair();
   const bad = [
     { slot: "never" }, { slot: "constructor" }, { slot: ["sat_morning"] }, { date: "9 Jan" }, { date: "2027-99-99" }, { date: 20270109 },
-    { time: "10:30:00" }, { time: "25:00" }, { time: ["10:30"] }, { venue: "<b>" }, { venue: "x".repeat(41) }, { venue: ["juniper"] },
+    { time: "10:30:00" }, { time: "25:00" }, { time: ["10:30"] }, { venue: "<b>" }, { venue: "x".repeat(41) }, { venue: "nowhere" }, { venue: "constructor" }, { venue: ["juniper"] },
     { pricePerPerson: "8" }, { pricePerPerson: -1 }, { pricePerPerson: 201 }, { pricePerPerson: null }, { pricePerPerson: undefined },
   ];
   for (const change of bad) {
@@ -469,6 +470,24 @@ test("a plan or reference with a bad shape is refused", async () => {
     assert.equal((await book(a, b, reference)).status, 400);
   }
   assert.equal((await readPlan(a, b)).data.reference, "");
+});
+
+test("each venue's plan is booked only with that venue's own reference", async () => {
+  const references = Object.fromEntries(Object.values(VENUES).map((venue) => [venue.id, `${venue.reference}-AB12`]));
+  for (const venue of Object.keys(VENUES)) {
+    const [a, b] = await mutualPair();
+    const plan = { ...PLAN, slot: "sat_evening", time: "18:30", venue: venue };
+    assert.equal((await propose(a, b, plan)).status, 200);
+    await approve(a, b, plan);
+    await approve(b, a, plan);
+    await claim(a, b);
+    for (const other of Object.keys(VENUES).filter((id) => id !== venue)) {
+      assert.equal((await book(a, b, references[other])).status, 400, `${other} for ${venue}`);
+    }
+    assert.equal((await readPlan(a, b)).data.reference, "");
+    assert.equal((await book(a, b, references[venue])).status, 200);
+    assert.deepEqual((await readPlan(b, a)).data, { plan: plan, approved: { mine: true, theirs: true }, reference: references[venue] });
+  }
 });
 
 test("plans go after 7 days, and with a deleted profile", async () => {
@@ -561,10 +580,10 @@ test("the first claim holds the booking and only its holder may book", async () 
   const answers = await Promise.all([claim(a, b), claim(b, a)]);
   assert.deepEqual(answers.map((answer) => answer.status).sort(), [200, 409]);
   const [holder, other] = answers[0].status === 200 ? [a, b] : [b, a];
-  assert.equal(answers.find((answer) => answer.status === 409).data.error, "Your match is booking the table right now.");
+  assert.equal(answers.find((answer) => answer.status === 409).data.error, "Your match is booking right now.");
   assert.equal((await claim(holder, other)).status, 200, "The holder may claim again.");
   const refused = await book(other, holder);
-  assert.deepEqual([refused.status, refused.data.error], [409, "Your match is booking the table right now."]);
+  assert.deepEqual([refused.status, refused.data.error], [409, "Your match is booking right now."]);
   assert.equal((await book(holder, other)).status, 200);
 });
 

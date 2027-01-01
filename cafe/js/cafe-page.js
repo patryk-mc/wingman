@@ -7,7 +7,7 @@ import { TableBook } from "./table-book.js";
 /**
  * Renders the café page and connects its form to the booking rules.
  *
- * The assistant calls the same operations as the form: cafeInfo, openTables and checkTable
+ * The assistant calls the same operations as the form: cafeInfo, openDays and checkTable
  * only read, and bookTable books. Only the form's own handlers move focus or empty a field.
  */
 export class CafePage {
@@ -66,6 +66,16 @@ export class CafePage {
    */
   openTables(date) {
     return this.book.openTables(date);
+  }
+
+  /**
+   * List the free times on some dates, for an assistant. It leaves the page as it is.
+   *
+   * :param dates: The dates.
+   * :return: The café's facts and free times, or a refusal.
+   */
+  openDays(dates) {
+    return this.book.openDays(dates);
   }
 
   /**

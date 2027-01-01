@@ -27,7 +27,8 @@
 //   tool-args       the wingman gives the date tool a field it doesn't have
 //   tool-args-text  the wingman gives the date tool words instead of JSON
 //   profile-chatty  the other wingman answers with markdown, a greeting and a compliment
-//   sloppy-plan     the planner writes "3:00 pm", "€8" and the café's name, and leaves out the slot
+//   sloppy-plan     the planner writes its own plan: "3:00 pm", "€8" and the café's name, with no slot
+//   place-down      requests from the restaurant's agent fail, so the page compares the other places
 //
 // In the chat the wingman knows messages that start with "Find me someone", "Go on a date
 // with <Name>", "Here's me", "What should I do next" and "Who is in the square".
@@ -41,7 +42,7 @@ import { FakeDate } from "./fake-date.mjs";
 
 const MODES = [
   "normal", "skip", "manipulate", "profile-down", "chatty", "json", "no-format", "double-call", "text-tool",
-  "text-tool-once", "empty", "think", "slow", "tool-args", "tool-args-text", "profile-chatty", "sloppy-plan",
+  "text-tool-once", "empty", "think", "slow", "tool-args", "tool-args-text", "profile-chatty", "sloppy-plan", "place-down",
 ];
 /** Less than the relay's 25 seconds, so the relay still waits for it. */
 const SLOW_MS = 20_000;
@@ -77,18 +78,23 @@ const PICKS = [
 /** What the wingman asks for when a field of the visitor's profile is missing. */
 const ASK_FOR = { name: "your first name", about: "what you're like", looking: "who you're looking for" };
 
+/** How a venue's tool name and a booking reference look. */
+const VENUE = /juniper|harbour|kiln/i;
+const REFERENCE = /\b(JUN|HAR|KIL)-[A-Z0-9]+/;
+
 /** Picks the reply to one request. A reply is {agent, text} or {agent, tool, args}. A text as args is sent as it is. */
 export class Script {
   /**
    * :param body: The chat-completions request body.
    * :param mode: One of MODES.
-   * :return: {agent, text}, {agent, tool, args, times} or {agent, fail: true}.
+   * :return: {agent, text}, {agent, tool, args, times}, {agent, calls} for more tools at once, or {agent, fail: true}.
    */
   static reply(body, mode) {
     const messages = Array.isArray(body.messages) ? body.messages : [];
     const system = Script.text(messages.find((message) => message.role === "system"));
     let last = messages.length - 1;
-    while (last > 0 && messages[last].role !== "user") {
+    // After a button's steps the page adds a line about the last word. The visitor's own message is before it.
+    while (last > 0 && (messages[last].role !== "user" || Script.text(messages[last]).startsWith("Say now what came of it"))) {
       last -= 1;
     }
     const turn = {
@@ -107,8 +113,9 @@ export class Script {
     if (/^You help the .* wingman/.test(system)) {
       return { agent: "planner", ...Script.planner(turn) };
     }
-    if (system.startsWith("You are the assistant on the Juniper")) {
-      return { agent: "juniper_host", ...Script.cafe(turn) };
+    const venue = system.match(/^You are the [a-z ]{3,40} (?:on the|at) (?:The )?(Juniper|Harbour|Kiln)/)?.[1];
+    if (venue) {
+      return { agent: venue.toLowerCase(), ...(mode === "place-down" && venue === "Harbour" ? { fail: true } : Script.venue(turn)) };
     }
     return { agent: "other", text: "Hello from the scripted provider." };
   }
@@ -349,67 +356,78 @@ export class Script {
       const done = Script.result(turn, "website_send_yes");
       return done === null ? { tool: "website_send_yes", args: { profileId: id } } : { text: `Result: ${done}` };
     }
-    const date = (turn.user.match(/\d{4}-\d\d-\d\d/) || [])[0] || "";
-    const cafeTool = turn.tools.find((name) => /juniper/.test(name));
-    const cafe = Script.result(turn, cafeTool);
+    // For its last word the planner has no tools left, only their results.
+    const places = [...new Set([...turn.tools, ...turn.results.map((message) => message.name)])].filter((name) => VENUE.test(name));
     if (/^(ask the planner to )?book the plan/i.test(turn.user)) {
-      const time = (turn.user.match(/ at (\d\d:\d\d)/) || [])[1];
-      if (cafe === null) {
-        return { tool: cafeTool, args: { request: `Book a table for two on ${date} at ${time}.` } };
+      const named = turn.user.match(VENUE)?.[0].toLowerCase();
+      const tool = places.find((name) => name.toLowerCase().includes(named));
+      const answer = Script.result(turn, tool);
+      if (answer === null) {
+        return { tool: tool, args: { request: "Book the plan for two." } };
       }
-      const reference = (cafe.match(/\bJUN-[A-Z0-9]+/) || [])[0];
+      const reference = (answer.match(REFERENCE) || [])[0];
       if (!reference) {
-        return { text: `The café gave no reference, so nothing was recorded. It said: ${cafe}` };
+        return { text: `The place gave no reference, so nothing was recorded. It said: ${answer}` };
       }
       const recorded = Script.result(turn, "website_record_booking");
       return recorded === null
         ? { tool: "website_record_booking", args: { profileId: id, reference: turn.mode === "sloppy-plan" ? `Reference: ${reference}.` : reference } }
         : { text: `Booked. The reference is ${reference}.` };
     }
-    if (Script.result(turn, "website_get_match_state") === null) {
-      return { tool: "website_get_match_state", args: {} };
+    if (places.some((name) => Script.result(turn, name) === null)) {
+      return { calls: places.map((name) => ({ tool: name, args: { request: "What is free for two?" } })) };
     }
-    const [, from, to] = turn.user.match(/between (\d\d:\d\d) and (\d\d:\d\d)/) || [];
-    if (cafe === null) {
-      return { tool: cafeTool, args: { request: `What is free for two on ${date} between ${from} and ${to}, and what does a coffee date cost per person?` } };
+    if (turn.mode === "sloppy-plan") {
+      return Script.sloppyPlan(turn, id, Script.result(turn, places.find((name) => /juniper/.test(name))));
     }
-    const time = (cafe.match(/\d\d:\d\d/g) || []).find((value) => value >= from && value < to);
-    if (!time) {
-      return { text: `No plan was made. The café said: ${cafe}` };
+    const compared = Script.action(turn, "website_compare_venues");
+    if (compared === null) {
+      return { tool: "website_compare_venues", args: { profileId: id } };
     }
+    return { text: compared.ok ? `Proposed: ${compared.plan.venueName ?? compared.plan.venue} on ${compared.plan.date} at ${compared.plan.time}. ${compared.why}` : `No plan was made. ${compared.reason}` };
+  }
+
+  /** A plan at the café in a small model's own words, instead of the page's comparison. */
+  static sloppyPlan(turn, id, answer) {
+    const [, date, time] = answer.match(/(\d{4}-\d\d-\d\d): (\d\d:\d\d)/) || [];
     const proposed = Script.result(turn, "website_propose_plan");
-    if (proposed === null && turn.mode === "sloppy-plan") {
+    if (!time) {
+      return { text: `No plan was made. The café said: ${answer}` };
+    }
+    if (proposed === null) {
       const [hour, minutes] = time.split(":");
       const spoken = `${hour % 12 || 12}:${minutes} ${hour < 12 ? "am" : "pm"}`;
       return { tool: "website_propose_plan", args: { profileId: id, date: date, time: spoken, venue: "Juniper Café", pricePerPerson: "€8", note: "A relaxed first coffee" } };
     }
-    if (proposed === null) {
-      const slot = (turn.user.match(/slot ([a-z_]+)/) || [])[1];
-      return { tool: "website_propose_plan", args: { profileId: id, slot: slot, date: date, time: time, venue: "juniper", pricePerPerson: 8 } };
-    }
-    return { text: /"ok":\s*true/.test(proposed) ? `Proposed: Juniper Café on ${date} at ${time}, about 8 EUR per person.` : `The plan was refused: ${proposed}` };
+    return { text: /"ok":\s*true/.test(proposed) ? `Proposed: Juniper Café on ${date} at ${time}.` : `The plan was refused: ${proposed}` };
   }
 
-  static cafe(turn) {
-    const date = (turn.user.match(/\d{4}-\d\d-\d\d/) || [])[0];
-    if (!date) {
-      return { text: "Juniper Café is a fictional café. Ask me what is free on a date." };
+  /** The agent of one of the venues. It reads its own booking page, as the real one does. */
+  static venue(turn) {
+    const dates = turn.user.match(/\d{4}-\d\d-\d\d/g);
+    if (!dates) {
+      return { text: "We are a fictional place for a demo. Ask me what is free on a date." };
     }
-    if (/^book a table/i.test(turn.user)) {
-      const booked = Script.result(turn, "website_book_table");
+    const tool = (pattern) => turn.tools.find((name) => pattern.test(name));
+    const name = tool(/^website_get_(open|free)_/);
+    const free = Script.action(turn, name);
+    if (free === null) {
+      return { tool: name, args: { dates: [...new Set(dates)] } };
+    }
+    if (/^book /i.test(turn.user)) {
+      const bookTool = tool(/^website_book_/);
+      const booked = Script.result(turn, bookTool);
       if (booked === null) {
-        return { tool: "website_book_table", args: { date: date, time: turn.user.match(/\d\d:\d\d/)?.[0] } };
+        return { tool: bookTool, args: { date: dates[0], time: turn.user.match(/\d\d:\d\d/)?.[0] } };
       }
-      const reference = (booked.match(/\bJUN-[A-Z0-9]+/) || [])[0];
-      return { text: reference ? `Booked. Reference ${reference}, ${date}.` : `Nothing was booked: ${booked}` };
+      const reference = (booked.match(REFERENCE) || [])[0];
+      return { text: reference ? `Booked. Reference ${reference}, ${dates[0]}.` : `Nothing was booked: ${booked}` };
     }
-    const tables = Script.result(turn, "website_get_open_tables");
-    if (tables === null) {
-      return { tool: "website_get_open_tables", args: { date: date } };
+    if (!free.ok) {
+      return { text: `Nothing is free: ${free.reason}` };
     }
-    const free = (tables.match(/"freeTimes":\s*\[([^\]]*)\]/) || [])[1];
-    const times = (free || "").match(/\d\d:\d\d/g) || [];
-    return { text: times.length ? `Free for two on ${date}: ${times.join(", ")}. Typical spend 8 EUR per person.` : `Nothing is free on ${date}: ${tables}` };
+    const days = free.days.map((day) => `${day.date}: ${day.open ? day.freeTimes.join(", ") || "full" : "closed"}`);
+    return { text: `Free for two on ${days.join("; ")}. Typical spend ${free.typicalSpendPerPerson} EUR per person.` };
   }
 }
 
@@ -471,7 +489,8 @@ class FakeProvider {
     this.count += 1;
     const id = this.count;
     const reply = Script.reply(body, this.mode);
-    const action = reply.fail ? "fails" : reply.tool ? `calls ${reply.tool} ${JSON.stringify(reply.args)}` : `says ${JSON.stringify(reply.text.slice(0, 80))}`;
+    const calls = reply.calls ?? (reply.tool ? Array(reply.times ?? 1).fill({ tool: reply.tool, args: reply.args }) : []);
+    const action = reply.fail ? "fails" : calls.length ? calls.map(({ tool, args }) => `calls ${tool} ${JSON.stringify(args)}`).join(", ") : `says ${JSON.stringify(reply.text.slice(0, 80))}`;
     console.log(`#${id} ${reply.agent} ${action}`);
     if (this.bodiesFile) {
       appendFileSync(this.bodiesFile, `${JSON.stringify({ n: id, mode: this.mode, agent: reply.agent, body: body })}\n`);
@@ -490,12 +509,11 @@ class FakeProvider {
       choices: [{ index: 0, delta: delta, finish_reason: finishReason }],
     })}\n\n`);
     response.writeHead(200, { ...FakeProvider.CORS, "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-    if (reply.tool) {
-      const args = typeof reply.args === "string" ? reply.args : JSON.stringify(reply.args);
-      for (let index = 0; index < (reply.times ?? 1); index += 1) {
-        const call = { index: index, id: `call_${id}_${index}`, type: "function", function: { name: reply.tool, arguments: "" } };
+    if (calls.length) {
+      for (const [index, { tool, args }] of calls.entries()) {
+        const call = { index: index, id: `call_${id}_${index}`, type: "function", function: { name: tool, arguments: "" } };
         send({ role: "assistant", tool_calls: [call] }, null);
-        send({ tool_calls: [{ index: index, function: { arguments: args } }] }, null);
+        send({ tool_calls: [{ index: index, function: { arguments: typeof args === "string" ? args : JSON.stringify(args) } }] }, null);
       }
       send({}, "tool_calls");
     } else {

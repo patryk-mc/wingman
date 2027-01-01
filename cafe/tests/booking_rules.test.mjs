@@ -74,6 +74,18 @@ class BookingRulesTest {
   }
 
   /**
+   * At weekends the regulars have the first table of the morning and of the afternoon.
+   */
+  static testWeekendRegulars() {
+    for (const time of CafeData.WEEKEND_REGULARS) {
+      assert.equal(TableBook.takenByOthers("2026-11-21", time), true);
+      assert.equal(TableBook.takenByOthers("2026-11-22", time), true);
+    }
+    const weekdays = [12, 13, 16, 17, 18, 19, 20].map((day) => `2026-11-${day}`);
+    assert.ok(weekdays.some((date) => !TableBook.takenByOthers(date, "10:00")));
+  }
+
+  /**
    * Today and 60 days ahead are accepted. Yesterday, 61 days ahead and bad dates are not.
    */
   static testDates() {
@@ -196,6 +208,7 @@ class BookingRulesTest {
 test("the day has 22 times and the spend comes from the menu", BookingRulesTest.testFacts);
 test("free times depend only on the date", BookingRulesTest.testAvailabilityIsDeterministic);
 test("every part of every day has a free table", BookingRulesTest.testEveryPartOfTheDayHasATable);
+test("at weekends the regulars have the first tables", BookingRulesTest.testWeekendRegulars);
 test("dates from today to 60 days ahead are accepted", BookingRulesTest.testDates);
 test("today leaves out past times", BookingRulesTest.testTodayLeavesOutPastTimes);
 test("each booking rule refuses and stores nothing", BookingRulesTest.testRefusals);

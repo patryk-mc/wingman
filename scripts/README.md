@@ -1,6 +1,6 @@
 # Run everything on one machine
 
-This runs all five parts locally with a scripted stand-in for the AI. You need no key and no account. You need Node 24 and wrangler 4. The `agentic-web` repository must sit next to the `wingman` folder.
+This runs all the parts locally with a scripted stand-in for the AI. You need no key and no account. You need Node 24 and wrangler 4. The `agentic-web` repository must sit next to the `wingman` folder.
 
 Set up once, from the `wingman` folder:
 
@@ -26,12 +26,16 @@ cd workers/relay && wrangler dev --port 8799 --inspector-port 9230 --var UPSTREA
 # 4. The café, on port 8081
 node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs cafe --port 8081 --open-as localhost
 
-# 5. The main site, on port 8080
+# 5. Harbour Table, on port 8082, and The Kiln Room, on port 8083
+node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs harbour --port 8082 --open-as localhost
+node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs kiln --port 8083 --open-as localhost
+
+# 6. The main site, on port 8080
 node scripts/dev-build.mjs ../agentic-web/skills/agentify-website
 node ../agentic-web/skills/agentify-website/scripts/serve_site.mjs .dev/site --port 8080 --open-as 127.0.0.1
 ```
 
-Open http://127.0.0.1:8080/. Use that exact address, because the café shares its booking only with it.
+Open http://127.0.0.1:8080/. Use that exact address, because the three places share their booking only with it.
 
 Run `dev-build.mjs` again after every change in `site/`. The served copy is `.dev/site`. Run it once before step 2, because it creates the `.dev` folder.
 
@@ -68,7 +72,8 @@ A small real model also slips in smaller ways. These modes do the same:
 | `tool-args` | A field the date tool doesn't have | The report, with the questions as plain words |
 | `tool-args-text` | Words instead of JSON for the date tool | The report, with the questions as plain words |
 | `profile-chatty` | Markdown, a greeting and a compliment from the other wingman | The report, and no catfish warning |
-| `sloppy-plan` | "3:00 pm", "€8" and the café's name in the plan, and no slot | The plan at the right time and price |
+| `sloppy-plan` | Typed in the chat, "plan my first date with ...": a plan of its own with "3:00 pm", "€8" and the café's name, and no slot | The plan at the right time and price |
+| `place-down` | Harbour Table's agent gets no model | The other two compared, and Harbour Table "didn't answer" |
 
 To see a used-up allowance, start the relay with `--var DAILY_REQUEST_CAP:0`.
 

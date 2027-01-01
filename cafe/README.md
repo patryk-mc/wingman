@@ -42,7 +42,8 @@ dialog. Do not type it in the chat.
 - You can book from today to 60 days ahead, and not a time that has passed.
 - A first name has 1 to 30 letters. The café asks for nothing else.
 - A hash of the date and time decides which tables are taken, so every visitor sees the
-  same ones. Your own bookings are taken too, in your browser.
+  same ones. Your own bookings are taken too, in your browser. At 10:00 and 14:00 on weekends
+  a regular always has the table.
 - Bookings stay in this browser's `localStorage`. Nobody receives them. They cannot be
   changed or cancelled on the page.
 - "Today" is the date on the visitor's own clock.
@@ -60,7 +61,7 @@ the visitor agrees. The network can use:
 | Action | Input | Who | What it returns |
 | --- | --- | --- | --- |
 | `get_cafe_info` | none | every site | The café's facts: hours, menu, typical spend, today, the page's link |
-| `get_open_tables` | `{date}` | every site | `freeTimes` for two on that date, or `ok: false` with a reason |
+| `get_open_tables` | `{dates}`, one to seven | every site | For each date the opening hours and `freeTimes` for two, with the name, area and typical spend, or `ok: false` with a reason |
 | `book_table` | `{date, time}` | only the listed sites | `{ok: true, reference, date, time, summary}`, or `ok: false` with a reason |
 
 A booking opens the café's own window. The visitor checks the table there and selects
