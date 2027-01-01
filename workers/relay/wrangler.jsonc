@@ -14,10 +14,14 @@
     "UPSTREAM_MODEL": "@cf/openai/gpt-oss-20b",
     // This model thinks first. "low" keeps that short and cheap.
     "REASONING_EFFORT": "low",
+    // When the provider above refuses (its free daily allowance is used up), the same request
+    // goes here, with the secret FALLBACK_API_KEY. Leave both out for no second provider.
+    "FALLBACK_URL": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "FALLBACK_MODEL": "gemini-3.5-flash-lite",
     "MAX_TOKENS": "2000",
     "MAX_BODY_BYTES": "120000",
     "DAILY_REQUEST_CAP": "4000",
-    "PER_VISITOR_DAILY_CAP": "150",
+    "PER_VISITOR_DAILY_CAP": "600",
     "ALLOWANCE_MESSAGE": "Today's free allowance on this site is used up. To keep going, add your own key in AI model settings below."
   },
   "durable_objects": {

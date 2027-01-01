@@ -1575,7 +1575,7 @@ export class PageUi {
   static aiName() {
     return globalThis.__nsweb?.engine?.publisherFundedLLM === false
       ? "the AI provider whose key you added"
-      : "Cloudflare Workers AI, the free AI this site pays for";
+      : "the free AI (Cloudflare Workers AI, or Google's Gemini once that runs out for the day)";
   }
 
   /** Show one step of a date, and keep it on screen for a moment before the next. */

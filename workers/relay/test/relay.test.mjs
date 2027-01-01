@@ -324,3 +324,36 @@ test("Workers AI's address and model name go upstream as they are", async () => 
   assert.equal((await chat({ model: "@cf/openai/gpt-oss-20b" })).status, 200);
   assert.equal(calls[1].body.model, "@cf/openai/gpt-oss-20b");
 });
+
+test("when the first provider refuses, the second one answers, with its own key and model", async () => {
+  Object.assign(env, { FALLBACK_URL: "https://generativelanguage.googleapis.com/v1beta/openai/", FALLBACK_MODEL: "second-model", FALLBACK_API_KEY: "second-key" });
+  stubUpstream((url) => (String(url).includes("googleapis")
+    ? new Response(SSE, { headers: { "Content-Type": "text/event-stream" } })
+    : Response.json({ success: false, errors: [{ message: "daily free allocation used" }] }, { status: 429 })));
+  const earlier = { role: "assistant", content: "", tool_calls: [{ id: "c1", type: "function", function: { name: "look", arguments: "{}" } }] };
+  const response = await chat({ messages: [{ role: "user", content: "secret words" }, earlier, { role: "tool", tool_call_id: "c1", content: "{}" }] });
+  assert.equal(await response.text(), SSE);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].headers.get("Authorization"), "Bearer test-key");
+  assert.equal(calls[1].url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+  assert.equal(calls[1].headers.get("Authorization"), "Bearer second-key");
+  assert.equal(calls[1].body.model, "second-model");
+  // Gemini refuses an earlier tool call without this field.
+  assert.ok(calls[1].body.messages[1].tool_calls[0].extra_content.google.thought_signature);
+  assert.equal(calls[0].body.messages[1].tool_calls[0].extra_content, undefined);
+  assert.deepEqual(warnings, ["fallback after: upstream answered 429 application/json"]);
+});
+
+test("without a second key, or when both refuse, the allowance reply is sent", async () => {
+  stubUpstream(() => new Response("no", { status: 429 }));
+  env.FALLBACK_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+  await assertAllowance(await chat(), /upstream answered 429/);
+  assert.equal(calls.length, 1);
+  env.FALLBACK_API_KEY = "second-key";
+  warnings.length = 0;
+  calls.length = 0;
+  const response = await chat();
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Allowance used up/);
+  assert.equal(calls.length, 2);
+});

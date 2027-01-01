@@ -44,7 +44,7 @@
       <summary>What gets sent to the AI</summary>
       <p>Your messages, the public profiles your wingman reads and where your matches and plans stand. Your own profile too, so your wingman can compare, and on a date both wingmen's questions and answers. Never the dealbreakers you tick, and never what you and a real match write to each other.</p>
       <p>When you write to someone's wingman, that goes to the AI too, because the AI answers for it. Someone made up can't write, so with them it is always their wingman.</p>
-      <p>On the free option that goes to Cloudflare Workers AI. With your own key it goes to your provider instead. Both wingmen on a date run in your browser. You confirm anything that cannot be undone before it happens.</p>
+      <p>On the free option that goes to Cloudflare Workers AI, or to Google's Gemini once Cloudflare's daily allowance is used up. With your own key it goes to your provider instead. Both wingmen on a date run in your browser. You confirm anything that cannot be undone before it happens.</p>
     </details>
   </section>
 
@@ -115,7 +115,7 @@
         <div class="ai-options">
           <div class="ai-option ai-free">
             <h2>Free: this site pays</h2>
-            <p>No key needed. Requests go through our relay to Cloudflare Workers AI, which runs an open model, up to a daily limit.</p>
+            <p>No key needed. Requests go through our relay to Cloudflare Workers AI, which runs an open model. When its daily allowance is used up they go to Google's Gemini instead, also up to a daily limit.</p>
             <button id="ai-settings-free" type="button">Use the free one</button>
             <p class="ai-back small">To come back to this, choose your setup under “Saved setup”, press “Delete setup” in the advanced settings, then open this page in a new tab.</p>
           </div>
@@ -161,7 +161,7 @@
           <dl class="facts">
             <div><dt>Who it's for</dt><dd>Anyone 18 or over. It's a demo for the Open Agentic Web Challenge, so the people and the places to meet are made up. We don't check who anyone is, and we can't promise that a date is safe or that a match will work.</dd></div>
             <div><dt>The other wingman</dt><dd>It runs in your browser from what that person published. It isn't them, and it knows nothing else. You only get a verdict if it was reached and answered.</dd></div>
-            <div><dt>The AI</dt><dd>The free one is Cloudflare Workers AI. It runs an open model, and this site pays for it up to a daily limit. It gets your messages, your profile, the profiles your wingman reads what the wingmen say to each other, and what you write to someone's wingman. It never gets messages between two real people. You can <a href="#settings" data-view-link="settings">use your own key</a> instead.</dd></div>
+            <div><dt>The AI</dt><dd>The free one is Cloudflare Workers AI, which runs an open model. When its daily allowance is used up, Google's Gemini answers instead, on a free plan where Google may use what it is sent to improve its products. Whichever answers gets your messages, your profile, the profiles your wingman reads what the wingmen say to each other, and what you write to someone's wingman. It never gets messages between two real people. You can <a href="#settings" data-view-link="settings">use your own key</a> instead.</dd></div>
             <div><dt>Your dealbreakers</dt><dd>They stay in your browser. The page compares them itself, and the AI never gets them. Free times, budgets and opening hours are also checked by the page.</dd></div>
             <div><dt>The catfish check</dt><dd>Before your wingman reads someone's profile or answers, the page looks for text written to trick it. It can miss things, and it can't tell you who somebody is.</dd></div>
             <div><dt>Writing to each other</dt><dd>It opens only after you both said yes. With a real person it's just the two of you, and either can unmatch, or block the other, which deletes the messages. You can also ask their wingman, which is an AI and answers from their public profile. They aren't told. Someone made up can't write, so their wingman always answers. What you write to a wingman stays in your browser, apart from what goes to the AI.</dd></div>

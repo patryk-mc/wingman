@@ -69,7 +69,12 @@ async function chat(request, env, config, counter, timeoutMs) {
     const visitor = await visitorKey(request, day);
     const verdict = await counter.take(day, visitor, config.dailyCap, config.visitorCap);
     if (verdict !== "ok") throw new Error(`daily cap reached: ${verdict}`);
-    const upstream = await callUpstream(body, env.PROVIDER_API_KEY, config, timeoutMs);
+    const upstream = await callUpstream(body, env.PROVIDER_API_KEY, config, timeoutMs).catch((error) => {
+      // The first provider's own daily allowance can run out before our caps do.
+      if (!config.fallbackUrl || !env.FALLBACK_API_KEY) throw error;
+      console.warn(`fallback after: ${error.message}`);
+      return callUpstream(fallbackBody(body, config), env.FALLBACK_API_KEY, { ...config, upstreamUrl: config.fallbackUrl }, timeoutMs);
+    });
     return new Response(upstream, { headers: streamHeaders() });
   } catch (error) {
     console.warn(`allowance reply: ${error.message}`);
@@ -88,6 +93,8 @@ function readConfig(env) {
     upstreamUrl: string("UPSTREAM_URL").replace(/\/+$/, ""),
     models: string("ALLOWED_MODELS").split(",").map((name) => name.trim()).filter(Boolean),
     upstreamModel: env.UPSTREAM_MODEL,
+    fallbackUrl: (env.FALLBACK_URL || "").replace(/\/+$/, ""),
+    fallbackModel: env.FALLBACK_MODEL,
     reasoningEffort: env.REASONING_EFFORT,
     maxTokens: number("MAX_TOKENS"),
     maxBodyBytes: number("MAX_BODY_BYTES"),
@@ -139,6 +146,22 @@ async function readBody(request, config) {
     delete body.tool_choice;
   }
   return body;
+}
+
+/**
+ * The same request for the second provider. Gemini refuses an earlier tool call that comes
+ * back without its "thought signature", which the browser's runtime doesn't keep. Google
+ * documents this placeholder for such calls.
+ */
+function fallbackBody(body, config) {
+  const copy = { ...body, model: config.fallbackModel || body.model };
+  if (new URL(config.fallbackUrl).hostname === "generativelanguage.googleapis.com") {
+    const signed = { google: { thought_signature: "context_engineering_is_the_way_to_go" } };
+    copy.messages = body.messages.map((message) => (Array.isArray(message?.tool_calls)
+      ? { ...message, tool_calls: message.tool_calls.map((call) => ({ ...call, extra_content: signed })) }
+      : message));
+  }
+  return copy;
 }
 
 /**
