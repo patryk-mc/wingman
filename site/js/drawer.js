@@ -38,6 +38,7 @@ export class Drawer {
     });
     // "Save and start" in the AI model settings reloads the page. Come back to the chat.
     if (AiChoice.made && Drawer.remembered()) {
+      AiChoice.enter();
       Drawer.open();
     }
   }

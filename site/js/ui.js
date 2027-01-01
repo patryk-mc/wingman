@@ -202,13 +202,13 @@ export class PageUi {
     }
   }
 
-  /** Where a returning visitor left off. */
+  /** The part the address names, or the landing. "Pick up where you left off" is there. */
   static resume() {
     const asked = globalThis.location?.hash.slice(1);
     if (Object.hasOwn(VIEWS, asked || "")) {
       return asked;
     }
-    return ["start", "start", "date", "date", "plan", "plan"][PageUi.step()];
+    return "start";
   }
 
   /** Ask once, then forget this visit and load the page as a first-time visitor sees it. */
@@ -363,6 +363,9 @@ export class PageUi {
 
   static renderViews() {
     document.body.dataset.view = PageUi.current;
+    if (PageUi.current !== "start") {
+      AiChoice.enter();
+    }
     document.body.dataset.step = String(PageUi.step());
     if (typeof window !== "undefined") {
       for (const part of document.querySelectorAll("[data-view-name]")) {

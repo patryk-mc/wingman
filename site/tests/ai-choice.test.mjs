@@ -69,8 +69,9 @@ test("the free one lets the chat in, carries on with the request, and is asked f
   assert.equal(AiChoice.ready({ do: "talk" }), true);
   assert.equal(page.popup.shown, 1);
   const later = load(page.local);
-  assert.equal(later.chat(), "on");
+  assert.equal(later.chat(), "off", "A later visit opens on the landing.");
   assert.equal(AiChoice.ready({ do: "scout" }), true);
+  assert.equal(later.chat(), "on");
   assert.equal(later.popup.shown, 0);
 });
 

@@ -1,5 +1,6 @@
 // The visitor's first choice: the free AI, or their own key. Until it is made the page is
-// only the landing, with no chat. The popup asks when the visitor first wants something from
+// only the landing, with no chat. A later visit opens on the landing too, and the chat comes
+// in when the visitor asks for something or leaves the landing. The popup asks when the visitor first wants something from
 // the wingman, and then carries on with that.
 // The key itself is never touched here. It is typed into the runtime's own field and saved by
 // the runtime's own button. This file only moves that form into the popup and back.
@@ -19,7 +20,7 @@ export class AiChoice {
 
   /** Read the earlier choice and connect the popup's buttons. */
   static start() {
-    AiChoice.keep(AiChoice.read("localStorage", CHOICE_KEY));
+    AiChoice.keep(AiChoice.read("localStorage", CHOICE_KEY), false);
     const on = (id, press) => document.getElementById(id).addEventListener("click", press);
     on("ai-pick-free", AiChoice.pickFree);
     on("ai-settings-free", AiChoice.pickFree);
@@ -42,21 +43,34 @@ export class AiChoice {
       AiChoice.dialog().showModal();
       AiChoice.showPick();
     }
+    if (AiChoice.made) {
+      AiChoice.enter();
+    }
     return Boolean(AiChoice.made);
+  }
+
+  /** Let the chat in. Only does anything once an AI is chosen. */
+  static enter() {
+    if (AiChoice.made) {
+      document.body.dataset.chat = "on";
+    }
   }
 
   /**
    * Keep the choice in this browser and let the chat in. Any other value is ignored.
    *
    * :param choice: "free" or "own".
+   * :param enter: False to leave the landing as it is, for a choice from an earlier visit.
    */
-  static keep(choice) {
+  static keep(choice, enter = true) {
     if (choice !== "free" && choice !== "own") {
       return;
     }
     AiChoice.made = choice;
     AiChoice.write("localStorage", CHOICE_KEY, choice);
-    document.body.dataset.chat = "on";
+    if (enter) {
+      AiChoice.enter();
+    }
   }
 
   /**
@@ -69,12 +83,12 @@ export class AiChoice {
     const next = AiChoice.read("sessionStorage", NEXT_KEY);
     AiChoice.write("sessionStorage", NEXT_KEY, "");
     if (using === "own") {
-      AiChoice.keep("own");
+      AiChoice.keep("own", Boolean(next));
       if (next) {
         AiChoice.onChosen?.(JSON.parse(next));
       }
     } else if (using === "free" && AiChoice.made) {
-      AiChoice.keep("free");
+      AiChoice.keep("free", false);
     }
   }
 
