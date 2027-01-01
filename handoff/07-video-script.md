@@ -2,6 +2,8 @@
 
 Leo speaks. Aim for 1:45. The limit is two minutes.
 
+**Out of date since 1 Jan 2027:** Wingman now compares three fictional places (Juniper Café, Harbour Table, The Kiln Room) and books the one that fits. The lines below still describe one café; `handoff/01-product.md` has the current behaviour.
+
 Record it on the live site with the real model. If something on screen doesn't match a line, change the line. Say it the way you'd tell a friend, and swap any word that feels wrong in your mouth.
 
 ## Script

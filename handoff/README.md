@@ -22,15 +22,17 @@ This folder tells a new person, or their AI agent, everything needed to understa
 | Organisers' repo (runtime, checker, skill, spec) | https://github.com/cognizant-ai-labs/agentic-web |
 | The spec we follow | `docs/` in the organisers' repo |
 | The Stage 1 checker judges run | `conformance/check_site.mjs` in the organisers' repo |
-| The skill both sites were built with | `skills/agentify-website/` in the organisers' repo |
+| The skill every site here was built with | `skills/agentify-website/` in the organisers' repo |
 | Live main site | `https://wingman-date.trywingman.workers.dev` (deployed 1 Jan 2027) |
-| Live café | `https://wingman-cafe.trywingman.workers.dev` (deployed 1 Jan 2027) |
-| Live AI relay | Not deployed yet. Planned: `https://wingman-relay.<account>.workers.dev` |
-| Live square | Not deployed yet. Planned: `https://wingman-square.<account>.workers.dev` |
+| Live Juniper Café (coffee, Old town) | `https://wingman-cafe.trywingman.workers.dev` (deployed 1 Jan 2027) |
+| Live Harbour Table (dinner, Riverside) | `https://wingman-harbour.trywingman.workers.dev` (deployed 1 Jan 2027) |
+| Live Kiln Room (pottery, Old town) | `https://wingman-kiln.trywingman.workers.dev` (deployed 1 Jan 2027) |
+| Live AI relay | `https://wingman-relay.trywingman.workers.dev` |
+| Live square | `https://wingman-square.trywingman.workers.dev` |
 | The free AI | Cloudflare Workers AI, on Patryk's Cloudflare account. Its free allowance is 10,000 "neurons" a day |
 | Hackathon page | Open Agentic Web Challenge on Devpost. Read `/rules` and `/updates` there in a browser |
 
-The four live addresses are placeholders until deployment. `scripts/addresses.json` holds the current values, and `scripts/set-addresses.mjs` changes them everywhere at once.
+All six addresses are live. `scripts/addresses.json` holds the current values, and `scripts/set-addresses.mjs` changes them everywhere at once.
 
 ## Dates
 

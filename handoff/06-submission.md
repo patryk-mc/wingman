@@ -2,6 +2,8 @@
 
 Text for the Devpost form. Everything in [square brackets] is a fact we don't have yet. Fill it in or delete the sentence.
 
+**Out of date since 1 Jan 2027:** Wingman now compares three fictional places (Juniper Café, Harbour Table, The Kiln Room) and books the one that fits. The text below still describes one café. Update every café sentence before submitting; `handoff/01-product.md` has the current behaviour.
+
 **Check before submitting (this part is not for Devpost):**
 
 - [ ] Read `/rules` and `/updates` on the Devpost page and correct this file where it disagrees.
