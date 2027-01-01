@@ -73,12 +73,7 @@ async function chat(request, env, config, counter, timeoutMs) {
       // The first provider's own daily allowance can run out before our caps do.
       if (!config.fallbackUrl || !env.FALLBACK_API_KEY) throw error;
       console.warn(`fallback after: ${error.message}`);
-      const second = () => callUpstream(fallbackBody(body, config), env.FALLBACK_API_KEY, { ...config, upstreamUrl: config.fallbackUrl }, timeoutMs);
-      // A free plan refuses now and then. One more try is usually enough.
-      return second().catch((again) => {
-        console.warn(`fallback again after: ${again.message}`);
-        return second();
-      });
+      return callFallback(body, env.FALLBACK_API_KEY, config, timeoutMs);
     });
     return new Response(upstream, { headers: streamHeaders() });
   } catch (error) {
@@ -100,6 +95,7 @@ function readConfig(env) {
     upstreamModel: env.UPSTREAM_MODEL,
     fallbackUrl: (env.FALLBACK_URL || "").replace(/\/+$/, ""),
     fallbackModel: env.FALLBACK_MODEL,
+    fallbackWaitMs: Number.isNaN(Number.parseInt(env.FALLBACK_WAIT_MS, 10)) ? 800 : Number.parseInt(env.FALLBACK_WAIT_MS, 10),
     reasoningEffort: env.REASONING_EFFORT,
     maxTokens: number("MAX_TOKENS"),
     maxBodyBytes: number("MAX_BODY_BYTES"),
@@ -151,6 +147,23 @@ async function readBody(request, config) {
     delete body.tool_choice;
   }
   return body;
+}
+
+/**
+ * Ask the second provider, up to three times. A free plan answers "busy" now and then, and
+ * a short wait is usually enough.
+ */
+async function callFallback(body, key, config, timeoutMs) {
+  const ask = () => callUpstream(fallbackBody(body, config), key, { ...config, upstreamUrl: config.fallbackUrl }, timeoutMs);
+  for (const wait of [config.fallbackWaitMs, config.fallbackWaitMs * 2]) {
+    try {
+      return await ask();
+    } catch (error) {
+      console.warn(`fallback again after: ${error.message}`);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+  return ask();
 }
 
 /**

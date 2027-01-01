@@ -349,11 +349,11 @@ test("without a second key, or when both refuse, the allowance reply is sent", a
   env.FALLBACK_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
   await assertAllowance(await chat(), /upstream answered 429/);
   assert.equal(calls.length, 1);
-  env.FALLBACK_API_KEY = "second-key";
+  Object.assign(env, { FALLBACK_API_KEY: "second-key", FALLBACK_WAIT_MS: "0" });
   warnings.length = 0;
   calls.length = 0;
   const response = await chat();
   assert.equal(response.status, 200);
   assert.match(await response.text(), /Allowance used up/);
-  assert.equal(calls.length, 3, "The second provider is tried twice.");
+  assert.equal(calls.length, 4, "The second provider is tried three times.");
 });

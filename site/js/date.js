@@ -43,7 +43,7 @@ const OUT_OF_STEPS = /used all \d+ of its steps/;
 
 /** What the model is told once a button's steps are done. Without it a small model adds reasons of its own. */
 const LAST_WORD = {
-  plan: "Say now what came of it, in one or two short sentences and no table: the place, the day and the time, and why in the words of \"why\" above, or the \"reason\" when there is no plan. Compare no places yourself. The visitor can read the plan on the page and press \"Book it\" there.",
+  plan: "Say now what came of it, in one or two short sentences and no table: the place, the day and the time, and why in the words of \"why\" above, or the \"reason\" when there is no plan. Compare no places yourself. The visitor can read the plan on the page and approve or book it there. Name no button.",
   book: "Say now what came of it, in one or two short sentences and no table: the place, the day, the time and the booking reference, or why nothing was booked.",
 };
 
