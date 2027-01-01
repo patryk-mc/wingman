@@ -94,7 +94,7 @@ function readConfig(env) {
     models: string("ALLOWED_MODELS").split(",").map((name) => name.trim()).filter(Boolean),
     upstreamModel: env.UPSTREAM_MODEL,
     fallbackUrl: (env.FALLBACK_URL || "").replace(/\/+$/, ""),
-    fallbackModel: env.FALLBACK_MODEL,
+    fallbackModels: (env.FALLBACK_MODEL || "").split(",").map((name) => name.trim()).filter(Boolean),
     fallbackWaitMs: Number.isNaN(Number.parseInt(env.FALLBACK_WAIT_MS, 10)) ? 800 : Number.parseInt(env.FALLBACK_WAIT_MS, 10),
     reasoningEffort: env.REASONING_EFFORT,
     maxTokens: number("MAX_TOKENS"),
@@ -150,20 +150,22 @@ async function readBody(request, config) {
 }
 
 /**
- * Ask the second provider, up to three times. A free plan answers "busy" now and then, and
- * a short wait is usually enough.
+ * Ask the second provider, up to four times. A free plan limits each model's calls per
+ * minute and answers "busy" now and then, so a refused call goes to the next model in
+ * FALLBACK_MODEL straight away, then once more to each after a short wait.
  */
 async function callFallback(body, key, config, timeoutMs) {
-  const ask = () => callUpstream(fallbackBody(body, config), key, { ...config, upstreamUrl: config.fallbackUrl }, timeoutMs);
-  for (const wait of [config.fallbackWaitMs, config.fallbackWaitMs * 2]) {
+  const models = config.fallbackModels.length ? config.fallbackModels : [body.model];
+  const ask = (turn) => callUpstream(fallbackBody(body, config, models[turn % models.length]), key, { ...config, upstreamUrl: config.fallbackUrl }, timeoutMs);
+  for (const [turn, wait] of [0, config.fallbackWaitMs, config.fallbackWaitMs * 2].entries()) {
     try {
-      return await ask();
+      return await ask(turn);
     } catch (error) {
       console.warn(`fallback again after: ${error.message}`);
       await new Promise((resolve) => setTimeout(resolve, wait));
     }
   }
-  return ask();
+  return ask(3);
 }
 
 /**
@@ -171,8 +173,8 @@ async function callFallback(body, key, config, timeoutMs) {
  * back without its "thought signature", which the browser's runtime doesn't keep. Google
  * documents this placeholder for such calls.
  */
-function fallbackBody(body, config) {
-  const copy = { ...body, model: config.fallbackModel || body.model };
+function fallbackBody(body, config, model) {
+  const copy = { ...body, model: model };
   if (new URL(config.fallbackUrl).hostname === "generativelanguage.googleapis.com") {
     const signed = { google: { thought_signature: "context_engineering_is_the_way_to_go" } };
     copy.messages = body.messages.map((message) => (Array.isArray(message?.tool_calls)

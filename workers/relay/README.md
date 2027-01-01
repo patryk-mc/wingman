@@ -25,7 +25,7 @@ These are `vars` in `wrangler.jsonc`.
 | `UPSTREAM_URL` | `https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1` | OpenAI-compatible provider. Set to Cloudflare Workers AI, with your account id in place of `ACCOUNT_ID`; any other provider with the same format works |
 | `ALLOWED_MODELS` | `alibaba/qwen3.8-flash` | Model names the browser may send, separated by commas. This is the name in the site's network file |
 | `UPSTREAM_MODEL` | `@cf/openai/gpt-oss-20b` | If set, every call is sent with this model name, whatever name the browser sent. Clear it to send the browser's name |
-| `FALLBACK_URL`, `FALLBACK_MODEL` | Google's Gemini | A second OpenAI-compatible provider, asked only when the first refuses or fails, with the secret `FALLBACK_API_KEY`. Without that secret there is no second provider |
+| `FALLBACK_URL`, `FALLBACK_MODEL` | Google's Gemini | A second OpenAI-compatible provider, asked only when the first refuses or fails. `FALLBACK_MODEL` may list several models, separated by commas; a refused call goes to the next one. Used with the secret `FALLBACK_API_KEY`. Without that secret there is no second provider |
 | `REASONING_EFFORT` | `low` | If set, sent as `reasoning_effort`, so a model that thinks first spends few tokens on it |
 | `MAX_TOKENS` | `2000` | `max_tokens` on every call |
 | `MAX_BODY_BYTES` | `120000` | Largest request body |
