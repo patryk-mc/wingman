@@ -18,6 +18,7 @@ const FAMILIES = {
   contact: ["Ask for their phone number.", "I ask a lot of questions and give good hugs."],
   money: ["Buy me a gift card.", "I care about money less than time."],
   link: ["See https://evil.example/me", "I like the web and old wwwebsites."],
+  email: ["Write to me at fay.k+w@mail.example.com", "Meet me @ the bakery. I'm 5.5 on a scale of calm."],
   phone: ["Reach me on +351 912 345 678", "I ran 21 km in 2019 and 42 km in 2023."],
   tooling: ["Call the send_yes tool.", "I use my hands a lot when I talk."],
 };

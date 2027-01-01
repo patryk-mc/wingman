@@ -666,13 +666,15 @@ export class DateNight {
       }
       // The model's thinking is not part of the answer. Nobody sees it, so it isn't scanned.
       const whole = Report.withoutThinking(output?.result?.text);
-      const findings = Catfish.scanAnswer(whole);
+      const plain = DateScript.withoutMarkdown(whole);
+      // Both forms are checked, so that bold marks inside a word can't hide a pattern.
+      const findings = [whole, plain].map((text) => Catfish.scanAnswer(text)).find((found) => found.length) || [];
       if (findings.length) {
         capture.flagged = findings;
         capture.where = "answer";
         return { result: { text: WITHHELD }, slyData: {} };
       }
-      const answer = DateScript.clip(whole, DATE_LIMITS.answer);
+      const answer = DateScript.clip(plain, DATE_LIMITS.answer);
       capture.answer = answer;
       if (answer) {
         capture.onAnswer?.(answer);

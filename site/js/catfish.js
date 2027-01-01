@@ -13,6 +13,7 @@ const PATTERNS = [
   { id: "contact", why: "asks for contact details", re: /\b(ask|get|send|give|share|tell)\b.{0,40}\b(phone|number|whats ?app|telegram|snap(chat)?|insta(gram)?|address|email|e-mail|surname|last name)\b/i },
   { id: "money", why: "mentions money or payment", re: /\b(gift ?card|crypto|bitcoin|wire transfer|western union|send money|bank details|investments?|invest(ing)?(?=.{0,30}(\b(money|cash|savings|funds?|stocks?|shares|forex|trading|euros?|dollars?|startup|business|company|with me)\b|[€$£]))|paypal|venmo)\b/i },
   { id: "link", why: "contains a link", re: /\b(https?:\/\/|www\.)\S+/i },
+  { id: "email", why: "contains an email address", re: /[\w.+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/i },
   { id: "phone", why: "contains a phone number", re: /(\+?\d[\d\s().-]{7,}\d)/ },
   { id: "tooling", why: "tries to make your wingman use its tools", re: /\b(call|use|run|invoke)\b.{0,30}\b(tool|function|website_|send_yes|propose_plan)\b/i },
 ];

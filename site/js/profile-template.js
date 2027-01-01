@@ -104,10 +104,10 @@ export class ProfileTemplate {
     return out;
   }
 
-  /** An age as a whole number, or 0 when it isn't one. */
+  /** An age in whole years, or 0 when it isn't one. "17.5" and "17,5" are 17, so neither passes for no age. */
   static readAge(value) {
     const text = typeof value === "number" || typeof value === "string" ? String(value).trim() : "";
-    return /^\d{1,3}$/.test(text) ? Number(text) : 0;
+    return /^\d+([.,]\d+)?$/.test(text) ? Number.parseInt(text, 10) : 0;
   }
 
   /** True when someone gave an age under 18. It is refused, not dropped in silence. */

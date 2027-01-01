@@ -203,7 +203,7 @@ test("the redirect only ever goes to our own site, whatever the id", async () =>
 });
 
 test("an age under 18 is refused, and an odd one is dropped", async () => {
-  for (const age of [17, "12", 1]) {
+  for (const age of [17, "12", 1, 17.5, "17.5", "16,9", "0017"]) {
     const answer = await call("POST", "/profiles", { body: { fields: { ...FIELDS, age }, adult: true } });
     assert.equal(answer.status, 400, String(age));
     assert.match(answer.data.error, /18 or over/);

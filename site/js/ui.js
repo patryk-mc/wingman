@@ -317,6 +317,13 @@ export class PageUi {
       PageUi.awaiting = "";
       PageUi.contact = { phase: "idle", venue: true };
     }
+    const selected = App.page.selectedProfile();
+    const booked = !!selected && App.page.planWith(selected)?.status === "booked";
+    if (booked !== PageUi.drawn.booked) {
+      // What was said while the table was being booked is no longer true.
+      PageUi.drawn.booked = booked;
+      PageUi.notice.plan = "";
+    }
     ChatUi.markSeen();
     PageUi.renderViews();
     PageUi.renderHero();
@@ -853,7 +860,10 @@ export class PageUi {
         "aria-pressed": String(look === mine),
         onclick: () => {
           Art.setMyLook(look);
-          PageUi.drawn.profile = "";
+          // Only the card changes. Drawing the form again would lose what is typed but not saved.
+          const { fields, published } = App.page.state.me;
+          document.querySelector("#profile-maker .me")?.replaceWith(PageUi.profileCard(fields, published));
+          document.querySelector(`[data-keep="look-${look}"]`)?.focus();
           PageUi.render();
         },
       }, [Art.you(look)]))),

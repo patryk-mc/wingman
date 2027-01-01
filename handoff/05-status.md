@@ -51,7 +51,7 @@ Typed in the chat: "find me someone who likes hiking" put Kai on the page throug
 | Check | Result |
 |---|---|
 | Organisers' Stage 1 checker, main site and café, run locally with a scripted model | PASS for both |
-| Main site and café tests | 485 pass, 0 fail, 1 left open on purpose |
+| Main site and café tests | 489 pass, 0 fail, 1 left open on purpose. On Windows one more fails unless Developer Mode allows symlinks |
 | Square tests | 52 pass |
 | AI relay tests | 35 pass |
 | Whole demo flow in headless Chrome, through to a booked table, then "Start the demo again" and a second booked run | Works, at 1360 and 390 wide |
